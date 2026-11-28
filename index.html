@@ -2091,156 +2091,119 @@ const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomai
 // Re-enable additional hosts only after deploying the identical server.js and
 // configuring the same Google Drive account and Firebase service account on them.
 const UPLOAD_SERVERS=[
+    // Primary plus four backups. Deploy the same server.js and shared Drive/Firebase
+    // credentials to every host before enabling it.
+    "https://thovidserver4.onrender.com",
+    "https://thovid-server.onrender.com",
+    "https://thoserver-2.onrender.com",
+    "https://thovidserver-3.onrender.com",
     "https://thovidserver5.onrender.com"
 ].map(url=>url.replace(/\/+$/,""));
 
 
 async function uploadToAvailableServer(form, onProgress) {
-    // Retry once on the same server for transient failures. The same uploadId
-    // stays in FormData, and Server 5 deduplicates completed uploads by uploadId.
-    const servers = UPLOAD_SERVERS.flatMap(server => [server, server]);
-
+    // Keep one stable ID across all five servers. The backend uses this ID
+    // as a Google Drive appProperty so retries can reuse completed uploads.
+    const servers = [...new Set(UPLOAD_SERVERS)];
     const video = form.get("video");
-    const fileSize = video && typeof video.size === "number"
-        ? video.size
-        : 0;
-
-    // Allow longer uploads for large videos.
-    // Estimate at 256 KB/s, plus 5 minutes for server processing.
+    const fileSize = video && typeof video.size === "number" ? video.size : 0;
     const timeoutMs = Math.max(
-        10 * 60 * 1000,
-        Math.ceil(fileSize / (256 * 1024) * 1000) +
-            5 * 60 * 1000
+        20 * 60 * 1000,
+        Math.ceil(fileSize / (512 * 1024) * 1000) + 15 * 60 * 1000
     );
-
+    const uploadId = String(form.get("uploadId") || "");
     let lastError = null;
+
+    async function checkCompletedUpload(server, waitMs) {
+        if (!uploadId) return null;
+        const deadline = Date.now() + waitMs;
+        while (Date.now() < deadline) {
+            try {
+                const response = await fetch(
+                    server + "/upload/status/" + encodeURIComponent(uploadId),
+                    { cache: "no-store", headers: { "Accept": "application/json" } }
+                );
+                if (response.ok) {
+                    const status = await response.json();
+                    if (status && status.success && status.fileId) return status;
+                }
+            } catch (statusError) {
+                console.warn("ThoVid: upload status check failed:", server, statusError.message);
+            }
+            await new Promise(resolve => setTimeout(resolve, 5000));
+        }
+        return null;
+    }
 
     for (let i = 0; i < servers.length; i++) {
         const server = servers[i];
-
         let requestBodySent = false;
 
         try {
-            console.log(
-                "ThoVid: trying upload server",
-                server,
-                "Attempt",
-                i + 1,
-                "of",
-                servers.length
-            );
-
-            if (onProgress) {
-                onProgress(0, server);
-            }
+            console.log("ThoVid: trying upload server", server, "Attempt", i + 1, "of", servers.length);
+            if (onProgress) onProgress(0, server);
 
             const data = await new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
-
                 xhr.open("POST", server + "/upload", true);
                 xhr.timeout = timeoutMs;
 
                 xhr.upload.onprogress = event => {
                     if (event.lengthComputable && onProgress) {
-                        onProgress(
-                            event.loaded / event.total * 100,
-                            server
-                        );
+                        onProgress(event.loaded / event.total * 100, server);
                     }
                 };
-
-                xhr.upload.onload = () => {
-                    requestBodySent = true;
-                };
+                xhr.upload.onload = () => { requestBodySent = true; };
 
                 xhr.onload = () => {
                     if (xhr.status < 200 || xhr.status >= 300) {
-                        const body=String(xhr.responseText||"").slice(0,500);
-                        reject(new Error("HTTP "+xhr.status+(body?": "+body:"")));
+                        const body = String(xhr.responseText || "").slice(0, 500);
+                        reject(new Error("HTTP " + xhr.status + (body ? ": " + body : "")));
                         return;
                     }
-
                     let result;
-
-                    try {
-                        result = JSON.parse(xhr.responseText);
-                    } catch {
-                        reject(
-                            new Error("Server returned invalid JSON.")
-                        );
-                        return;
-                    }
-
+                    try { result = JSON.parse(xhr.responseText); }
+                    catch { reject(new Error("Server returned invalid JSON.")); return; }
                     if (!result.success) {
-                        reject(
-                            new Error(
-                                result.error || "Upload failed."
-                            )
-                        );
+                        reject(new Error(result.error || "Upload failed."));
                         return;
                     }
-
                     resolve(result);
                 };
-
-                xhr.onerror = () => {
-                    reject(
-                        new Error("Network error during upload.")
-                    );
-                };
-
-                xhr.ontimeout = () => {
-                    reject(
-                        new Error(
-                            "Upload timed out after " +
-                            Math.round(timeoutMs / 60000) +
-                            " minutes."
-                        )
-                    );
-                };
-
-                xhr.onabort = () => {
-                    reject(new Error("Upload was cancelled."));
-                };
-
+                xhr.onerror = () => reject(new Error("Network/CORS error during upload."));
+                xhr.ontimeout = () => reject(new Error(
+                    "Upload timed out after " + Math.round(timeoutMs / 60000) + " minutes."
+                ));
+                xhr.onabort = () => reject(new Error("Upload was cancelled."));
                 xhr.send(form);
             });
 
             console.log("ThoVid: upload succeeded on", server);
-
-            return {
-                data,
-                server
-            };
+            return { data, server };
         } catch (error) {
-            console.error(
-                "ThoVid: upload server failed:",
-                server,
-                error.message
-            );
-
             lastError = error;
+            console.error("ThoVid: upload server failed:", server, error.message);
 
+            // Render can return a 502 after receiving the full body. Check the
+            // same server for a completed Drive file before sending the video again.
             if (requestBodySent) {
-                const retryable = /HTTP (408|425|429|5\d\d)|Network error|timed out/i.test(error.message);
-                const nextIsSameServer = servers[i + 1] === server;
-                if (retryable && nextIsSameServer) {
-                    console.warn("ThoVid: retrying the same uploadId on the same server after a transient response:", error.message);
-                    continue;
+                if (onProgress) onProgress(100, server);
+                const confirmed = await checkCompletedUpload(server, 90000);
+                if (confirmed) {
+                    console.log("ThoVid: recovered completed upload from status endpoint:", server);
+                    return { data: confirmed, server };
                 }
-                throw new Error(
-                    "The server received the full video but did not confirm completion. ThoVid stopped retrying to avoid creating another upload. Details: " +
-                    error.message
-                );
+                console.warn("ThoVid: no completion confirmation from", server,
+                    "— trying the next configured host with the same uploadId.");
             }
+            // Never generate a new uploadId during failover.
         }
     }
 
-throw new Error(
-    "All " + servers.length +
-    " upload servers failed. Last error: " +
-    (lastError ? lastError.message : "Unknown error.")
-);
+    throw new Error(
+        "All " + servers.length + " upload servers failed. Last error: " +
+        (lastError ? lastError.message : "Unknown error.")
+    );
 }
 
 const NO_THUMBNAIL="data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#ddd"/><text x="80" y="48" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" fill="#555">No Thumbnail</text></svg>');
@@ -11725,9 +11688,7 @@ document.querySelectorAll("[data-trendly-sort]").forEach(button=>button.addEvent
 // ThoVid livestream failover: one primary Render server followed by four backups.
 // The first server is tried first; the next server is used if a request or websocket fails.
 // Keep livestream signaling on the same verified primary service as uploads.
-const THOVID_LIVE_SERVERS=[
- "https://thovidserver5.onrender.com"
-].map(url=>url.replace(/\/+$/,""));
+const THOVID_LIVE_SERVERS=[...UPLOAD_SERVERS];
 let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"}];
  let thovidIceServers=THOVID_ICE_SERVERS;
