@@ -5404,7 +5404,7 @@ try{
         if(!item.ownerId)return showMessage("This channel has no owner UID. Cannot safely terminate this account.");
         const confirmed=await askSiteConfirmation(
             "Terminate Channel",
-            "Terminate this channel now? Its videos and Google Drive uploads will be deleted. The account will appear in Terminated Accounts for a moderator to permanently delete later.",
+            "Terminate this channel now? Its videos will be hidden from viewers, but their Google Drive uploads will be preserved. A moderator can permanently delete the account data later from Terminated Accounts.",
             "Terminate",
             true
         );
@@ -5467,13 +5467,15 @@ try{
             const belongsToChannel=String(v.channelId||"")===target||
                 (item.ownerId&&String(v.ownerId||"")===String(item.ownerId));
             if(!belongsToChannel)continue;
-            await deleteDriveFilesOnly(v);
-            changes["videos/"+videoId]=null;
-            changes["videoComments/"+videoId]=null;
+            // IMPORTANT: channel termination is a reversible moderation state,
+            // not a media-deletion command. Never delete Drive files here.
+            // Mark owned videos unavailable in the same Firebase update; preserve
+            // their Drive originals/thumbnails until a moderator explicitly runs
+            // the separately confirmed permanent account-deletion workflow.
+            changes["videos/"+videoId+"/terminated"]=true;
+            changes["videos/"+videoId+"/terminatedAt"]=now;
+            changes["videos/"+videoId+"/terminationReason"]=reason;
             matchedVideos++;
-            for(const[reportId,report] of Object.entries(reports)){
-                if(report?.videoId===videoId)changes["videoReports/"+reportId]=null;
-            }
         }
         if(item.ownerId){
         }
@@ -5503,7 +5505,7 @@ try{
     showMessage(type==="video"
         ?"Video permanently removed from Firebase; owner notified."
         :(channelAction==="terminated"
-            ?"Channel terminated. "+matchedVideos+" video(s), comments and Drive files deleted. The account is listed for manual deletion in Moderation."
+            ?"Channel terminated. "+matchedVideos+" video(s) hidden; their Drive files and thumbnails were preserved. The account is listed for manual deletion in Moderation."
             :"Channel banned for "+days+" day"+(days===1?"":"s")+". The owner must accept the Terms of Service after the ban expires."));
     await loadModerationTargets();
 }catch(e){
@@ -12321,7 +12323,17 @@ async function thovidConnectPublisher(){
  }
  const token=await currentUser.getIdToken();
  let lastError=null;
- for(const server of THOVID_LIVE_SERVERS){
+ // Do not POST to Render services that fail the same browser-origin health
+ // check used by uploads. A missing CORS header on a sleeping/stale service
+ // must not generate a doomed /live/create preflight request.
+ const liveProbes=await Promise.all(THOVID_LIVE_SERVERS.map(probeThoVidUploadServer));
+ const liveServers=liveProbes.filter(item=>item.ok).map(item=>item.server);
+ const unavailable=liveProbes.filter(item=>!item.ok);
+ console.table(liveProbes.map(item=>({server:item.server,healthy:item.ok,reason:item.reason||""})));
+ if(!liveServers.length){
+  throw new Error("No livestream server passed the HTTPS health/CORS check. "+unavailable.map(item=>item.server+": "+item.reason).join("; "));
+ }
+ for(const server of liveServers){
   let response=null,createdStreamId=null,socket=null;
   try{
    await thovidLoadIceServers(server);
