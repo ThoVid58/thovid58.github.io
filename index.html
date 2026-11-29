@@ -1238,7 +1238,29 @@ body.auth-page-open #auth #auth-login-actions button:focus-visible{
  font-size:10px;font-weight:700;letter-spacing:.25px;
  border-radius:2px;pointer-events:none
 }
-\n</style>
+\n
+/* Share controls: white buttons; video share sits beside Like/Favorite. */
+.thovid-share-button{display:inline-flex!important;align-items:center;justify-content:center;margin:3px;padding:7px 12px;background:#fff!important;color:#111!important;border:1px solid #bbb!important;border-radius:4px;font:inherit;cursor:pointer}
+.thovid-share-button:hover{background:#f2f2f2!important;color:#111!important}
+.thovid-channel-share{position:absolute;right:0;top:0;margin:0}
+#channel-view>div:first-of-type{position:relative;padding-right:82px}
+.video-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+body.dark-mode .thovid-share-button{background:#fff!important;color:#111!important;border-color:#ddd!important}
+#forums-view{display:none;position:fixed;inset:0;z-index:38000;background:#fafafa;color:#111;overflow:auto;padding:14px}
+.forums-inner{max-width:900px;margin:auto}
+.forum-group,.forum-post{border:1px solid #ddd;background:#fff;padding:12px;margin:9px 0}
+.forum-group{cursor:pointer}.forum-group:hover{background:#f5f5f5}
+.forum-meta{font-size:12px;color:#666;margin-top:5px}
+.forum-reply{border:1px solid #ddd;background:#fafafa;padding:10px;margin:8px 0 8px 18px}
+.forum-staff-reply{border:2px solid #777;background:#f1f4f8}
+.forum-role{display:inline-block;margin-left:6px;padding:2px 6px;border:1px solid #777;border-radius:10px;font-size:11px;font-weight:bold}
+.forum-form input,.forum-form textarea{display:block;width:100%;margin:7px 0}
+body.dark-mode #forums-view{background:#111;color:#eee}
+body.dark-mode .forum-group,body.dark-mode .forum-post,body.dark-mode .forum-reply{background:#202124;color:#eee;border-color:#444}
+body.dark-mode .forum-staff-reply{background:#292d33}
+@media(max-width:650px){#forums-view{padding:8px}.forum-reply{margin-left:6px}}
+
+</style>
 </head>
 <body>
 
@@ -10609,10 +10631,18 @@ function thovidAddShareButton(container,type,id){
         button=document.createElement("button");
         button.id=buttonId;
         button.type="button";
-        button.className="site-box-primary";
-        button.style.cssText="display:inline-block;margin:8px 0;padding:9px 14px";
-        button.textContent=type==="channel"?"Share Channel":"Share Video";
-        container.insertBefore(button,container.firstChild);
+        button.className="thovid-share-button";
+        button.textContent="Share";
+    }
+    if(type==="video"){
+        const actions=container.querySelector(".video-actions");
+        if(actions){actions.appendChild(button);}
+        else if(button.parentElement!==container)container.appendChild(button);
+    }else{
+        const heading=container.querySelector("#channel-name")?.parentElement?.parentElement||container;
+        heading.style.position="relative";
+        button.classList.add("thovid-channel-share");
+        heading.appendChild(button);
     }
     button.onclick=()=>thovidCopyShareLink(type,id,button);
 }
@@ -10693,6 +10723,106 @@ window.addEventListener("popstate",async()=>{
         loadVideos();
     }
 });
+
+
+/* THOVID_FORUMS_V1 */
+const thovidForumGroups={
+ "bugs-and-glitches":"Bugs and glitches",
+ "feature-requests":"Feature requests",
+ "questions-and-help":"Questions and help",
+ "general-discussion":"General discussion"
+};
+let thovidForumGroup=null,thovidForumUnsub=null;
+function thovidForumName(){return currentUser?.displayName||currentUser?.email?.split("@")[0]||"ThoVid user";}
+function thovidForumRole(){return isAdmin?"Developer":isModerator?"Moderator":"Member";}
+function thovidForumPath(group,post){return "/forums/group="+encodeURIComponent(group)+(post?"/post="+encodeURIComponent(post):"");}
+function thovidForumOpen(group=null,post=null,replace=false){
+ if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}
+ ["auth","app","user-area","channel-view","video-view","premium-view","games-view","game-player-view","playlist-view","settings-view","dashboard-view","trendly-view","live-stream-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
+ $("forums-view").style.display="block";
+ $("forums-groups").style.display=group?"none":"block";
+ $("forums-group-page").style.display=group?"block":"none";
+ thovidForumGroup=group;
+ if(group){
+  $("forums-group-title").textContent=thovidForumGroups[group]||"Forum group";
+  const form=$("forums-post-form");form.style.display=currentUser?"block":"none";
+  $("forums-post-list").innerHTML='<p class="empty">Loading posts...</p>';
+  if(thovidForumGroups[group]){
+   thovidForumUnsub=onValue(ref(db,"forums/groups/"+group+"/posts"),async snap=>{
+    const rows=Object.entries(snap.val()||{}).filter(([,p])=>p&&typeof p==="object").sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0));
+    const list=$("forums-post-list");list.replaceChildren();
+    if(!rows.length){list.innerHTML='<p class="empty">No posts yet. Start the discussion.</p>';return;}
+    for(const [postId,p] of rows){
+     const card=document.createElement("article");card.className="forum-post";
+     const title=document.createElement("h3");title.textContent=String(p.title||"Untitled post");
+     const author=document.createElement("strong");author.textContent=String(p.authorName||"ThoVid user");
+     const role=document.createElement("span");role.className="forum-role";role.textContent=String(p.authorRole||"Member");
+     const meta=document.createElement("div");meta.className="forum-meta";meta.textContent=(p.createdAt?new Date(Number(p.createdAt)).toLocaleString():"");
+     const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=String(p.body||"");
+     const link=document.createElement("button");link.type="button";link.textContent="Copy post link";link.onclick=()=>thovidCopyShareLink("forum",group+"/"+postId,link);
+     card.append(title,author,role,meta,body,link);
+     const repliesBox=document.createElement("div");repliesBox.className="forum-replies";
+     const replies=Object.entries(p.replies||{}).filter(([,v])=>v&&typeof v==="object").sort((a,b)=>((b[1].authorRole==="Moderator"||b[1].authorRole==="Developer")?1:0)-((a[1].authorRole==="Moderator"||a[1].authorRole==="Developer")?1:0)||Number(a[1].createdAt||0)-Number(b[1].createdAt||0));
+     for(const [replyId,reply] of replies){
+      const item=document.createElement("div");item.className="forum-reply"+(["Moderator","Developer"].includes(reply.authorRole)?" forum-staff-reply":"");
+      const who=document.createElement("strong");who.textContent=String(reply.authorName||"ThoVid user");
+      const badge=document.createElement("span");badge.className="forum-role";badge.textContent=String(reply.authorRole||"Member");
+      const when=document.createElement("div");when.className="forum-meta";when.textContent=reply.createdAt?new Date(Number(reply.createdAt)).toLocaleString():"";
+      const text=document.createElement("p");text.style.whiteSpace="pre-wrap";text.textContent=String(reply.text||"");
+      item.append(who,badge,when,text);repliesBox.appendChild(item);
+     }
+     if(currentUser){
+      const replyForm=document.createElement("form");replyForm.className="forum-form";
+      const area=document.createElement("textarea");area.rows=2;area.maxLength=2000;area.placeholder="Write a reply...";area.required=true;
+      const send=document.createElement("button");send.type="submit";send.textContent="Reply";replyForm.append(area,send);
+      replyForm.onsubmit=async e=>{e.preventDefault();const value=area.value.trim();if(!value)return;send.disabled=true;try{const rr=push(ref(db,"forums/groups/"+group+"/posts/"+postId+"/replies"));await set(rr,{text:value,authorUid:currentUser.uid,authorName:thovidForumName(),authorRole:thovidForumRole(),createdAt:Date.now()});area.value="";}catch(err){showMessage("Could not post reply. Check Firebase Database Rules: "+err.message);}finally{send.disabled=false;}};
+      repliesBox.appendChild(replyForm);
+     }
+     card.append(repliesBox);list.appendChild(card);
+    }
+    if(post){const target=[...list.children].find(el=>el.querySelector("h3")&&el.querySelector("h3").textContent);if(target)target.scrollIntoView({block:"start"});}
+   },err=>{$("forums-post-list").textContent="Could not load forum posts: "+err.message;});
+  }
+ }
+ const path=group?thovidForumPath(group,post):"/forums";
+ try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"forums",group,post},"",path);}catch(e){console.warn("Forum URL update failed",e);}
+}
+$("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}history.pushState({},"","/");showApp();});
+$("forums-groups-back")?.addEventListener("click",()=>thovidForumOpen());
+document.querySelectorAll("[data-forum-group]").forEach(el=>el.addEventListener("click",()=>thovidForumOpen(el.dataset.forumGroup)));
+$("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return showMessage("Sign in to create a forum post.");const title=$("forums-post-title").value.trim(),body=$("forums-post-body").value.trim();if(!title||!body)return;const btn=$("forums-post-form").querySelector('button[type="submit"]');btn.disabled=true;try{const post=push(ref(db,"forums/groups/"+thovidForumGroup+"/posts"));await set(post,{title,body,authorUid:currentUser.uid,authorName:thovidForumName(),authorRole:thovidForumRole(),createdAt:Date.now(),replies:{}});$("forums-post-title").value="";$("forums-post-body").value="";}catch(err){showMessage("Could not publish post. Check Firebase Database Rules: "+err.message);}finally{btn.disabled=false;}});
+
+/* Extend clean GitHub Pages URLs without disturbing existing channel/video routing. */
+const thovidBaseReadRoute=thovidReadIncomingRoute;
+thovidReadIncomingRoute=function(){
+ const path=location.pathname||"/";
+ let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
+ if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
+ m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
+ m=path.match(/^\/forums(?:\/group=([^/]+))?(?:\/post=([^/]+))?\/?$/);
+ if(m){let group=m[1]||null,post=m[2]||null;try{group=group&&decodeURIComponent(group);post=post&&decodeURIComponent(post)}catch{}return {type:"forums",group,post};}
+ const simple={"/games":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup"};
+ if(simple[path.replace(/\/$/,"")])return {type:simple[path.replace(/\/$/,"")]};
+ const params=new URLSearchParams(location.search);
+ if(params.get("channel"))return {type:"channel",id:params.get("channel")};
+ if(params.get("video"))return {type:"video",id:params.get("video")};
+ return null;
+};
+thovidOpenIncomingRoute=async function(){
+ if(thovidIncomingRouteHandled)return;
+ const route=thovidReadIncomingRoute();if(!route)return;
+ thovidIncomingRouteHandled=true;
+ try{
+  if(route.type==="channel"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();history.replaceState({thovidRoute:true,type:"channel",id:route.id,subpage:route.subpage},"",thovidRoutePath("channel",route.id)+"/"+route.subpage);}return;}
+  if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenVideo({},route.id);return;}
+  if(route.type==="forums"){thovidForumOpen(route.group,route.post,true);return;}
+  if(route.type==="games"){if(currentUser)await openGames();else openAuthDialog("login");return;}
+  if(route.type==="premium"){if(currentUser)await openPremium();else openAuthDialog("login");return;}
+  if(route.type==="channels"){showApp();showChannelsTab();return;}
+  if(route.type==="categories"){showApp();showCategoriesTab();return;}
+  if(route.type==="login"||route.type==="signup"){openAuthDialog(route.type);return;}
+ }catch(e){console.error("ThoVid direct route failed:",e);showMessage("Could not open this ThoVid link: "+(e.message||e));}
+};
 
 onAuthStateChanged(
 auth,
@@ -12345,6 +12475,35 @@ Ko-fi
 <a href="https://sites.google.com/view/thovid/about" target="_blank" rel="noopener noreferrer">About ThoVid</a>
 </div>
 
+
+
+<section id="forums-view" aria-label="ThoVid Forums">
+ <div class="forums-inner">
+  <button type="button" id="forums-back">← Back to ThoVid</button>
+  <h2>ThoVid Forums</h2>
+  <p>Ask questions, report bugs, share ideas, and discuss ThoVid with the community.</p>
+  <div id="forums-groups">
+   <h3>Groups</h3>
+   <div class="forum-group" data-forum-group="bugs-and-glitches"><strong>Bugs and glitches</strong><div class="forum-meta">Report errors, broken features, and technical problems.</div></div>
+   <div class="forum-group" data-forum-group="feature-requests"><strong>Feature requests</strong><div class="forum-meta">Suggest improvements and new features.</div></div>
+   <div class="forum-group" data-forum-group="questions-and-help"><strong>Questions and help</strong><div class="forum-meta">Get help using ThoVid.</div></div>
+   <div class="forum-group" data-forum-group="general-discussion"><strong>General discussion</strong><div class="forum-meta">Talk about ThoVid and the community.</div></div>
+  </div>
+  <div id="forums-group-page" style="display:none">
+   <button type="button" id="forums-groups-back">← All groups</button>
+   <h3 id="forums-group-title"></h3>
+   <form id="forums-post-form" class="forum-form" style="border:1px solid #ddd;background:#fff;padding:12px;margin:10px 0">
+    <h4>Create a post</h4>
+    <input id="forums-post-title" maxlength="120" placeholder="Post title" required>
+    <textarea id="forums-post-body" maxlength="5000" rows="4" placeholder="Write your post..." required></textarea>
+    <button type="submit">Publish post</button>
+    <p class="forum-meta">You must be signed in to post or reply.</p>
+   </form>
+   <div id="forums-post-list"><p class="empty">Choose a group to view posts.</p></div>
+  </div>
+  <p class="forum-meta">Forum posts and replies are stored in ThoVid's Firebase database.</p>
+ </div>
+</section>
 
 </body>
 </html>
