@@ -1282,7 +1282,17 @@ body.thovid-theater-mode #video-content .thovid-ad-player-wrap{max-width:none!im
 body.thovid-theater-mode #video-content .video-recommendation-column{display:none!important}
 body.thovid-theater-mode #video-content>h2{padding:10px}
 </style>
-</head>
+<style>
+#thovid-continue-watching{margin:12px 0;padding:10px;border:1px solid #ddd;background:#fff}
+.thovid-continue-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.thovid-continue-card{display:flex;flex-direction:column;gap:5px;text-align:left;padding:7px;background:#fff;border:1px solid #ddd}
+.thovid-continue-card img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.thovid-continue-track{height:5px;background:#ddd}.thovid-continue-track span{display:block;height:100%;background:#065fd4}
+.thovid-comment-reactions{display:inline-flex;gap:4px;margin-left:5px}.thovid-comment-reactions button{font-size:12px;padding:4px 8px}
+.reply-list[hidden]{display:none}
+body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{background:#202124;color:#eee;border-color:#444}
+@media(max-width:650px){#thovid-channel-banner{height:110px!important}.thovid-continue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head>
 <body>
 
 <header>
@@ -1970,6 +1980,7 @@ Warnings do not ban or remove a video.
 <label for="studio-profile-name">Channel name</label><br><input id="studio-profile-name" maxlength="50" style="width:100%;max-width:500px"><br>
 <label for="studio-profile-username">Username</label><br><input id="studio-profile-username" maxlength="30" placeholder="username" style="width:100%;max-width:500px"><br>
 <label for="studio-profile-picture">Profile picture URL</label><br><input id="studio-profile-picture" type="url" style="width:100%;max-width:500px"><br>
+<label for="studio-profile-banner">Channel banner image URL</label><br><input id="studio-profile-banner" type="url" placeholder="https://..." style="width:100%;max-width:500px"><br>
 <label for="studio-profile-description">Channel description</label><br><textarea id="studio-profile-description" maxlength="5000" rows="5" style="width:100%;max-width:600px"></textarea><br>
 <button id="studio-profile-save" type="button">Save Channel Profile</button>
 </div></div>
@@ -11191,6 +11202,8 @@ $("studio-profile-save")?.addEventListener("click",async()=>{
     const username=$("studio-profile-username").value.trim().replace(/^@+/,"").toLowerCase();
     const profilePic=$("studio-profile-picture").value.trim();
     const description=$("studio-profile-description").value.trim();
+    const bannerUrl=$("studio-profile-banner")?.value.trim()||"";
+    if(bannerUrl&&!/^https:\/\//i.test(bannerUrl))return showMessage("Banner URL must start with https://.");
     if(!name||name.length>50)return showMessage("Enter a channel name of 1–50 characters.");
     if(!/^[a-z0-9_]{3,30}$/.test(username))return showMessage("Username must be 3–30 characters using letters, numbers, or underscores.");
     if(description.length>5000)return showMessage("Description is too long.");
@@ -11198,7 +11211,7 @@ $("studio-profile-save")?.addEventListener("click",async()=>{
         const allChannelsSnap=await get(ref(db,"channels"));
         const usernameTaken=Object.entries(allChannelsSnap.val()||{}).some(([id,c])=>id!==currentChannelId&&String(c?.username||"").toLowerCase()===username);
         if(usernameTaken)return showMessage("That username is already taken. Choose another one.");
-        await update(ref(db,"channels/"+currentChannelId),{name,username,profilePic,description});
+        await update(ref(db,"channels/"+currentChannelId),{name,username,profilePic,description,bannerUrl});
         await update(ref(db,"users/"+currentUser.uid),{channelName:name,channelUsername:username});
         await loadProfileButton();
         showMessage("Channel profile updated.");
@@ -11670,6 +11683,7 @@ $("studio-profile-name").value=channel.name||"";
 $("studio-profile-username").value=channel.username||"";
 $("studio-profile-picture").value=channel.profilePic||"";
 $("studio-profile-description").value=channel.description||"";
+if($("studio-profile-banner"))$("studio-profile-banner").value=channel.bannerUrl||"";
 
 const likes=Number(channel.likes||0);
 
@@ -12755,6 +12769,35 @@ async function thovidAiRunAgain(){
  }finally{button.disabled=false;}
 }
 thovidAiEl('ai-run-again')?.addEventListener('click',thovidAiRunAgain);
+
+
+/* ThoVid feature completion pack */
+(function(){
+"use strict";
+const E=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k)||"{}")}catch{return{}}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}};
+const watchKey=()=>"thovid_continue_"+(currentUser?.uid||"guest");
+function addContinueSection(){if(E("thovid-continue-watching"))return;const host=document.createElement("section");host.id="thovid-continue-watching";host.hidden=true;const anchor=E("recommended-heading")||E("recommendations");if(anchor?.parentNode)anchor.parentNode.insertBefore(host,anchor);else E("app")?.prepend(host)}
+function paintContinue(){const host=E("thovid-continue-watching");if(!host)return;const rows=Object.entries(store.get(watchKey())).filter(([,v])=>v&&v.time>5&&v.duration>0&&v.time<v.duration-15).sort((a,b)=>b[1].updatedAt-a[1].updatedAt).slice(0,8);host.replaceChildren();host.hidden=!rows.length;if(!rows.length)return;const h=document.createElement("h2");h.textContent="Continue Watching";host.append(h);const grid=document.createElement("div");grid.className="thovid-continue-grid";rows.forEach(([id,v])=>{const b=document.createElement("button");b.className="thovid-continue-card";const img=document.createElement("img");img.src=v.thumbnail||"";img.alt="";const title=document.createElement("strong");title.textContent=v.title||"Continue video";const track=document.createElement("div");track.className="thovid-continue-track";const fill=document.createElement("span");fill.style.width=Math.min(100,v.time/v.duration*100)+"%";track.append(fill);b.append(img,title,track);b.onclick=async()=>{const snap=await get(ref(db,"videos/"+id));if(snap.exists())openVideo(snap.val(),id,true)};grid.append(b)});host.append(grid)}
+const oldHome=showHomeTab;showHomeTab=function(...a){const r=oldHome.apply(this,a);addContinueSection();paintContinue();return r};
+const oldOpen=openVideo;openVideo=async function(v,id,...a){const r=await oldOpen.call(this,v,id,...a);const p=E("video-player");if(p&&id&&!p.dataset.thovidContinue){p.dataset.thovidContinue="1";let last=0;const save=()=>{if(!Number.isFinite(p.duration)||p.duration<=0||Date.now()-last<3500)return;last=Date.now();const d=store.get(watchKey());d[id]={time:p.currentTime,duration:p.duration,title:v?.title||"Video",thumbnail:v?.thumbnail||"",updatedAt:Date.now()};store.set(watchKey(),d)};p.addEventListener("timeupdate",save);p.addEventListener("pause",save);p.addEventListener("ended",()=>{const d=store.get(watchKey());delete d[id];store.set(watchKey(),d);paintContinue()});const saved=store.get(watchKey())[id];if(saved&&saved.time>5){const resume=()=>{if(p.currentTime<1)p.currentTime=Math.min(saved.time,p.duration-2)};if(p.readyState>=1)resume();else p.addEventListener("loadedmetadata",resume,{once:true})}}return r};
+function searchSuggest(){const input=E("search-box");if(!input||input.dataset.thovidSuggest)return;input.dataset.thovidSuggest="1";const dl=document.createElement("datalist");dl.id="thovid-suggestions";input.setAttribute("list",dl.id);input.parentNode.append(dl);let timer;input.addEventListener("input",()=>{clearTimeout(timer);const q=input.value.trim().toLowerCase();if(q.length<2){dl.replaceChildren();return}timer=setTimeout(async()=>{try{const mode=E("search-mode")?.value||"videos";const snap=await get(ref(db,mode==="channels"?"channels":"videos"));const values=Object.values(snap.val()||{}).filter(Boolean).map(x=>String(mode==="channels"?(x.name||x.username||""):(x.title||""))).filter(x=>x.toLowerCase().includes(q)).slice(0,8);dl.replaceChildren();values.forEach(v=>{const o=document.createElement("option");o.value=v;dl.append(o)})}catch(e){console.warn("Suggestions:",e)}},250)})}
+searchSuggest();
+/* Collapse replies and add per-comment like/dislike controls. */
+const oldComment=createComment;createComment=function(c,id,videoId){const node=oldComment(c,id,videoId),replies=node.querySelector(".reply-list");if(replies&&replies.children.length){const n=replies.children.length,b=document.createElement("button");b.textContent="Show "+n+" repl"+(n===1?"y":"ies");replies.hidden=true;b.onclick=()=>{replies.hidden=!replies.hidden;b.textContent=(replies.hidden?"Show ":"Hide ")+n+" repl"+(n===1?"y":"ies")};node.querySelector(".comment-buttons")?.prepend(b)}
+const bar=document.createElement("div");bar.className="thovid-comment-reactions";for(const kind of ["likes","dislikes"]){const b=document.createElement("button");b.textContent=(kind==="likes"?"Like ":"Dislike ")+Number(c[kind]||0);b.onclick=async()=>{if(!currentUser)return showMessage("Log in to react.");try{await runTransaction(ref(db,"videoComments/"+videoId+"/"+id),v=>{if(!v)return v;v.likesBy=v.likesBy||{};v.dislikesBy=v.dislikesBy||{};v.likes=Number(v.likes||0);v.dislikes=Number(v.dislikes||0);const other=kind==="likes"?"dislikes":"likes",uid=currentUser.uid;if(v[kind+"By"][uid]){delete v[kind+"By"][uid];v[kind]=Math.max(0,v[kind]-1)}else{if(v[other+"By"][uid]){delete v[other+"By"][uid];v[other]=Math.max(0,v[other]-1)}v[kind+"By"][uid]=true;v[kind]++}return v})}catch(e){showMessage("Could not react: "+e.message)}};bar.append(b)}node.querySelector(".comment-buttons")?.append(bar);return node};
+/* More specific report categories and details. */
+reportVideo=async function(key){if(!currentUser)return showMessage("Log in to report videos.");const reason=prompt("Report reason: spam, harassment, dangerous, copyright, misinformation, impersonation, or other","spam");if(reason===null)return;const r=reason.trim().toLowerCase();if(!["spam","harassment","dangerous","copyright","misinformation","impersonation","other"].includes(r))return showMessage("Choose one of the listed reasons.");const details=prompt("Additional details (optional, max 1000 characters):","")||"";return submitVideoReport(key,r,details.slice(0,1000))};
+/* Crop selected thumbnail image to 16:9 in the existing edit dialog. */
+const oldEdit=openEditModal;openEditModal=function(...a){const r=oldEdit.apply(this,a);const box=E("site-box-container")?.querySelector(".site-box");if(!box||box.querySelector(".thovid-crop-input"))return r;const thumb=box.querySelector('input:not([type="checkbox"])');if(!thumb)return r;const f=document.createElement("input");f.type="file";f.accept="image/*";f.className="thovid-crop-input";f.style.display="block";const label=document.createElement("label");label.textContent="Choose thumbnail image (center-cropped to 16:9)";label.append(f);thumb.insertAdjacentElement("afterend",label);f.onchange=()=>{const file=f.files?.[0];if(!file)return;if(!file.type.startsWith("image/")||file.size>12*1024*1024)return showMessage("Choose an image under 12 MB.");const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const w=Math.min(img.width,img.height*16/9),h=w*9/16,x=(img.width-w)/2,y=(img.height-h)/2,c=document.createElement("canvas");c.width=640;c.height=360;c.getContext("2d").drawImage(img,x,y,w,h,0,0,640,360);thumb.value=c.toDataURL("image/jpeg",.82)};img.src=reader.result};reader.readAsDataURL(file)};return r};
+/* Public channel banner rendering. */
+const oldChannel=openChannel;openChannel=async function(id,...a){const r=await oldChannel.call(this,id,...a);try{const snap=await get(ref(db,"channels/"+id)),c=snap.val()||{};let b=E("thovid-channel-banner");if(!b){b=document.createElement("div");b.id="thovid-channel-banner";b.style.cssText="height:170px;margin:10px 0;background:#eee center/cover no-repeat;border:1px solid #ddd";E("channel-view")?.insertBefore(b,E("channel-view").children[1]||null)}b.style.display=c.bannerUrl?"block":"none";if(c.bannerUrl)b.style.backgroundImage='url("'+String(c.bannerUrl).replace(/["\\]/g,"")+'")'}catch(e){console.warn(e)}return r};
+/* Studio quick actions, preserving all existing tabs and pages. */
+const oldDash=openDashboard;openDashboard=async function(...a){const r=await oldDash.apply(this,a);const tabs=document.querySelector("#dashboard-view .studio-tabs");if(tabs&&!E("thovid-studio-quick")){const box=document.createElement("div");box.id="thovid-studio-quick";box.className="studio-section";const h=document.createElement("h2");h.textContent="Quick actions";box.append(h);[["Upload video",()=>E("upload-video-btn")?.click()],["Your videos",()=>openStudioPage("videos")],["Playlists",()=>openStudioPage("playlists")],["Channel profile",()=>openStudioPage("profile")]].forEach(([t,fn])=>{const b=document.createElement("button");b.textContent=t;b.onclick=fn;box.append(b)});tabs.insertAdjacentElement("afterend",box)}return r};
+/* Local Continue Watching history control in Settings. */
+const oldSettings=openSettings;openSettings=async function(...a){const r=await oldSettings.apply(this,a);const view=E("settings-view");if(view&&!E("thovid-history-setting")){const d=document.createElement("details");d.id="thovid-history-setting";d.className="settings-group";const sm=document.createElement("summary");sm.textContent="Viewing history";const p=document.createElement("p");p.textContent="Continue Watching is saved only in this browser.";const b=document.createElement("button");b.textContent="Clear Continue Watching history";b.onclick=()=>{store.set(watchKey(),{});paintContinue();showMessage("Viewing history cleared.")};d.append(sm,p,b);view.append(d)}return r};
+addContinueSection();paintContinue();searchSuggest();
+})();
 
 </script>
 
