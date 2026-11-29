@@ -12311,7 +12311,7 @@ function thovidDirectory(){
  const verify=async()=>{
   const entries=Object.entries(thovidDirectoryRows).filter(([id,v])=>v&&v.active);
   await Promise.all(entries.map(async([id,v])=>{
-   const host=String(v.liveServer||"").replace(/\\/+$/,"");
+   const host=String(v.liveServer||"").replace(/\/+$/,"");
    if(!host){thovidDirectoryOffline.add(id);return;}
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
    try{
