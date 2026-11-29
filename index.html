@@ -1459,17 +1459,17 @@ body.auth-page-open #auth #auth-login-actions button:focus-visible{
     <div class="settings-group">
       <h3>ThoVid Premium</h3>
       <p>Enjoy ThoVid without ads, and custom profile ring.</p>
-      <p><strong>$1.25 per week | $5.00 per month</strong></p>
+      <p><strong>$5 CAD per month (30 days)</strong></p>
       <p id="premium-status" aria-live="polite">Checking your Premium status...</p>
       <p><strong>How to pay</strong></p>
-      <p>Mail your payment to:<br><strong>50 Regent Park Blvd<br>Toronto, ON M5A 0L5<br>Canada</strong>. Include the email address on your ThoVid account or your channel username so the payment can be matched to your account and write which 1.25 per week | $5.00 per month.</p>
+      <p>Mail your payment to:<br><strong>50 Regent Park Blvd<br>Toronto, ON M5A 0L5<br>Canada</strong>. Include the email address on your ThoVid account or your channel username so the payment can be matched to your account and note that the payment is for ThoVid Premium ($5 CAD for 30 days).</p>
       <p id="premium-message" role="status" style="font-size:13px;color:#666">Premium is activated by an administrator after payment is received and matched to your account.</p>
     </div>
     <div id="premium-admin-tools" class="settings-group" style="display:none">
       <h3>Admin: Grant Premium</h3>
       <p>Enter a user's email address, or a channel ID, username, or exact channel name.</p>
       <input id="premium-admin-target" type="text" maxlength="200" placeholder="Email or channel ID / @username" style="width:100%">
-      <label for="premium-admin-duration">Premium duration</label><select id="premium-admin-duration" style="width:100%"><option value="7">1 week — $1.25</option><option value="30">30 days</option></select><button id="premium-admin-grant" type="button">Grant Premium</button>
+      <label for="premium-admin-duration">Premium duration</label><select id="premium-admin-duration" style="width:100%"><option value="30" selected>30 days — $5 CAD</option></select><button id="premium-admin-grant" type="button">Grant Premium</button>
       <p id="premium-admin-message" role="status"></p>
       <h3>Premium Accounts</h3>
       <button id="premium-admin-refresh" type="button">Refresh Premium List</button>
@@ -4038,7 +4038,14 @@ async function premiumApi(path,body){
             const data=await response.json().catch(()=>({}));
             if(response.ok && data.success!==false)return data;
             const error=new Error(data.error||"Premium request failed (HTTP "+response.status+").");
-            // A client/auth/validation response is authoritative; don't repeat it on backups.
+            // 404/405 can mean this particular host is missing a Premium route.
+            // Try the remaining configured servers before treating the request as failed.
+            if(response.status===404 || response.status===405 || response.status===501){
+                lastError=error;
+                console.warn("ThoVid Premium: route unavailable on this host; trying next server:",server,error.message);
+                continue;
+            }
+            // Authentication, validation and permission errors are authoritative.
             if(response.status<500 && response.status!==408 && response.status!==429){
                 error.thovidAuthoritative=true;
                 throw error;
@@ -4163,9 +4170,9 @@ $("premium-admin-grant").onclick=async()=>{
     button.disabled=true;
     $("premium-admin-message").textContent="Granting Premium...";
     try{
-        const durationDays=Number($("premium-admin-duration")?.value||7);
+        const durationDays=30;
         const result=await premiumApi("/premium/admin-grant",{target,durationDays});
-        const expiry=result.premium?.expiresAt?new Date(result.premium.expiresAt).toLocaleString():(durationDays===7?"7 days from activation":durationDays+" days from activation");
+        const expiry=result.premium?.expiresAt?new Date(result.premium.expiresAt).toLocaleString():(durationDays+" days from activation");
         $("premium-admin-message").textContent="Premium granted for "+durationDays+" days. Expires: "+expiry;
         $("premium-admin-target").value="";
     }catch(error){$("premium-admin-message").textContent=error.message;}
