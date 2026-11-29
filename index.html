@@ -1345,7 +1345,7 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 <div style="max-width:900px;margin:auto">
 <button id="whats-new-back" type="button">Back to ThoVid</button>
 <h1 style="text-align:left">What's New & ThoVid Roadmap</h1>
-<p>Recent improvements and planned features. Items marked Planned are not released yet.</p>
+<p>Features below reflect what is currently available in ThoVid. Some improvements are incremental rather than a full redesign.</p>
 <h2>Recent improvements</h2>
 <div class="community-post"><strong>Theater mode</strong><p>Expand the video player and hide the recommendations while watching.</p></div>
 <div class="community-post"><strong>Improved notification center</strong><p>Users can remove announcements from their own notification list without deleting them for everyone.</p></div>
@@ -1355,22 +1355,22 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;background:#fff">
 <thead><tr><th style="text-align:left;border:1px solid #ddd;padding:8px">Priority</th><th style="text-align:left;border:1px solid #ddd;padding:8px">Feature</th><th style="text-align:left;border:1px solid #ddd;padding:8px">Status</th></tr></thead>
 <tbody>
-<tr><td style="border:1px solid #ddd;padding:8px">1</td><td style="border:1px solid #ddd;padding:8px">Redesigned Creator Studio</td><td style="border:1px solid #ddd;padding:8px">Planned</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">2</td><td style="border:1px solid #ddd;padding:8px">Continue Watching</td><td style="border:1px solid #ddd;padding:8px">Planned</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">1</td><td style="border:1px solid #ddd;padding:8px">Creator Studio quick actions and existing management tools</td><td style="border:1px solid #ddd;padding:8px">Improved</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">2</td><td style="border:1px solid #ddd;padding:8px">Continue Watching with resume</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
 <tr><td style="border:1px solid #ddd;padding:8px">3</td><td style="border:1px solid #ddd;padding:8px">Theater mode</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">4</td><td style="border:1px solid #ddd;padding:8px">Custom channel banners</td><td style="border:1px solid #ddd;padding:8px">Planned</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">5</td><td style="border:1px solid #ddd;padding:8px">Improved video watching page</td><td style="border:1px solid #ddd;padding:8px">In progress</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">6</td><td style="border:1px solid #ddd;padding:8px">Search suggestions</td><td style="border:1px solid #ddd;padding:8px">Planned</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">7</td><td style="border:1px solid #ddd;padding:8px">Improved notification center</td><td style="border:1px solid #ddd;padding:8px">Partially added</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">8</td><td style="border:1px solid #ddd;padding:8px">Better Settings page</td><td style="border:1px solid #ddd;padding:8px">Planned</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">4</td><td style="border:1px solid #ddd;padding:8px">Custom channel banners</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">5</td><td style="border:1px solid #ddd;padding:8px">Improved video watching page and thumbnail tools</td><td style="border:1px solid #ddd;padding:8px">Improved</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">6</td><td style="border:1px solid #ddd;padding:8px">Search suggestions</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">7</td><td style="border:1px solid #ddd;padding:8px">Improved notification center with per-user announcement dismissal</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">8</td><td style="border:1px solid #ddd;padding:8px">Viewing history controls in Settings</td><td style="border:1px solid #ddd;padding:8px">Improved</td></tr>
 <tr><td style="border:1px solid #ddd;padding:8px">9</td><td style="border:1px solid #ddd;padding:8px">Custom 404 page</td><td style="border:1px solid #ddd;padding:8px">Planned</td></tr>
 </tbody></table></div>
 <h2>Comments and creator tools backlog</h2>
 <ul>
-<li>Thumbnail preview and cropping</li>
+<li>Thumbnail center-cropping in the video editor</li>
 <li>Reply threads with expand/collapse</li>
-<li>Improved like/dislike buttons</li>
-<li>Better report menu</li>
+<li>Comment like/dislike reactions</li>
+<li>Expanded video report categories and optional details</li>
 <li>Further Creator Studio and Settings improvements</li>
 </ul>
 </div>
@@ -12789,7 +12789,7 @@ const bar=document.createElement("div");bar.className="thovid-comment-reactions"
 /* More specific report categories and details. */
 reportVideo=async function(key){if(!currentUser)return showMessage("Log in to report videos.");const reason=prompt("Report reason: spam, harassment, dangerous, copyright, misinformation, impersonation, or other","spam");if(reason===null)return;const r=reason.trim().toLowerCase();if(!["spam","harassment","dangerous","copyright","misinformation","impersonation","other"].includes(r))return showMessage("Choose one of the listed reasons.");const details=prompt("Additional details (optional, max 1000 characters):","")||"";return submitVideoReport(key,r,details.slice(0,1000))};
 /* Crop selected thumbnail image to 16:9 in the existing edit dialog. */
-const oldEdit=openEditModal;openEditModal=function(...a){const r=oldEdit.apply(this,a);const box=E("site-box-container")?.querySelector(".site-box");if(!box||box.querySelector(".thovid-crop-input"))return r;const thumb=box.querySelector('input:not([type="checkbox"])');if(!thumb)return r;const f=document.createElement("input");f.type="file";f.accept="image/*";f.className="thovid-crop-input";f.style.display="block";const label=document.createElement("label");label.textContent="Choose thumbnail image (center-cropped to 16:9)";label.append(f);thumb.insertAdjacentElement("afterend",label);f.onchange=()=>{const file=f.files?.[0];if(!file)return;if(!file.type.startsWith("image/")||file.size>12*1024*1024)return showMessage("Choose an image under 12 MB.");const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const w=Math.min(img.width,img.height*16/9),h=w*9/16,x=(img.width-w)/2,y=(img.height-h)/2,c=document.createElement("canvas");c.width=640;c.height=360;c.getContext("2d").drawImage(img,x,y,w,h,0,0,640,360);thumb.value=c.toDataURL("image/jpeg",.82)};img.src=reader.result};reader.readAsDataURL(file)};return r};
+const oldEdit=openEditModal;openEditModal=function(...a){const r=oldEdit.apply(this,a);const box=E("site-box-container")?.querySelector(".site-box");if(!box||box.querySelector(".thovid-crop-input"))return r;const thumb=box.querySelectorAll('input:not([type="checkbox"])')[1];if(!thumb)return r;const f=document.createElement("input");f.type="file";f.accept="image/*";f.className="thovid-crop-input";f.style.display="block";const label=document.createElement("label");label.textContent="Choose thumbnail image (center-cropped to 16:9)";label.append(f);thumb.insertAdjacentElement("afterend",label);f.onchange=()=>{const file=f.files?.[0];if(!file)return;if(!file.type.startsWith("image/")||file.size>12*1024*1024)return showMessage("Choose an image under 12 MB.");const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const w=Math.min(img.width,img.height*16/9),h=w*9/16,x=(img.width-w)/2,y=(img.height-h)/2,c=document.createElement("canvas");c.width=640;c.height=360;c.getContext("2d").drawImage(img,x,y,w,h,0,0,640,360);thumb.value=c.toDataURL("image/jpeg",.82)};img.src=reader.result};reader.readAsDataURL(file)};return r};
 /* Public channel banner rendering. */
 const oldChannel=openChannel;openChannel=async function(id,...a){const r=await oldChannel.call(this,id,...a);try{const snap=await get(ref(db,"channels/"+id)),c=snap.val()||{};let b=E("thovid-channel-banner");if(!b){b=document.createElement("div");b.id="thovid-channel-banner";b.style.cssText="height:170px;margin:10px 0;background:#eee center/cover no-repeat;border:1px solid #ddd";E("channel-view")?.insertBefore(b,E("channel-view").children[1]||null)}b.style.display=c.bannerUrl?"block":"none";if(c.bannerUrl)b.style.backgroundImage='url("'+String(c.bannerUrl).replace(/["\\]/g,"")+'")'}catch(e){console.warn(e)}return r};
 /* Studio quick actions, preserving all existing tabs and pages. */
