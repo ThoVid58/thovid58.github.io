@@ -11065,8 +11065,19 @@ thovidOpenIncomingRoute=async function(){
  const route=thovidReadIncomingRoute();if(!route)return;
  thovidIncomingRouteHandled=true;
  try{
-  // Convert GitHub Pages' temporary ?route= fallback into the clean share URL.
-  // Users can copy the browser address bar without needing the Share button.
+  // Convert GitHub Pages' temporary ?route= fallback into the clean page URL.
+  // This covers videos, channels, and every supported custom page, so the
+  // browser address bar itself can be copied and shared.
+  const incomingParams=new URLSearchParams(location.search);
+  const fallbackPath=incomingParams.get("route");
+  if(fallbackPath){
+   incomingParams.delete("route");
+   let canonicalPath=fallbackPath;
+   try{canonicalPath=decodeURIComponent(fallbackPath)}catch{}
+   const remainingQuery=incomingParams.toString();
+   const canonicalUrl=canonicalPath+(remainingQuery?"?"+remainingQuery:"")+location.hash;
+   history.replaceState({thovidRoute:true,type:route.type,id:route.id||null},"",canonicalUrl);
+  }
   if((route.type==="channel"||route.type==="video")&&route.id){
    const cleanPath=thovidRoutePath(route.type,route.id);
    if(location.pathname!==cleanPath||location.search||location.hash){
