@@ -10652,7 +10652,7 @@ function thovidAddShareButton(container,type,id){
     }
     if(type==="video"){
         const actions=container.querySelector(".video-actions");
-        if(actions){actions.appendChild(button);}
+        if(actions){const report=actions.querySelector("#report-video-btn");if(report)actions.insertBefore(button,report);else actions.appendChild(button);}
         else if(button.parentElement!==container)container.appendChild(button);
     }else{
         const heading=container.querySelector("#channel-name")?.parentElement?.parentElement||container;
