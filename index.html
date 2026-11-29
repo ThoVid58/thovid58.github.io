@@ -554,6 +554,17 @@ body.thovid-fullscreen-open{overflow:hidden}
 
 /* In-page livestream theatre, directory, and chat */
 #live-stream-view{z-index:45000} .live-stream-inner{max-width:1040px}.live-field{display:block;font-weight:bold;margin:10px 0}.live-field input,.live-field textarea{display:block;width:100%;font-weight:normal;margin-top:5px}.live-stage{position:relative;background:#000;aspect-ratio:16/9;max-height:65vh}.live-stage #live-preview{height:100%;max-height:none}.live-offline-placeholder{position:absolute;inset:0;display:grid;place-items:center;color:#bbb;background:#151515;text-align:center}.live-control-row button{border-radius:4px}.live-control-row button:focus-visible{outline:3px solid #065fd4}.live-card-badge{background:#e11935;color:white;font-weight:bold;padding:4px 7px;font-size:12px;position:absolute;top:12px;left:12px}.live-card{position:relative}.live-card .video-title{white-space:normal}.live-now-heading{margin-top:20px}#live-chat-panel{border:1px solid #ddd;margin:14px 0;padding:12px;background:#fff}#live-chat-messages{height:290px;overflow-y:auto;border:1px solid #ddd;background:#fafafa;padding:9px}.live-chat-line{padding:5px 3px;overflow-wrap:anywhere;border-bottom:1px solid #eee;font-size:14px}.live-chat-line strong{color:#065fd4;margin-right:7px}#live-chat-form{display:flex;gap:6px;margin-top:8px}#live-chat-text{flex:1;min-width:0}#live-viewer-area video{display:block}#live-viewer-area{margin:12px 0}#live-viewer-area h3{font-size:22px}#live-viewer-status{font-size:14px}@media(max-width:650px){.live-stream-inner{padding:9px}.live-stage{max-height:none}#live-chat-messages{height:230px}}
+.live-theatre-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:14px;align-items:start;position:relative}
+.live-theatre-video-column,.live-chat-column{min-width:0}.live-chat-column{min-height:1px}
+#live-chat-panel{margin:0;min-width:0;max-height:65vh;display:flex;flex-direction:column;gap:8px}
+#live-chat-header{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:move;touch-action:none;border-bottom:1px solid #ddd;padding-bottom:7px}
+#live-chat-header h3{margin:0}#live-chat-messages{height:290px;min-height:130px;overflow-y:auto}
+.live-chat-toolbar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.live-theatre-layout.chat-overlay-mode #live-chat-panel{position:absolute;z-index:30;top:12px;left:12px;width:min(320px,calc(100% - 24px));max-height:calc(100% - 24px);box-shadow:0 4px 22px #0007;background:#fff;border:1px solid #bbb}
+.live-theatre-layout.chat-overlay-mode #live-chat-header{background:inherit}
+body.dark-mode #live-chat-panel{background:#202124;border-color:#444}body.dark-mode #live-chat-header{border-color:#444}
+.live-field select{display:block;width:100%;font-weight:normal;margin-top:5px}
+@media(max-width:760px){.live-theatre-layout{grid-template-columns:1fr}.live-chat-column{grid-row:2}#live-chat-panel{max-height:none}.live-theatre-layout.chat-overlay-mode #live-chat-panel{position:absolute;top:8px;left:8px;width:min(300px,calc(100% - 16px));max-height:70%}}
 
 
 .safe-search-switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
@@ -2135,22 +2146,28 @@ allowfullscreen
    <label class="live-field">Description (optional)<textarea id="live-description-input" maxlength="2000" rows="2" placeholder="What's happening in your stream?"></textarea></label>
    <label class="live-field">Thumbnail (optional)<input id="live-thumbnail-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
    <img id="live-thumbnail-preview" alt="Live thumbnail preview" style="width:240px;max-width:100%;aspect-ratio:16/9;object-fit:cover;background:#ddd;display:none">
-   <p class="live-help">Choose screen, camera, or both. Microphone is optional. Permissions are only requested when you enable a source. You can switch the mic or camera off anytime.</p>
-   <div class="live-control-row">
-    <button id="live-screen-start" type="button">Share screen</button>
-    <button id="live-camera-start" type="button">Enable camera</button>
-    <button id="live-camera-off" type="button" disabled>Turn camera off</button>
-    <button id="live-microphone-start" type="button">Enable microphone</button>
-    <button id="live-microphone-off" type="button" disabled>Mute microphone</button>
-   </div>
+   <label class="live-field">Category<select id="live-category"><option value="Entertainment">Entertainment</option><option value="Gaming">Gaming</option><option value="Education">Education</option><option value="Music">Music</option><option value="Sports">Sports</option><option value="Science & Technology">Science &amp; Technology</option><option value="News & Politics">News &amp; Politics</option><option value="People & Blogs">People &amp; Blogs</option><option value="Howto & Style">Howto &amp; Style</option><option value="Other">Other</option></select></label>
+   <label class="live-field">Audience<select id="live-audience"><option value="not-for-kids">No, it's not made for kids</option><option value="made-for-kids">Yes, it's made for kids</option></select></label>
+   <p class="live-help">Choose screen, camera, or both. Microphone is optional. You can switch the camera off, mute the mic, or flip between front and rear cameras on supported phones. Live chat is disabled on streams marked made for kids.</p>
+   <div class="live-control-row"><button id="live-screen-start" type="button">Share screen</button><button id="live-camera-start" type="button">Enable camera</button><button id="live-camera-off" type="button" disabled>Turn camera off</button><button id="live-camera-flip" type="button" disabled>Flip camera</button><button id="live-microphone-start" type="button">Enable microphone</button><button id="live-microphone-off" type="button" disabled>Mute microphone</button></div>
   </div>
   <div id="live-status" class="live-status" style="display:none">● LIVE</div>
-  <div id="live-stage" class="live-stage"><video id="live-preview" autoplay muted playsinline></video><div id="live-offline-placeholder" class="live-offline-placeholder">Select a screen or camera to preview</div></div>
-  <div id="live-creator-buttons" class="live-control-row"><button id="live-start-recording" type="button" disabled>Go Live</button><button id="live-stop-recording" type="button" disabled>End stream</button></div>
-  <p id="live-recording-status" class="live-help" aria-live="polite">Not started.</p>
+  <div class="live-theatre-layout" id="live-theatre-layout">
+   <div class="live-theatre-video-column">
+    <div id="live-stage" class="live-stage"><video id="live-preview" autoplay muted playsinline></video><div id="live-offline-placeholder" class="live-offline-placeholder">Select a screen or camera to preview</div></div>
+    <div id="live-viewer-area" style="display:none"><h3 id="live-viewer-title">Live stream</h3><video id="live-viewer-video" autoplay playsinline controls style="width:100%;aspect-ratio:16/9;object-fit:contain;background:#000"></video><p id="live-viewer-status" class="live-help" aria-live="polite">Connecting...</p></div>
+    <div id="live-creator-buttons" class="live-control-row"><button id="live-start-recording" type="button" disabled>Go Live</button><button id="live-stop-recording" type="button" disabled>End stream</button></div>
+    <p id="live-recording-status" class="live-help" aria-live="polite">Not started.</p>
+   </div>
+   <aside class="live-chat-column" id="live-chat-column"><div id="live-chat-panel" style="display:none">
+    <div id="live-chat-header"><h3>Live chat</h3><small>Drag when over video</small></div>
+    <div id="live-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <form id="live-chat-form"><input id="live-chat-text" maxlength="400" autocomplete="off" placeholder="Say something in live chat..." aria-label="Live chat message" required><button type="submit">Send</button></form>
+    <small>Be respectful. Messages appear live for viewers.</small>
+   </div></aside>
+  </div>
+  <div id="live-chat-toolbar" class="live-chat-toolbar" style="display:none"><button id="live-chat-toggle" type="button">Hide chat</button><button id="live-chat-overlay-toggle" type="button">Move chat over video</button></div>
   <div id="live-share-area" style="display:none;margin:10px 0;padding:10px;border:1px solid #ccc"><strong>Share your stream</strong><input id="live-share-link" type="text" readonly style="width:100%"><button id="live-copy-link" type="button">Copy viewer link</button><span id="live-viewer-count"> Live now</span></div>
-  <div id="live-viewer-area" style="display:none"><h3 id="live-viewer-title">Live stream</h3><video id="live-viewer-video" autoplay playsinline controls style="width:100%;aspect-ratio:16/9;object-fit:contain;background:#000"></video><p id="live-viewer-status" class="live-help" aria-live="polite">Connecting...</p></div>
-  <div id="live-chat-panel" style="display:none"><h3>Live chat</h3><div id="live-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div><form id="live-chat-form"><input id="live-chat-text" maxlength="400" autocomplete="off" placeholder="Say something in live chat..." aria-label="Live chat message" required><button type="submit">Send</button></form><small>Be respectful. Messages appear live for viewers.</small></div>
   <div id="live-upload-progress" class="upload-progress"><div id="live-upload-progress-bar" class="upload-progress-bar"></div></div><div id="live-upload-text" class="upload-progress-text"></div>
  </div>
 </section>
@@ -2207,32 +2224,12 @@ async function probeThoVidUploadServer(server) {
 }
 
 async function uploadToAvailableServer(form, onProgress) {
-    // Probe all five hosts in parallel for diagnostics only. A failed /health
-    // check (including CORS or Render edge errors) never removes a host from failover.
     const configuredServers = [...new Set(UPLOAD_SERVERS.map(url => String(url).replace(/\/+$/, "")))];
-    const probes = await Promise.all(configuredServers.map(async server => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 12000);
-        try {
-            const response = await fetch(server + "/health", {
-                method: "GET", cache: "no-store",
-                headers: { "Accept": "application/json" }, signal: controller.signal
-            });
-            if (!response.ok) return { server, ok: false, reason: "HTTP " + response.status };
-            const health = await response.json();
-            return { server, ok: health?.ok === true, reason: health?.ok === true ? "" : "Health endpoint did not report ok:true" };
-        } catch (error) {
-            return { server, ok: false, reason: error.name === "AbortError" ? "Health check timed out" : (error.message || "Network/CORS error") };
-        } finally { clearTimeout(timer); }
-    }));
-    console.table(probes.map(item => ({ server: item.server, healthCheck: item.ok ? "OK" : "FAILED (upload still attempted)", reason: item.reason || "" })));
-
     const video = form.get("video");
     const fileSize = video && typeof video.size === "number" ? video.size : 0;
-    const timeoutMs = Math.max(20 * 60 * 1000, Math.ceil(fileSize / (512 * 1024) * 1000) + 15 * 60 * 1000);
+    const timeoutMs = Math.max(5 * 60 * 1000, Math.ceil(fileSize / (512 * 1024) * 1000) + 3 * 60 * 1000);
     const uploadId = String(form.get("uploadId") || "");
     let lastError = null;
-    const unavailable = probes.filter(item => !item.ok);
 
     async function checkCompletedUpload(server, waitMs) {
         if (!uploadId) return null;
@@ -2270,7 +2267,7 @@ async function uploadToAvailableServer(form, onProgress) {
         let requestBodySent = false;
         try {
             console.log("ThoVid: attempting upload server", server, "Attempt", i + 1, "of", configuredServers.length,
-                probes[i]?.ok ? "(health OK)" : "(health failed; trying upload anyway)");
+                "(direct attempt; no slow preflight health sweep)");
             if (onProgress) onProgress(0, server, "connecting");
 
             const data = await new Promise((resolve, reject) => {
@@ -2322,7 +2319,7 @@ async function uploadToAvailableServer(form, onProgress) {
             // A 404 is a missing route: skip the old 90-second status wait and fail over.
             if (requestBodySent && !permanentClientError) {
                 if (onProgress) onProgress(100, server, "checking");
-                const confirmed = await checkCompletedUpload(server, 90000);
+                const confirmed = await checkCompletedUpload(server, 45000);
                 if (confirmed) {
                     console.log("ThoVid: recovered completed upload from status endpoint:", server);
                     return { data: confirmed, server };
@@ -2331,11 +2328,8 @@ async function uploadToAvailableServer(form, onProgress) {
         }
     }
 
-    const healthSummary = unavailable.length
-        ? " Health checks failed (uploads were still attempted): " + unavailable.map(item => item.server + " (" + item.reason + ")").join("; ")
-        : "";
     throw new Error("Upload failed on all " + configuredServers.length + " configured servers. Last error: " +
-        (lastError ? lastError.message : "Unknown error.") + healthSummary);
+        (lastError ? lastError.message : "Unknown error."));
 }
 
 const NO_THUMBNAIL="data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#ddd"/><text x="80" y="48" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" fill="#555">No Thumbnail</text></svg>');
@@ -12371,7 +12365,7 @@ let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"}];
  let thovidIceServers=THOVID_ICE_SERVERS;
  async function thovidLoadIceServers(server){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
   try{const response=await fetch(server+"/live/config",{cache:"no-store",signal:controller.signal});if(!response.ok)return;
    const config=await response.json();if(Array.isArray(config.iceServers)&&config.iceServers.length)thovidIceServers=config.iceServers;
   }catch(e){console.warn("Could not load live ICE configuration from "+server+"; using public STUN:",e);}
@@ -12380,6 +12374,7 @@ const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"}];
 let thovidLiveStream=null,thovidRecorder=null,thovidRecordedChunks=[],thovidLiveStartedAt=0;
 let thovidLiveId=null,thovidLiveSocket=null,thovidLiveBusy=false,thovidLiveMode="";
 let thovidCameraSource=null,thovidScreenSource=null,thovidMicSource=null,thovidCanvas=null,thovidCanvasContext=null;
+let thovidCameraFacing="user",thovidLiveMadeForKids=false,thovidLiveCategory="Entertainment";
 let thovidDrawFrame=0,thovidPublisherPeers=new Map(),thovidViewerPeer=null,thovidIsViewer=false;
 let thovidChatUnsub=null,thovidDirectoryUnsub=null,thovidThumbnail="",thovidLiveTitle="",thovidLiveDescription="",thovidVideoElement=null;
 let thovidCurrentViewerId=null,thovidPendingIce=[];
@@ -12395,39 +12390,43 @@ function thovidStopMedia(){if(thovidDrawFrame)cancelAnimationFrame(thovidDrawFra
  thovidUpdateControls();}
 function thovidClosePeers(){for(const pc of thovidPublisherPeers.values())try{pc.close()}catch{}thovidPublisherPeers.clear();try{thovidViewerPeer?.close()}catch{}thovidViewerPeer=null;thovidPendingIce=[];}
 function thovidCloseSocket(){if(thovidLiveSocket){try{thovidLiveSocket.close()}catch{}thovidLiveSocket=null;}}
-function thovidStopChat(){thovidChatUnsub?.();thovidChatUnsub=null;thovid$("live-chat-panel").style.display="none";}
+function thovidStopChat(){thovidChatUnsub?.();thovidChatUnsub=null;thovid$("live-chat-panel").style.display="none";thovid$("live-chat-toolbar").style.display="none";thovid$("live-theatre-layout").classList.remove("chat-overlay-mode");}
 function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
  thovid$("live-start-recording").disabled=!thovidLiveStream||busy;
  thovid$("live-camera-start").disabled=!!thovidCameraSource||busy;
  thovid$("live-camera-off").disabled=!thovidCameraSource;
+ thovid$("live-camera-flip").disabled=!thovidCameraSource;
  thovid$("live-screen-start").disabled=!!thovidScreenSource||busy;
  thovid$("live-microphone-start").disabled=!!thovidMicSource||busy;
  thovid$("live-microphone-off").disabled=!thovidMicSource;
  thovid$("live-camera-off").textContent=thovidCameraSource?.getVideoTracks().every(t=>!t.enabled)?"Turn camera on":"Turn camera off";
  thovid$("live-microphone-off").textContent=thovidMicSource?.getAudioTracks().every(t=>!t.enabled)?"Unmute microphone":"Mute microphone";}
-function thovidRenderPreview(){const screenTrack=thovidScreenSource?.getVideoTracks()[0];const camTrack=thovidCameraSource?.getVideoTracks()[0];
+function thovidRenderPreview(){
+ const screenTrack=thovidScreenSource?.getVideoTracks()[0],camTrack=thovidCameraSource?.getVideoTracks()[0];
  if(!screenTrack&&!camTrack){thovidLiveStream=null;thovid$("live-preview").srcObject=null;thovid$("live-preview").style.display="none";thovid$("live-offline-placeholder").style.display="grid";thovidUpdateControls();return;}
- // Canvas composition makes camera picture-in-picture work on screen streams.
  if(thovidDrawFrame)cancelAnimationFrame(thovidDrawFrame);
  if(thovidLiveStream)thovidLiveStream.getTracks().filter(t=>t.kind==="video").forEach(t=>t.stop());
  const screenEl=thovid$("live-screen-source")||document.createElement("video");screenEl.id="live-screen-source";screenEl.muted=true;screenEl.playsInline=true;screenEl.autoplay=true;screenEl.style.display="none";if(!screenEl.isConnected)document.body.append(screenEl);
  const camEl=thovid$("live-camera-source")||document.createElement("video");camEl.id="live-camera-source";camEl.muted=true;camEl.playsInline=true;camEl.autoplay=true;camEl.style.display="none";if(!camEl.isConnected)document.body.append(camEl);
- screenEl.srcObject=thovidScreenSource;camEl.srcObject=thovidCameraSource;
- if(screenTrack)screenEl.play().catch(()=>{});if(camTrack)camEl.play().catch(()=>{});
+ screenEl.srcObject=thovidScreenSource;camEl.srcObject=thovidCameraSource;if(screenTrack)screenEl.play().catch(()=>{});if(camTrack)camEl.play().catch(()=>{});
  thovidCanvas=document.createElement("canvas");thovidCanvas.width=1280;thovidCanvas.height=720;thovidCanvasContext=thovidCanvas.getContext("2d");
- const paint=()=>{if(!thovidCanvasContext)return;const c=thovidCanvasContext;c.fillStyle="#000";c.fillRect(0,0,1280,720);
- const primary=screenTrack?screenEl:camEl;
- if(primary.readyState>=2&&primary.videoWidth){const scale=Math.min(1280/primary.videoWidth,720/primary.videoHeight),w=primary.videoWidth*scale,h=primary.videoHeight*scale;c.drawImage(primary,(1280-w)/2,(720-h)/2,w,h);}
- if(screenTrack&&camTrack&&camTrack.enabled&&camEl.readyState>=2&&camEl.videoWidth){const w=300,h=170;c.fillStyle="#111";c.fillRect(956,526,308,178);c.drawImage(camEl,960,530,w,h);}
- thovidDrawFrame=requestAnimationFrame(paint);};paint();
- const composed=thovidCanvas.captureStream(25);if(thovidMicSource?.getAudioTracks()[0])composed.addTrack(thovidMicSource.getAudioTracks()[0]);thovidLiveStream=composed;
- thovid$("live-preview").srcObject=composed;thovid$("live-preview").style.display="block";thovid$("live-offline-placeholder").style.display="none";thovid$("live-preview").play().catch(()=>{});thovidUpdateControls();}
+ const paint=()=>{if(!thovidCanvasContext)return;const ctx=thovidCanvasContext;ctx.fillStyle="#000";ctx.fillRect(0,0,1280,720);
+  const activeScreen=thovidScreenSource?.getVideoTracks()[0],activeCamera=thovidCameraSource?.getVideoTracks()[0],primary=activeScreen?screenEl:camEl;
+  if(primary.readyState>=2&&primary.videoWidth){const scale=Math.min(1280/primary.videoWidth,720/primary.videoHeight),w=primary.videoWidth*scale,h=primary.videoHeight*scale;ctx.drawImage(primary,(1280-w)/2,(720-h)/2,w,h);}
+  if(activeScreen&&activeCamera&&activeCamera.enabled&&camEl.readyState>=2&&camEl.videoWidth){ctx.fillStyle="#111";ctx.fillRect(956,526,308,178);ctx.drawImage(camEl,960,530,300,170);}
+  thovidDrawFrame=requestAnimationFrame(paint);};
+ paint();const composed=thovidCanvas.captureStream(24);if(thovidMicSource?.getAudioTracks()[0])composed.addTrack(thovidMicSource.getAudioTracks()[0]);thovidLiveStream=composed;
+ thovid$("live-preview").srcObject=composed;thovid$("live-preview").style.display="block";thovid$("live-offline-placeholder").style.display="none";thovid$("live-preview").play().catch(()=>{});thovidUpdateControls();
+}
 async function thovidEnableScreen(){if(thovidRecorder)return showMessage("Screen source cannot be changed while live.");if(!navigator.mediaDevices?.getDisplayMedia)return showMessage("Screen sharing needs HTTPS and a supported browser.");
  try{const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:25},audio:false});thovidScreenSource=stream;stream.getVideoTracks()[0]?.addEventListener("ended",()=>{if(thovidRecorder)thovidEndStream();else{thovidScreenSource=null;thovidRenderPreview();}},{once:true});thovidLiveMode="screen";thovidRenderPreview();thovidStatus("Screen ready. Camera and microphone are optional.");}
  catch(e){if(e.name!=="NotAllowedError")showMessage("Screen capture unavailable: "+e.message);}}
-async function thovidEnableCamera(){if(thovidRecorder)return showMessage("Enable camera before going live, then toggle it on/off anytime.");if(!navigator.mediaDevices?.getUserMedia)return showMessage("Camera needs HTTPS and a supported browser.");
- try{thovidCameraSource=await navigator.mediaDevices.getUserMedia({video:true,audio:false});thovidLiveMode=thovidScreenSource?"screen-camera":"camera";thovidRenderPreview();thovidStatus("Camera ready. Microphone is optional.");}
+async function thovidEnableCamera(){if(!navigator.mediaDevices?.getUserMedia)return showMessage("Camera needs HTTPS and a supported browser.");
+ try{thovidCameraSource=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:thovidCameraFacing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});thovidLiveMode=thovidScreenSource?"screen-camera":"camera";thovidRenderPreview();thovidStatus("Camera ready. You can flip it or turn it off anytime.");}
  catch(e){if(e.name!=="NotAllowedError")showMessage("Camera unavailable: "+e.message);}}
+async function thovidFlipCamera(){if(!thovidCameraSource||!navigator.mediaDevices?.getUserMedia)return;const next=thovidCameraFacing==="user"?"environment":"user";
+ try{const replacement=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:next},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});const previous=thovidCameraSource;thovidCameraSource=replacement;thovidCameraFacing=next;const camEl=thovid$("live-camera-source");if(camEl){camEl.srcObject=replacement;await camEl.play().catch(()=>{});}previous?.getTracks().forEach(t=>{try{t.stop()}catch{}});thovidUpdateControls();thovidStatus(next==="environment"?"Rear camera selected.":"Front camera selected.",!!thovidRecorder);}
+ catch(error){showMessage("Could not switch camera: "+(error.message||"Camera unavailable."));}}
 async function thovidEnableMic(){if(thovidRecorder)return showMessage("Enable microphone before going live, then mute/unmute anytime.");if(!navigator.mediaDevices?.getUserMedia)return showMessage("Microphone requires HTTPS.");
  try{thovidMicSource=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});thovidRenderPreview();thovidUpdateControls();thovidStatus("Microphone enabled. You can mute it anytime.");}
  catch(e){if(e.name!=="NotAllowedError")showMessage("Microphone unavailable: "+e.message);}}
@@ -12435,15 +12434,20 @@ function thovidToggleCamera(){const t=thovidCameraSource?.getVideoTracks()[0];if
 function thovidToggleMic(){const t=thovidMicSource?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
 function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");thovidSetSimpleUrl(streamId?"/live="+encodeURIComponent(streamId):"/live",false,{thovidRoute:true,type:"live",id:streamId||null});if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
  if(thovidRecorder&&streamId)return showMessage("End your own stream before watching another.");
- thovidIsViewer=!!streamId;showMainView("live-stream-view");
+ thovidLiveMadeForKids=false;thovidIsViewer=!!streamId;showMainView("live-stream-view");
  thovid$("live-creator-settings").style.display=streamId?"none":"block";thovid$("live-creator-buttons").style.display=streamId?"none":"flex";thovid$("live-share-area").style.display="none";
  thovid$("live-viewer-area").style.display=streamId?"block":"none";thovid$("live-page-heading").textContent=streamId?"Watch live":"Go live";
  thovid$("live-recording-status").style.display=streamId?"none":"block";thovid$("live-stage").style.display=streamId?"none":"block";
  if(streamId){thovid$("live-status").style.display="inline-block";thovidJoinViewer(streamId);}else{thovidUpdateControls();}}
-function thovidStartChat(streamId){thovidStopChat();thovid$("live-chat-panel").style.display="block";const el=thovid$("live-chat-messages");el.textContent="Loading chat...";
- thovidChatUnsub=onValue(query(ref(db,"liveChats/"+streamId),limitToLast(150)),snap=>{const entries=Object.values(snap.val()||{}).sort((a,b)=>Number(a.at||0)-Number(b.at||0));el.replaceChildren();if(!entries.length)el.textContent="No messages yet. Say hello!";
- for(const entry of entries){const row=document.createElement("div");row.className="live-chat-line";const name=document.createElement("strong");name.textContent=String(entry.name||"Viewer").slice(0,60);const body=document.createElement("span");body.textContent=String(entry.text||"").slice(0,400);row.append(name,body);el.append(row);}el.scrollTop=el.scrollHeight;},err=>{el.textContent="Chat unavailable. Check Firebase rules: "+err.message;});}
-thovid$("live-chat-form").addEventListener("submit",async e=>{e.preventDefault();const field=thovid$("live-chat-text"),msg=field.value.trim();if(!msg||!currentUser||!thovidLiveId)return;
+function thovidStartChat(streamId){thovidStopChat();const panel=thovid$("live-chat-panel"),toolbar=thovid$("live-chat-toolbar"),el=thovid$("live-chat-messages"),form=thovid$("live-chat-form");panel.style.display="flex";toolbar.style.display="flex";thovid$("live-chat-toggle").textContent="Hide chat";
+ if(thovidLiveMadeForKids){el.textContent="Live chat is turned off for streams marked made for kids.";form.style.display="none";return;}
+ form.style.display="flex";el.textContent="Loading chat...";
+ thovidChatUnsub=onValue(query(ref(db,"liveChats/"+streamId),limitToLast(150)),snap=>{const entries=Object.values(snap.val()||{}).sort((a,b)=>Number(a.at||0)-Number(b.at||0));el.replaceChildren();if(!entries.length)el.textContent="No messages yet. Say hello!";for(const entry of entries){const row=document.createElement("div");row.className="live-chat-line";const name=document.createElement("strong");name.textContent=String(entry.name||"Viewer").slice(0,60);const body=document.createElement("span");body.textContent=String(entry.text||"").slice(0,400);row.append(name,body);el.append(row);}el.scrollTop=el.scrollHeight;},err=>{el.textContent="Chat unavailable. Check Firebase rules: "+err.message;});}
+function thovidToggleLiveChat(){const panel=thovid$("live-chat-panel"),hidden=panel.style.display==="none"||!panel.style.display;panel.style.display=hidden?"flex":"none";thovid$("live-chat-toggle").textContent=hidden?"Hide chat":"Show chat";}
+function thovidToggleChatOverlay(){const layout=thovid$("live-theatre-layout"),panel=thovid$("live-chat-panel");if(panel.style.display==="none")thovidToggleLiveChat();const overlay=layout.classList.toggle("chat-overlay-mode");thovid$("live-chat-overlay-toggle").textContent=overlay?"Move chat beside video":"Move chat over video";if(overlay){panel.style.left="12px";panel.style.top="12px";panel.style.right="auto";}else{panel.style.left="";panel.style.top="";panel.style.right="";}}
+(function(){const panel=thovid$("live-chat-panel"),header=thovid$("live-chat-header"),layout=thovid$("live-theatre-layout");let drag=null;header.addEventListener("pointerdown",event=>{if(!layout.classList.contains("chat-overlay-mode")||event.target.closest("button,input,textarea"))return;const box=panel.getBoundingClientRect(),base=layout.getBoundingClientRect();drag={x:event.clientX,y:event.clientY,left:box.left-base.left,top:box.top-base.top};header.setPointerCapture?.(event.pointerId);event.preventDefault();});header.addEventListener("pointermove",event=>{if(!drag)return;const maxLeft=Math.max(0,layout.clientWidth-panel.offsetWidth),maxTop=Math.max(0,layout.clientHeight-panel.offsetHeight);panel.style.left=Math.max(0,Math.min(maxLeft,drag.left+event.clientX-drag.x))+"px";panel.style.top=Math.max(0,Math.min(maxTop,drag.top+event.clientY-drag.y))+"px";});const stop=()=>{drag=null;};header.addEventListener("pointerup",stop);header.addEventListener("pointercancel",stop);})();
+thovid$("live-chat-toggle").addEventListener("click",thovidToggleLiveChat);thovid$("live-chat-overlay-toggle").addEventListener("click",thovidToggleChatOverlay);
+thovid$("live-chat-form").addEventListener("submit",async e=>{e.preventDefault();const field=thovid$("live-chat-text"),msg=field.value.trim();if(!msg||!currentUser||!thovidLiveId||thovidLiveMadeForKids)return;
  try{const item=push(ref(db,"liveChats/"+thovidLiveId));await set(item,{uid:currentUser.uid,name:(currentUser.email||"Viewer").split("@")[0].slice(0,60),text:msg.slice(0,400),at:Date.now()});field.value="";}catch(err){showMessage("Chat could not send: "+err.message);}});
 let thovidDirectoryTimer=null,thovidDirectoryRows={};const thovidDirectoryOffline=new Set();
 function thovidDirectory(){
@@ -12502,63 +12506,30 @@ function thovidMakeFallbackLiveThumbnail(){
  return "";
 }
 async function thovidConnectPublisher(){
- // A file:// page has origin "null" and cannot pass authenticated CORS preflight.
- // Stop here with a useful message instead of generating five misleading failures.
- if(location.origin==="null"){
-  throw new Error("Open ThoVid from its HTTPS website (for example https://thovid58.github.io), not by double-clicking the HTML file. Local file pages have origin 'null' and livestream servers reject them.");
- }
- const token=await currentUser.getIdToken();
- let lastError=null;
- // Health checks are diagnostic only. ALWAYS attempt the live API on all five
- // configured servers, in order, even when /health fails or has a CORS error.
- const liveProbes=await Promise.all(THOVID_LIVE_SERVERS.map(async server=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
-  try{const r=await fetch(server+"/health",{cache:"no-store",signal:controller.signal});return {server,ok:r.ok,reason:r.ok?"":"HTTP "+r.status};}
-  catch(e){return {server,ok:false,reason:e.name==="AbortError"?"Health check timed out":e.message};}
-  finally{clearTimeout(timer);}
- }));
- console.table(liveProbes.map(item=>({server:item.server,healthCheck:item.ok?"OK":"FAILED (live connection still attempted)",reason:item.reason||""})));
- for(const server of THOVID_LIVE_SERVERS){
-  let response=null,createdStreamId=null,socket=null;
-  try{
-   await thovidLoadIceServers(server);
-   thovidStatus("Connecting to live server: "+server);
-   response=await fetch(server+"/live/create",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({channelId:currentChannelId,title:thovidLiveTitle})});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok||!data.success||!data.streamId)throw new Error(data.error||"HTTP "+response.status+" from "+server);
-   createdStreamId=data.streamId;
-   socket=new WebSocket(server.replace(/^http/,"ws")+"/live-signal");
-   await new Promise((resolve,reject)=>{
-    let ready=false;
-    const timeout=setTimeout(()=>{if(!ready)reject(new Error("WebSocket timed out on "+server));},16000);
-    socket.onopen=()=>socket.send(JSON.stringify({type:"auth",token,streamId:createdStreamId,role:"publisher"}));
-    socket.onmessage=async ev=>{
-     let m;try{m=JSON.parse(ev.data)}catch{return;}
-     if(m.type==="ready"){ready=true;clearTimeout(timeout);thovidLiveServer=server;thovidLiveId=createdStreamId;thovidLiveSocket=socket;resolve();}
-     else if(m.type==="error"){if(!ready){clearTimeout(timeout);reject(new Error(m.message||"Live server authentication failed"));}else showMessage(m.message||"Live server error");}
-     else if(m.type==="viewer-joined"){try{await thovidCreatePublisherPeer(m.clientId);}catch(e){console.warn(e);}}
-     else if(m.type==="viewer-left"){const pc=thovidPublisherPeers.get(m.clientId);pc?.close();thovidPublisherPeers.delete(m.clientId);}
-     else if(m.type==="signal"){const pc=thovidPublisherPeers.get(m.from);if(!pc)return;try{
-       if(m.data?.type==="answer"){await pc.setRemoteDescription({type:"answer",sdp:m.data.sdp});for(const ice of (pc.__pendingRemoteIce||[]))await pc.addIceCandidate(ice).catch(()=>{});pc.__pendingRemoteIce=[];}
-       else if(m.data?.type==="ice"){if(pc.remoteDescription)await pc.addIceCandidate(m.data.candidate).catch(()=>{});else (pc.__pendingRemoteIce??=[]).push(m.data.candidate);}
-      }catch(e){console.warn("WebRTC signal",e);}}
-     else if(m.type==="stream-ended")thovidStatus("Live server ended stream.");
-    };
-    socket.onerror=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket connection failed on "+server));}else thovidStatus("Connection to live server interrupted.");};
-    socket.onclose=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket closed before authentication on "+server));}else if(thovidRecorder?.state==="recording")thovidStatus("Live server disconnected. End stream to save recording.");};
-   });
-   console.info("ThoVid livestream connected to",server);
-   return;
-  }catch(e){
-   lastError=e;try{socket?.close();}catch{}
-   // If /live/create succeeded but its WebSocket failed, close the orphaned
-   // room before trying the next host.
-   if(createdStreamId){fetch(server+"/live/end/"+encodeURIComponent(createdStreamId),{method:"POST",headers:{"Authorization":"Bearer "+token}}).catch(()=>{});}
-   console.warn("ThoVid livestream server failed; trying next configured server:",server,e);
-  }
- }
- const detail=lastError?.message||"Unknown connection error";
- throw new Error("Could not connect to any of the 5 livestream servers. Last error: "+detail+". This cannot be fixed in the HTML alone: each Render server must return Access-Control-Allow-Origin for https://thovid58.github.io and allow POST plus the Authorization and Content-Type headers for OPTIONS preflight. Check that all five services are running.");
+ if(location.origin==="null")throw new Error("Open ThoVid from its HTTPS website, not by double-clicking the HTML file.");
+ const token=await currentUser.getIdToken();let lastError=null;
+ for(const server of THOVID_LIVE_SERVERS){let createdStreamId=null,socket=null;try{
+  await thovidLoadIceServers(server);thovidStatus("Connecting to "+new URL(server).hostname+"...");
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);let response;
+  try{response=await fetch(server+"/live/create",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({channelId:currentChannelId,title:thovidLiveTitle,description:thovidLiveDescription,category:thovidLiveCategory,madeForKids:thovidLiveMadeForKids}),signal:controller.signal});}finally{clearTimeout(timer);}
+  const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||!data.streamId)throw new Error(data.error||"HTTP "+response.status+" from "+server);
+  createdStreamId=data.streamId;socket=new WebSocket(server.replace(/^http/,"ws")+"/live-signal");
+  await new Promise((resolve,reject)=>{let ready=false;const timeout=setTimeout(()=>{if(!ready)reject(new Error("Live connection timed out on "+new URL(server).hostname));},9000);
+   socket.onopen=()=>socket.send(JSON.stringify({type:"auth",token,streamId:createdStreamId,role:"publisher"}));
+   socket.onmessage=async ev=>{let m;try{m=JSON.parse(ev.data)}catch{return;}
+    if(m.type==="ready"){ready=true;clearTimeout(timeout);thovidLiveServer=server;thovidLiveId=createdStreamId;thovidLiveSocket=socket;resolve();}
+    else if(m.type==="error"){if(!ready){clearTimeout(timeout);reject(new Error(m.message||"Live server authentication failed"));}else showMessage(m.message||"Live server error");}
+    else if(m.type==="viewer-joined"){try{await thovidCreatePublisherPeer(m.clientId);}catch(e){console.warn("Could not create viewer connection:",e);}}
+    else if(m.type==="viewer-left"){const pc=thovidPublisherPeers.get(m.clientId);pc?.close();thovidPublisherPeers.delete(m.clientId);}
+    else if(m.type==="signal"){const pc=thovidPublisherPeers.get(m.from);if(!pc)return;try{if(m.data?.type==="answer"){await pc.setRemoteDescription({type:"answer",sdp:m.data.sdp});for(const ice of (pc.__pendingRemoteIce||[]))await pc.addIceCandidate(ice).catch(()=>{});pc.__pendingRemoteIce=[];}else if(m.data?.type==="ice"){if(pc.remoteDescription)await pc.addIceCandidate(m.data.candidate).catch(()=>{});else(pc.__pendingRemoteIce??=[]).push(m.data.candidate);}}catch(e){console.warn("WebRTC signal error:",e);}}
+    else if(m.type==="stream-ended")thovidStatus("Live server ended stream.");
+   };
+   socket.onerror=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket connection failed on "+new URL(server).hostname));}else thovidStatus("Connection to live server interrupted.");};
+   socket.onclose=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket closed before authentication on "+new URL(server).hostname));}else if(thovidRecorder?.state==="recording")thovidStatus("Live server disconnected. End stream to save recording.");};
+  });
+  console.info("ThoVid livestream connected to",server);return;
+ }catch(error){lastError=error;try{socket?.close()}catch{}if(createdStreamId)fetch(server+"/live/end/"+encodeURIComponent(createdStreamId),{method:"POST",headers:{"Authorization":"Bearer "+token}}).catch(()=>{});console.warn("Live server unavailable; trying next backup:",server,error.message);}}
+ throw new Error("Could not connect to any of the five live servers. Last error: "+(lastError?.message||"Unknown connection error")+". The Render service must be running and allow this site's CORS preflight.");
 }
 async function thovidCreatePublisherPeer(viewerId){if(!viewerId||thovidPublisherPeers.has(viewerId)||!thovidLiveStream)return;const pc=new RTCPeerConnection({iceServers:thovidIceServers});thovidPublisherPeers.set(viewerId,pc);thovidLiveStream.getTracks().forEach(t=>pc.addTrack(t,thovidLiveStream));thovidAttachIce(pc,viewerId);const offer=await pc.createOffer();await pc.setLocalDescription(offer);thovidSend({type:"signal",to:viewerId,data:{type:"offer",sdp:offer.sdp}});}
 async function thovidJoinViewer(streamId){
@@ -12567,6 +12538,7 @@ async function thovidJoinViewer(streamId){
   const token=await currentUser.getIdToken();
   const metaSnap=await get(ref(db,"activeLiveStreams/"+streamId));
   const liveMeta=metaSnap.val()||{};
+  thovidLiveMadeForKids=liveMeta.madeForKids===true;thovidLiveCategory=String(liveMeta.category||"Entertainment");
   const preferred=String(liveMeta.liveServer||"").replace(/\/+$/,"");
   const servers=[preferred,...THOVID_LIVE_SERVERS].filter((v,i,a)=>v&&a.indexOf(v)===i);
   let connected=false,lastError=null;
@@ -12574,14 +12546,14 @@ async function thovidJoinViewer(streamId){
    let socket=null;
    try{
     await thovidLoadIceServers(server);
-    const infoRes=await fetch(server+"/live/status/"+encodeURIComponent(streamId));
+    const infoRes=await fetch(server+"/live/status/"+encodeURIComponent(streamId),{cache:"no-store",signal:AbortSignal.timeout(6500)});
     const info=await infoRes.json().catch(()=>({}));
     if(!infoRes.ok)throw new Error(info.error||"Stream unavailable on "+server);
     thovid$("live-viewer-title").textContent=info.title||liveMeta.title||"Live stream";
     socket=new WebSocket(server.replace(/^http/,"ws")+"/live-signal");
     await new Promise((resolve,reject)=>{
      let ready=false;
-     const timeout=setTimeout(()=>{if(!ready)reject(new Error("WebSocket timed out on "+server));},16000);
+     const timeout=setTimeout(()=>{if(!ready)reject(new Error("WebSocket timed out on "+server));},9000);
      socket.onopen=()=>socket.send(JSON.stringify({type:"auth",token,streamId,role:"viewer"}));
      socket.onmessage=async ev=>{
       let m;try{m=JSON.parse(ev.data)}catch{return;}
@@ -12612,12 +12584,12 @@ async function thovidLoadThumbnail(file){if(!file){thovidThumbnail="";thovid$("l
  const img=new Image();const url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});const canvas=document.createElement("canvas");canvas.width=640;canvas.height=360;canvas.getContext("2d").drawImage(img,0,0,640,360);thovidThumbnail=canvas.toDataURL("image/jpeg",.65);if(thovidThumbnail.length>180000)throw new Error("Thumbnail is too large. Try a smaller image.");thovid$("live-thumbnail-preview").src=thovidThumbnail;thovid$("live-thumbnail-preview").style.display="block";}catch(e){thovidThumbnail="";thovid$("live-thumbnail-file").value="";thovid$("live-thumbnail-preview").removeAttribute("src");thovid$("live-thumbnail-preview").style.display="none";showMessage(e.message||"Could not read thumbnail.");}finally{URL.revokeObjectURL(url);}}
 thovid$("live-thumbnail-file").addEventListener("change",e=>thovidLoadThumbnail(e.target.files?.[0]));
 thovid$("live-screen-start").addEventListener("click",thovidEnableScreen);thovid$("live-camera-start").addEventListener("click",thovidEnableCamera);thovid$("live-microphone-start").addEventListener("click",thovidEnableMic);
-thovid$("live-camera-off").addEventListener("click",thovidToggleCamera);thovid$("live-microphone-off").addEventListener("click",thovidToggleMic);
+thovid$("live-camera-off").addEventListener("click",thovidToggleCamera);thovid$("live-camera-flip").addEventListener("click",thovidFlipCamera);thovid$("live-microphone-off").addEventListener("click",thovidToggleMic);
 thovid$("live-stream-btn").addEventListener("click",()=>thovidOpenLive());
 thovid$("live-copy-link").addEventListener("click",()=>{const value=thovid$("live-share-link").value;if(!value)return;navigator.clipboard?.writeText(value).then(()=>showMessage("Link copied"),()=>showMessage("Select and copy the link manually."));});
 thovid$("live-back").addEventListener("click",()=>{if(thovidRecorder)return showMessage("End the stream before leaving.");thovidClosePeers();thovidCloseSocket();thovidStopChat();if(thovidIsViewer){thovid$("live-viewer-video").srcObject=null;thovidLiveId=null;}else thovidStopMedia();thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});showMainView("app");});
 thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUser||!currentChannelId||!thovidLiveStream||thovidLiveBusy||thovidRecorder)return;
- thovidLiveTitle=thovid$("live-title-input").value.trim().slice(0,100);if(!thovidLiveTitle)return showMessage("Enter a title for your live stream.");thovidLiveDescription=thovid$("live-description-input").value.trim().slice(0,2000);
+ thovidLiveTitle=thovid$("live-title-input").value.trim().slice(0,100);if(!thovidLiveTitle)return showMessage("Enter a title for your live stream.");thovidLiveDescription=thovid$("live-description-input").value.trim().slice(0,2000);thovidLiveCategory=thovid$("live-category").value||"Entertainment";thovidLiveMadeForKids=thovid$("live-audience").value==="made-for-kids";
  if(typeof MediaRecorder==="undefined")return showMessage("This browser does not support recording. Try Chrome or Edge.");thovidLiveBusy=true;thovidStatus("Connecting to live server...");thovidUpdateControls();
  try{
   if(!thovidThumbnail){
@@ -12628,7 +12600,7 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
   }
   await thovidConnectPublisher();const mime=["video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));thovidRecordedChunks=[];
  thovidRecorder=mime?new MediaRecorder(thovidLiveStream,{mimeType:mime}):new MediaRecorder(thovidLiveStream);thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);thovidRecorder.start(1000);thovidLiveStartedAt=Date.now();
- await set(ref(db,"activeLiveStreams/"+thovidLiveId),{active:true,title:thovidLiveTitle,description:thovidLiveDescription,thumbnail:thovidThumbnail||"",ownerId:currentUser.uid,channelId:currentChannelId,startedAt:Date.now(),liveServer:thovidLiveServer});
+ await set(ref(db,"activeLiveStreams/"+thovidLiveId),{active:true,title:thovidLiveTitle,description:thovidLiveDescription,category:thovidLiveCategory,madeForKids:thovidLiveMadeForKids,thumbnail:thovidThumbnail||"",ownerId:currentUser.uid,channelId:currentChannelId,startedAt:Date.now(),liveServer:thovidLiveServer});
  thovid$("live-share-area").style.display="block";thovid$("live-share-link").value=location.origin+"/live="+encodeURIComponent(thovidLiveId);thovid$("live-stop-recording").disabled=false;thovidStartChat(thovidLiveId);thovidStatus("Broadcasting live! Your stream appears under Live now.",true);
  }catch(e){console.error(e);if(thovidRecorder?.state==="recording")thovidRecorder.stop();thovidRecorder=null;thovidCloseSocket();thovidClosePeers();thovidStatus("Could not go live: "+e.message);showMessage(e.message);if(thovidLiveId){remove(ref(db,"activeLiveStreams/"+thovidLiveId)).catch(()=>{});thovidLiveId=null;}}
  finally{thovidLiveBusy=false;thovidUpdateControls();}});
