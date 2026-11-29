@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening ThoVid…</title>
+<meta name="robots" content="noindex">
+<script>
+(function(){
+  var path=location.pathname||"/";
+  var match=path.match(/^\/(channel|video)=(.+)$/);
+  if(!match)match=path.match(/^\/(channel|video)\/(.+)\/?$/);
+  if(match){
+    var key=match[1];
+    var id;
+    try{id=decodeURIComponent(match[2]);}catch(e){id=match[2];}
+    if(id){
+      location.replace("/?"+key+"="+encodeURIComponent(id));
+      return;
+    }
+  }
+  location.replace("/");
+})();
+</script>
+</head>
+<body>
+<p>Opening ThoVid…</p>
+</body>
+</html>
