@@ -2147,7 +2147,7 @@ async function probeThoVidUploadServer(server) {
 async function uploadToAvailableServer(form, onProgress) {
     // Probe all five hosts in parallel for diagnostics only. A failed /health
     // check (including CORS or Render edge errors) never removes a host from failover.
-    const configuredServers = [...new Set(UPLOAD_SERVERS.map(url => String(url).replace(/\\/+$/, "")))];
+    const configuredServers = [...new Set(UPLOAD_SERVERS.map(url => String(url).replace(/\/+$/, "")))];
     const probes = await Promise.all(configuredServers.map(async server => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 12000);
