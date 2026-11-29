@@ -1334,46 +1334,24 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 
 <nav id="main-navigation" aria-label="Main navigation">
 <button type="button" class="main-tab active" id="nav-home">Home</button>
-<button type="button" class="main-tab" id="nav-channels">Channels</button>
 <button type="button" class="main-tab" id="nav-categories">Categories</button>
 <button type="button" class="main-tab" id="nav-forums">Forums</button>
 <button type="button" class="main-tab" id="nav-whats-new">What's New</button>
-<button type="button" class="main-tab" id="games-link">Games</button>
 <button type="button" class="main-tab" id="premium-link">Premium</button>
 </nav>
 <section id="whats-new-view" style="display:none;position:fixed;inset:0;z-index:32000;background:#fafafa;overflow:auto;padding:16px">
 <div style="max-width:900px;margin:auto">
 <button id="whats-new-back" type="button">Back to ThoVid</button>
-<h1 style="text-align:left">What's New & ThoVid Roadmap</h1>
-<p>Features below reflect what is currently available in ThoVid. Some improvements are incremental rather than a full redesign.</p>
-<h2>Recent improvements</h2>
-<div class="community-post"><strong>Theater mode</strong><p>Expand the video player and hide the recommendations while watching.</p></div>
-<div class="community-post"><strong>Improved notification center</strong><p>Users can remove announcements from their own notification list without deleting them for everyone.</p></div>
-<div class="community-post"><strong>Comment controls</strong><p>Comment authors can edit their comments, and viewers can sort comments by newest or top-rated.</p></div>
-<div class="community-post"><strong>Existing improvements retained</strong><p>Dark mode and search filters remain available.</p></div>
-<h2>Planned features by priority</h2>
-<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;background:#fff">
-<thead><tr><th style="text-align:left;border:1px solid #ddd;padding:8px">Priority</th><th style="text-align:left;border:1px solid #ddd;padding:8px">Feature</th><th style="text-align:left;border:1px solid #ddd;padding:8px">Status</th></tr></thead>
-<tbody>
-<tr><td style="border:1px solid #ddd;padding:8px">1</td><td style="border:1px solid #ddd;padding:8px">Creator Studio quick actions and existing management tools</td><td style="border:1px solid #ddd;padding:8px">Improved</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">2</td><td style="border:1px solid #ddd;padding:8px">Continue Watching with resume</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">3</td><td style="border:1px solid #ddd;padding:8px">Theater mode</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">4</td><td style="border:1px solid #ddd;padding:8px">Custom channel banners</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">5</td><td style="border:1px solid #ddd;padding:8px">Improved video watching page and thumbnail tools</td><td style="border:1px solid #ddd;padding:8px">Improved</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">6</td><td style="border:1px solid #ddd;padding:8px">Search suggestions</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">7</td><td style="border:1px solid #ddd;padding:8px">Improved notification center with per-user announcement dismissal</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">8</td><td style="border:1px solid #ddd;padding:8px">Viewing history controls in Settings</td><td style="border:1px solid #ddd;padding:8px">Improved</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">9</td><td style="border:1px solid #ddd;padding:8px">Custom 404 page for unknown links (keeps existing clean routes working)</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
-</tbody></table></div>
-<h2>Comments and creator tools backlog</h2>
-<ul>
-<li>Thumbnail center-cropping in the video editor</li>
-<li>Reply threads with expand/collapse</li>
-<li>Comment like/dislike reactions</li>
-<li>Expanded video report categories and optional details</li>
-<li>Further Creator Studio and Settings improvements</li>
-</ul>
+<h1 style="text-align:left">ThoVid Wiki</h1>
+<p>Write and organize ThoVid information here, like a wiki page.</p>
+<div id="whats-new-wiki-editor" style="display:none;margin:12px 0">
+<label for="whats-new-wiki-text"><strong>Wiki page editor</strong></label>
+<textarea id="whats-new-wiki-text" rows="18" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;min-height:360px" placeholder="Start writing your ThoVid wiki page here..."></textarea>
+<button id="whats-new-wiki-save" type="button">Save Wiki Page</button>
+<span id="whats-new-wiki-status" role="status"></span>
 </div>
+<article id="whats-new-wiki-content" style="white-space:pre-wrap;overflow-wrap:anywhere;min-height:300px;padding:12px 0"></article>
+<div id="whats-new-wiki-empty" style="padding:24px 0;color:#777">This wiki page is blank. The ThoVid administrator can add information.</div></div>
 </section>
 <div id="masthead-bar-contents" aria-label="Search and upload">
   <form id="masthead-search-form" class="search-form" autocomplete="off">
@@ -1537,6 +1515,7 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 <div class="home-sidebar-links">
 <h3>Links</h3>
 <a href="https://sites.google.com/view/thovid/chat" target="_blank" rel="noopener noreferrer">ThoVid Chat</a>
+<a href="/games" id="sidebar-games-link">ThoVid Games</a>
 </div>
 <section id="popular-month-section"><h2>Popular This Month</h2><p style="font-size:13px;color:#666;margin-top:0">Videos published this month, ranked by views and likes.</p><div id="popular-month-videos"></div></section>
 </aside>
@@ -4212,7 +4191,9 @@ async function refreshPremiumStatus(){
         const data=await premiumApi("/premium/status");
         if(!currentUser||currentUser.uid!==checkingUid)return isPremium;
         premiumInfo=data.premium||{};
-        isPremium=premiumInfo.active===true&&Number(premiumInfo.expiresAt||0)>Date.now();
+        const expiryValue=Number(premiumInfo.expiresAt||0);
+        const expiryMillis=expiryValue>0&&expiryValue<1000000000000?expiryValue*1000:expiryValue;
+        isPremium=premiumInfo.active===true&&(!expiryValue||expiryMillis>Date.now());
         if(premiumInfo.status==="EXPIRED" && premiumExpiryNoticeShownFor!==currentUser.uid){
             premiumExpiryNoticeShownFor=currentUser.uid;
             showMessage("Your ThoVid Premium subscription is over. Your 30-day Premium period has expired.");
@@ -4356,8 +4337,14 @@ return showMessage("Your channel could not be found.")
 }
 
 const channel=snap.val()||{};
+await refreshPremiumStatus();
 const accountSnap=await get(ref(db,"users/"+currentUser.uid));
 const account=accountSnap.val()||{};
+premiumRingColor=/^#[0-9a-f]{6}$/i.test(account.premiumRingColor||"")?account.premiumRingColor:premiumRingColor;
+$("premium-ring-color").value=premiumRingColor;
+$("save-premium-ring").disabled=!isPremium;
+$("premium-ring-status").textContent=isPremium?"Premium feature":"Premium membership required";
+applyPremiumRing($("settings-profile-pic"));
 applySavedTheme(account.theme||"light");
 $("settings-birth-date").value=account.birthDate||"";
 const accountAge=getAgeFromBirthDate(account.birthDate);
@@ -8101,10 +8088,6 @@ player.pause();
 
 const playerWrap = document.createElement("div");
 playerWrap.className = "thovid-ad-player-wrap";
-const theaterButton=document.createElement("button");
-theaterButton.type="button";theaterButton.textContent="Theater mode";theaterButton.style.cssText="position:absolute;right:8px;top:8px;z-index:30;background:#222;color:#fff;border:1px solid #777";
-theaterButton.onclick=()=>{document.body.classList.toggle("thovid-theater-mode");const active=document.body.classList.contains("thovid-theater-mode");theaterButton.textContent=active?"Exit theater mode":"Theater mode";};
-playerWrap.appendChild(theaterButton);
 playerWrap.appendChild(player);
 playerWrap.appendChild(loadError);
 
@@ -12787,7 +12770,13 @@ searchSuggest();
 const oldComment=createComment;createComment=function(c,id,videoId){const node=oldComment(c,id,videoId),replies=node.querySelector(".reply-list");if(replies&&replies.children.length){const n=replies.children.length,b=document.createElement("button");b.textContent="Show "+n+" repl"+(n===1?"y":"ies");replies.hidden=true;b.onclick=()=>{replies.hidden=!replies.hidden;b.textContent=(replies.hidden?"Show ":"Hide ")+n+" repl"+(n===1?"y":"ies")};node.querySelector(".comment-buttons")?.prepend(b)}
 const bar=document.createElement("div");bar.className="thovid-comment-reactions";for(const kind of ["likes","dislikes"]){const b=document.createElement("button");b.textContent=(kind==="likes"?"Like ":"Dislike ")+Number(c[kind]||0);b.onclick=async()=>{if(!currentUser)return showMessage("Log in to react.");try{await runTransaction(ref(db,"videoComments/"+videoId+"/"+id),v=>{if(!v)return v;v.likesBy=v.likesBy||{};v.dislikesBy=v.dislikesBy||{};v.likes=Number(v.likes||0);v.dislikes=Number(v.dislikes||0);const other=kind==="likes"?"dislikes":"likes",uid=currentUser.uid;if(v[kind+"By"][uid]){delete v[kind+"By"][uid];v[kind]=Math.max(0,v[kind]-1)}else{if(v[other+"By"][uid]){delete v[other+"By"][uid];v[other]=Math.max(0,v[other]-1)}v[kind+"By"][uid]=true;v[kind]++}return v})}catch(e){showMessage("Could not react: "+e.message)}};bar.append(b)}node.querySelector(".comment-buttons")?.append(bar);return node};
 /* More specific report categories and details. */
-reportVideo=async function(key){if(!currentUser)return showMessage("Log in to report videos.");const reason=prompt("Report reason: spam, harassment, dangerous, copyright, misinformation, impersonation, or other","spam");if(reason===null)return;const r=reason.trim().toLowerCase();if(!["spam","harassment","dangerous","copyright","misinformation","impersonation","other"].includes(r))return showMessage("Choose one of the listed reasons.");const details=prompt("Additional details (optional, max 1000 characters):","")||"";return submitVideoReport(key,r,details.slice(0,1000))};
+reportVideo=async function(key){
+ if(!currentUser)return showMessage("Log in to report videos.");
+ return showSiteBox("Report Video","Select a reason. You do not need to type anything.",[
+  {text:"Cancel",action:closeSiteBox},
+  ...[["Spam","spam"],["Harassment or bullying","harassment"],["Dangerous or harmful content","dangerous"],["Copyright violation","copyright"],["Misinformation","misinformation"],["Impersonation","impersonation"],["Other","other"]].map(([label,reason])=>({text:label,action:async()=>submitVideoReport(key,reason)}))
+ ]);
+};
 /* Crop selected thumbnail image to 16:9 in the existing edit dialog. */
 const oldEdit=openEditModal;openEditModal=function(...a){const r=oldEdit.apply(this,a);const box=E("site-box-container")?.querySelector(".site-box");if(!box||box.querySelector(".thovid-crop-input"))return r;const thumb=box.querySelectorAll('input:not([type="checkbox"])')[1];if(!thumb)return r;const f=document.createElement("input");f.type="file";f.accept="image/*";f.className="thovid-crop-input";f.style.display="block";const label=document.createElement("label");label.textContent="Choose thumbnail image (center-cropped to 16:9)";label.append(f);thumb.insertAdjacentElement("afterend",label);f.onchange=()=>{const file=f.files?.[0];if(!file)return;if(!file.type.startsWith("image/")||file.size>12*1024*1024)return showMessage("Choose an image under 12 MB.");const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const w=Math.min(img.width,img.height*16/9),h=w*9/16,x=(img.width-w)/2,y=(img.height-h)/2,c=document.createElement("canvas");c.width=640;c.height=360;c.getContext("2d").drawImage(img,x,y,w,h,0,0,640,360);thumb.value=c.toDataURL("image/jpeg",.82)};img.src=reader.result};reader.readAsDataURL(file)};return r};
 /* Public channel banner rendering. */
@@ -12796,6 +12785,28 @@ const oldChannel=openChannel;openChannel=async function(id,...a){const r=await o
 const oldDash=openDashboard;openDashboard=async function(...a){const r=await oldDash.apply(this,a);const tabs=document.querySelector("#dashboard-view .studio-tabs");if(tabs&&!E("thovid-studio-quick")){const box=document.createElement("div");box.id="thovid-studio-quick";box.className="studio-section";const h=document.createElement("h2");h.textContent="Quick actions";box.append(h);[["Upload video",()=>E("upload-video-btn")?.click()],["Your videos",()=>openStudioPage("videos")],["Playlists",()=>openStudioPage("playlists")],["Channel profile",()=>openStudioPage("profile")]].forEach(([t,fn])=>{const b=document.createElement("button");b.textContent=t;b.onclick=fn;box.append(b)});tabs.insertAdjacentElement("afterend",box)}return r};
 /* Local Continue Watching history control in Settings. */
 const oldSettings=openSettings;openSettings=async function(...a){const r=await oldSettings.apply(this,a);const view=E("settings-view");if(view&&!E("thovid-history-setting")){const d=document.createElement("details");d.id="thovid-history-setting";d.className="settings-group";const sm=document.createElement("summary");sm.textContent="Viewing history";const p=document.createElement("p");p.textContent="Continue Watching is saved only in this browser.";const b=document.createElement("button");b.textContent="Clear Continue Watching history";b.onclick=()=>{store.set(watchKey(),{});paintContinue();showMessage("Viewing history cleared.")};d.append(sm,p,b);view.append(d)}return r};
+async function loadWhatsNewWiki(){
+ const editor=document.getElementById("whats-new-wiki-editor"),area=document.getElementById("whats-new-wiki-text"),content=document.getElementById("whats-new-wiki-content"),empty=document.getElementById("whats-new-wiki-empty"),save=document.getElementById("whats-new-wiki-save");
+ if(!editor||!area||!content||!empty||!save)return;
+ const admin=!!currentUser&&String(currentUser.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase();
+ editor.style.display=admin?"block":"none";
+ try{
+  const snap=await get(ref(db,"siteContent/whatsNewWiki"));
+  const value=snap.exists()?String(snap.val()?.text||""):"";
+  content.textContent=value;empty.style.display=value.trim()?"none":"block";area.value=value;
+ }catch(error){content.textContent="";empty.textContent="The wiki page could not be loaded.";empty.style.display="block";console.warn("ThoVid Wiki:",error);}
+ save.onclick=async()=>{
+  if(!currentUser||String(currentUser.email||"").toLowerCase()!==ADMIN_EMAIL.toLowerCase())return showMessage("Only the ThoVid administrator can edit this wiki page.");
+  save.disabled=true;
+  try{
+   const value=area.value;
+   await set(ref(db,"siteContent/whatsNewWiki"),{text:value,updatedAt:Date.now(),updatedBy:currentUser.uid});
+   content.textContent=value;empty.style.display=value.trim()?"none":"block";document.getElementById("whats-new-wiki-status").textContent=" Saved.";showMessage("ThoVid Wiki page saved.");
+  }catch(error){document.getElementById("whats-new-wiki-status").textContent=" Could not save: "+error.message;showMessage("Could not save wiki page: "+error.message);}
+  finally{save.disabled=false;}
+ };
+}
+document.getElementById("nav-whats-new")?.addEventListener("click",()=>{void loadWhatsNewWiki();});
 addContinueSection();paintContinue();searchSuggest();
 })();
 
