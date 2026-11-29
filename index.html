@@ -2087,12 +2087,10 @@ const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomai
 // ThoVid media server failover: one primary plus four backups.
 // Order matters: try the primary first, then each backup in sequence.
 // Every server must support the same upload/media API and allow this site's CORS origin.
-// Use the one backend that has the updated MP4, Drive, CORS and live routes.
-// Re-enable additional hosts only after deploying the identical server.js and
-// configuring the same Google Drive account and Firebase service account on them.
+// All configured hosts are used for uploads, media failover and Premium APIs.
+// Every host must run the same backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
-    // Primary plus four backups. Deploy the same server.js and shared Drive/Firebase
-    // credentials to every host before enabling it.
+    // Primary plus four backups. All five are eligible for Premium API and playback failover.
     "https://thovidserver4.onrender.com",
     "https://thovid-server.onrender.com",
     "https://thoserver-2.onrender.com",
@@ -3947,15 +3945,23 @@ async function applyChannelPremiumRing(element,channel){
     if(!element||!channel?.ownerId)return;
     element.classList.remove("thovid-premium-ring");
     element.style.removeProperty("--thovid-premium-ring-color");
-    try{
-        const response=await fetch(UPLOAD_SERVERS[0]+"/premium/profile/"+encodeURIComponent(channel.ownerId),{cache:"no-store"});
-        if(!response.ok)return;
-        const profile=await response.json();
-        if(profile.active){
-            element.classList.add("thovid-premium-ring");
-            element.style.setProperty("--thovid-premium-ring-color",/^#[0-9a-f]{6}$/i.test(profile.color||"")?profile.color:"#f5b301");
-        }
-    }catch(error){console.warn("Could not load channel Premium ring:",error.message);}
+    let lastError=null;
+    for(const server of UPLOAD_SERVERS){
+        try{
+            const response=await fetch(server+"/premium/profile/"+encodeURIComponent(channel.ownerId),{cache:"no-store"});
+            if(!response.ok){
+                if(response.status>=500){lastError=new Error("HTTP "+response.status);continue;}
+                return;
+            }
+            const profile=await response.json();
+            if(profile.active){
+                element.classList.add("thovid-premium-ring");
+                element.style.setProperty("--thovid-premium-ring-color",/^#[0-9a-f]{6}$/i.test(profile.color||"")?profile.color:"#f5b301");
+            }
+            return;
+        }catch(error){lastError=error;}
+    }
+    if(lastError)console.warn("Could not load channel Premium ring from any server:",lastError.message);
 }
 function updatePremiumPresentation(){
     const ad=$("home-sidebar-ad");
@@ -3966,15 +3972,32 @@ function updatePremiumPresentation(){
 async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
-    const response=await fetch(UPLOAD_SERVERS[0]+path,{
-        method:body===undefined?"GET":"POST",
-        headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-        body:body===undefined?undefined:JSON.stringify(body),
-        cache:"no-store"
-    });
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok||data.success===false)throw new Error(data.error||"Premium request failed ("+response.status+").");
-    return data;
+    let lastError=null;
+    for(const server of UPLOAD_SERVERS){
+        try{
+            const response=await fetch(server+path,{
+                method:body===undefined?"GET":"POST",
+                headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+                body:body===undefined?undefined:JSON.stringify(body),
+                cache:"no-store"
+            });
+            const data=await response.json().catch(()=>({}));
+            if(response.ok && data.success!==false)return data;
+            const error=new Error(data.error||"Premium request failed (HTTP "+response.status+").");
+            // A client/auth/validation response is authoritative; don't repeat it on backups.
+            if(response.status<500 && response.status!==408 && response.status!==429){
+                error.thovidAuthoritative=true;
+                throw error;
+            }
+            lastError=error;
+            console.warn("ThoVid Premium: server failed, trying next host:",server,error.message);
+        }catch(error){
+            if(error && error.thovidAuthoritative)throw error;
+            lastError=error;
+            console.warn("ThoVid Premium: server unavailable, trying next host:",server,error.message);
+        }
+    }
+    throw new Error("Premium service unavailable on all "+UPLOAD_SERVERS.length+" servers. "+(lastError?.message||"No server responded."));
 }
 async function refreshPremiumStatus(){
     if(!currentUser){isPremium=false;premiumInfo=null;updatePremiumPresentation();return false;}
@@ -7300,7 +7323,7 @@ card.style.display="none"
 
 
 
-function createPlayer(video,premiumStreamTicket="") {
+function createPlayer(video,premiumStreamTickets={}) {
     const fileId = String(video?.driveFileId || "").trim();
 
     const player = document.createElement("video");
@@ -7324,8 +7347,11 @@ function createPlayer(video,premiumStreamTicket="") {
     const addCandidate = (name, url) => {
         if (!url || seenStreamUrls.has(url)) return;
         let finalUrl=url;
+        const parsed=new URL(finalUrl,location.href);
+        const premiumStreamTicket=premiumStreamTickets && typeof premiumStreamTickets==="object"
+            ? premiumStreamTickets[parsed.origin]
+            : "";
         if(premiumStreamTicket){
-            const parsed=new URL(finalUrl,location.href);
             parsed.searchParams.set("ticket",premiumStreamTicket);
             finalUrl=parsed.toString();
         }
@@ -7335,9 +7361,11 @@ function createPlayer(video,premiumStreamTicket="") {
     };
 
     if(video.premiumOnly===true){
-        // Premium content must never fall back to an older server that does
-        // not enforce the server-side entitlement check.
-        addCandidate("Premium stream server",availableServers[0]+"/stream/"+encodeURIComponent(fileId));
+        // Premium playback tries every configured host, but each host receives
+        // its own signed ticket. Never send one server's ticket to another host.
+        availableServers.forEach((server,index)=>{
+            addCandidate("Premium stream server "+(index+1),server+"/stream/"+encodeURIComponent(fileId));
+        });
     }else{
         addCandidate("saved video URL", originalVideoUrl);
         if (originalServer) {
@@ -7754,22 +7782,33 @@ await openVideo(video,key,true)
 )
 }
 
-let premiumStreamTicket="";
+let premiumStreamTickets={};
 if(video.premiumOnly===true && video.driveFileId){
     try{
         if(!currentUser)throw new Error("Sign in is required for Premium playback.");
         const idToken=await currentUser.getIdToken();
-        const ticketResponse=await fetch(UPLOAD_SERVERS[0]+"/premium/stream-ticket",{
-            method:"POST",
-            headers:{"Authorization":"Bearer "+idToken,"Content-Type":"application/json"},
-            body:JSON.stringify({fileId:String(video.driveFileId)}),
-            cache:"no-store"
-        });
-        const ticketData=await ticketResponse.json().catch(()=>({}));
-        if(!ticketResponse.ok||!ticketData.ticket){
-            throw new Error(ticketData.error||"The Premium stream could not be authorized (HTTP "+ticketResponse.status+").");
+        const ticketErrors=[];
+        for(const server of UPLOAD_SERVERS){
+            try{
+                const ticketResponse=await fetch(server+"/premium/stream-ticket",{
+                    method:"POST",
+                    headers:{"Authorization":"Bearer "+idToken,"Content-Type":"application/json"},
+                    body:JSON.stringify({fileId:String(video.driveFileId)}),
+                    cache:"no-store"
+                });
+                const ticketData=await ticketResponse.json().catch(()=>({}));
+                if(ticketResponse.ok&&ticketData.ticket){
+                    premiumStreamTickets[new URL(server).origin]=ticketData.ticket;
+                    console.log("ThoVid Premium: stream authorization ready on",server);
+                }else{
+                    ticketErrors.push(server+": "+(ticketData.error||"HTTP "+ticketResponse.status));
+                }
+            }catch(ticketError){ticketErrors.push(server+": "+ticketError.message);}
         }
-        premiumStreamTicket=ticketData.ticket;
+        if(!Object.keys(premiumStreamTickets).length){
+            throw new Error("No Premium server could authorize playback. "+ticketErrors.join("; "));
+        }
+        if(ticketErrors.length)console.warn("Some Premium servers could not issue stream tickets:",ticketErrors);
     }catch(ticketError){
         return showMessage("Premium playback could not be authorized: "+ticketError.message);
     }
@@ -7800,7 +7839,7 @@ if(video.madeForKids){
     $("video-content").appendChild(kidsInfo);
 }
 
-const player = createPlayer(video,premiumStreamTicket);
+const player = createPlayer(video,premiumStreamTickets);
 currentWatchTrackerCleanup=startVideoWatchTracking(player,key);
 
 const loadError = document.createElement("div");
