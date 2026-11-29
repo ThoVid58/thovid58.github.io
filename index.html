@@ -10059,6 +10059,7 @@ if(searchButton){
                 $("search-box").placeholder="Search videos";
             }
             showHomeTab();
+            thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
             $("search-box").focus();
             return;
         }
@@ -10788,7 +10789,7 @@ function thovidForumOpen(group=null,post=null,replace=false){
     const list=$("forums-post-list");list.replaceChildren();
     if(!rows.length){list.innerHTML='<p class="empty">No posts yet. Start the discussion.</p>';return;}
     for(const [postId,p] of rows){
-     const card=document.createElement("article");card.className="forum-post";
+     const card=document.createElement("article");card.className="forum-post";card.dataset.postId=postId;
      const title=document.createElement("h3");title.textContent=String(p.title||"Untitled post");
      const authorLine=document.createElement("div");authorLine.style.cssText="display:flex;align-items:center;gap:7px";
      const avatar=document.createElement("img");avatar.src=p.authorAvatar||"";avatar.alt="";avatar.style.cssText="width:32px;height:32px;border-radius:50%;object-fit:cover;background:#ddd";if(!avatar.src)avatar.style.display="none";
@@ -10820,7 +10821,7 @@ function thovidForumOpen(group=null,post=null,replace=false){
      }
      card.append(repliesBox);list.appendChild(card);
     }
-    if(post){const target=[...list.children].find(el=>el.querySelector("h3")&&el.querySelector("h3").textContent);if(target)target.scrollIntoView({block:"start"});}
+    if(post){const target=list.querySelector('[data-post-id="'+CSS.escape(post)+'"]');if(target)target.scrollIntoView({block:"start"});}
    },err=>{$("forums-post-list").textContent="Could not load forum posts: "+err.message;});
   }
  }
@@ -10832,6 +10833,8 @@ $("forums-groups-back")?.addEventListener("click",()=>thovidForumOpen());
 document.querySelectorAll("[data-forum-group]").forEach(el=>el.addEventListener("click",()=>thovidForumOpen(el.dataset.forumGroup)));
 
 // Keep tab and account URLs shareable when users navigate normally.
+const thovidOriginalCloseAuthDialog=closeAuthDialog;
+closeAuthDialog=function(...args){thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});return thovidOriginalCloseAuthDialog.apply(this,args);};
 const thovidOldOpenGames=openGames,thovidOldOpenPremium=openPremium;
 const thovidOldShowChannels=showChannelsTab,thovidOldShowCategories=showCategoriesTab,thovidOldOpenAuth=openAuthDialog;
 function thovidPushSimpleRoute(path){try{history.pushState({thovidRoute:true},"",path);}catch(e){console.warn("ThoVid route update:",e);}}
