@@ -2534,6 +2534,7 @@ let videosUnsubscribe=null;
 let currentVideoUnsubscribe=null;
 let currentWatchTrackerCleanup=null;
 let currentCommentsUnsubscribe=null;
+let currentCommentSort="newest";
 let currentChannelUnsubscribe=null;
 let currentChannelLikeUnsubscribe=null;
 let communityPostsUnsubscribe=null;
@@ -8306,10 +8307,12 @@ comments.id="comments-section";
 
 comments.innerHTML=
 '<h2>Comments <span id="comments-count">(0)</span></h2>'+
+'<label for="comments-sort" style="font-size:13px">Sort: </label><select id="comments-sort"><option value="newest">Newest</option><option value="top">Top</option></select>'+
 '<div id="comment-input-area"></div>'+
 '<div id="comments-list"><p class="empty">Loading comments...</p></div>';
 
 $("video-content").appendChild(comments);
+$("comments-sort")?.addEventListener("change",event=>{currentCommentSort=event.target.value==="top"?"top":"newest";loadComments(key);});
 
 // Keep the player and its details on the left, with recommendations beside it.
 const videoContent=$("video-content");
@@ -8717,6 +8720,7 @@ area.append(input,btn);
 }
 
 function loadComments(videoId){
+currentCommentSort="newest";
 if(currentCommentsUnsubscribe){
 currentCommentsUnsubscribe()
 }
@@ -8733,9 +8737,9 @@ const data=snap.val()||{};
 
 const keys=Object.keys(data)
 .filter(k=>data[k])
-.sort((a,b)=>
-Number(data[b]?.createdAt||0)-
-Number(data[a]?.createdAt||0)
+.sort((a,b)=>currentCommentSort==="top"
+?Number(data[b]?.likes||0)-Number(data[a]?.likes||0)||Number(data[b]?.createdAt||0)-Number(data[a]?.createdAt||0)
+:Number(data[b]?.createdAt||0)-Number(data[a]?.createdAt||0)
 );
 
 count.textContent="("+keys.length+")";
@@ -8933,6 +8937,16 @@ buttons.insertBefore(reply,replyBox)
 }
 
 if(currentUser&&c.uid===currentUser.uid){
+const edit=document.createElement("button");
+edit.textContent="Edit";
+edit.onclick=()=>{
+const editor=document.createElement("textarea");editor.value=String(c.text||"");editor.maxLength=2000;editor.style.width="100%";
+const save=document.createElement("button");save.textContent="Save edit";save.className="site-box-primary";
+const cancel=document.createElement("button");cancel.textContent="Cancel";cancel.onclick=()=>{editor.remove();save.remove();cancel.remove();};
+save.onclick=async()=>{const value=editor.value.trim();if(!value)return showMessage("Comment cannot be empty.");if(value.length>2000)return showMessage("Comment is too long.");save.disabled=true;try{await update(ref(db,"videoComments/"+videoId+"/"+id),{text:value,editedAt:Date.now()});showMessage("Comment updated.");}catch(error){save.disabled=false;showMessage("Could not edit comment: "+error.message);}};
+buttons.append(editor,save,cancel);editor.focus();
+};
+buttons.appendChild(edit);
 const del=document.createElement("button");
 del.textContent="Delete";
 del.className="site-box-danger";
@@ -11017,6 +11031,7 @@ thovidOpenIncomingRoute=async function(){
   if(route.type==="channel"&&route.id){$("forums-view").style.display="none";$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();}return;}
   if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenVideo({},route.id);return;}
   if(route.type==="forums"){thovidForumOpen(route.group,route.post,true);return;}
+  if(route.type==="whats-new"){openWhatsNew();return;}
   if(route.type==="search"){thovidOpenSearchRoute(route);return;}
   if(route.type==="live"){if(!currentUser){openAuthDialog("login");return;}thovidOpenLive(route.id||null);return;}
   if(route.type==="games"){if(!currentUser){openAuthDialog("login");return;}await thovidOldOpenGames();return;}
