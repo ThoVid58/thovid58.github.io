@@ -2159,7 +2159,7 @@ allowfullscreen
     <div id="live-creator-buttons" class="live-control-row"><button id="live-start-recording" type="button" disabled>Go Live</button><button id="live-stop-recording" type="button" disabled>End stream</button></div>
     <p id="live-recording-status" class="live-help" aria-live="polite">Not started.</p>
    </div>
-   <aside class="live-chat-column" id="live-chat-column"><div id="live-chat-panel" style="display:none">
+   <aside class="live-chat-column" id="live-chat-column"><div id="live-chat-preview-placeholder" class="live-help" style="border:1px solid #ddd;padding:14px;background:#fafafa">Live chat will appear here when your stream starts.</div><div id="live-chat-panel" style="display:none">
     <div id="live-chat-header"><h3>Live chat</h3><small>Drag when over video</small></div>
     <div id="live-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
     <form id="live-chat-form"><input id="live-chat-text" maxlength="400" autocomplete="off" placeholder="Say something in live chat..." aria-label="Live chat message" required><button type="submit">Send</button></form>
@@ -12390,7 +12390,7 @@ function thovidStopMedia(){if(thovidDrawFrame)cancelAnimationFrame(thovidDrawFra
  thovidUpdateControls();}
 function thovidClosePeers(){for(const pc of thovidPublisherPeers.values())try{pc.close()}catch{}thovidPublisherPeers.clear();try{thovidViewerPeer?.close()}catch{}thovidViewerPeer=null;thovidPendingIce=[];}
 function thovidCloseSocket(){if(thovidLiveSocket){try{thovidLiveSocket.close()}catch{}thovidLiveSocket=null;}}
-function thovidStopChat(){thovidChatUnsub?.();thovidChatUnsub=null;thovid$("live-chat-panel").style.display="none";thovid$("live-chat-toolbar").style.display="none";thovid$("live-theatre-layout").classList.remove("chat-overlay-mode");}
+function thovidStopChat(){thovidChatUnsub?.();thovidChatUnsub=null;thovid$("live-chat-panel").style.display="none";thovid$("live-chat-toolbar").style.display="none";thovid$("live-theatre-layout").classList.remove("chat-overlay-mode");thovid$("live-chat-preview-placeholder").style.display=thovidIsViewer?"none":"block";}
 function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
  thovid$("live-start-recording").disabled=!thovidLiveStream||busy;
  thovid$("live-camera-start").disabled=!!thovidCameraSource||busy;
@@ -12439,7 +12439,7 @@ function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign 
  thovid$("live-viewer-area").style.display=streamId?"block":"none";thovid$("live-page-heading").textContent=streamId?"Watch live":"Go live";
  thovid$("live-recording-status").style.display=streamId?"none":"block";thovid$("live-stage").style.display=streamId?"none":"block";
  if(streamId){thovid$("live-status").style.display="inline-block";thovidJoinViewer(streamId);}else{thovidUpdateControls();}}
-function thovidStartChat(streamId){thovidStopChat();const panel=thovid$("live-chat-panel"),toolbar=thovid$("live-chat-toolbar"),el=thovid$("live-chat-messages"),form=thovid$("live-chat-form");panel.style.display="flex";toolbar.style.display="flex";thovid$("live-chat-toggle").textContent="Hide chat";
+function thovidStartChat(streamId){thovidStopChat();thovid$("live-chat-preview-placeholder").style.display="none";const panel=thovid$("live-chat-panel"),toolbar=thovid$("live-chat-toolbar"),el=thovid$("live-chat-messages"),form=thovid$("live-chat-form");panel.style.display="flex";toolbar.style.display="flex";thovid$("live-chat-toggle").textContent="Hide chat";
  if(thovidLiveMadeForKids){el.textContent="Live chat is turned off for streams marked made for kids.";form.style.display="none";return;}
  form.style.display="flex";el.textContent="Loading chat...";
  thovidChatUnsub=onValue(query(ref(db,"liveChats/"+streamId),limitToLast(150)),snap=>{const entries=Object.values(snap.val()||{}).sort((a,b)=>Number(a.at||0)-Number(b.at||0));el.replaceChildren();if(!entries.length)el.textContent="No messages yet. Say hello!";for(const entry of entries){const row=document.createElement("div");row.className="live-chat-line";const name=document.createElement("strong");name.textContent=String(entry.name||"Viewer").slice(0,60);const body=document.createElement("span");body.textContent=String(entry.text||"").slice(0,400);row.append(name,body);el.append(row);}el.scrollTop=el.scrollHeight;},err=>{el.textContent="Chat unavailable. Check Firebase rules: "+err.message;});}
