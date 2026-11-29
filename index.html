@@ -7267,52 +7267,65 @@ async function deleteDriveFilesOnly(video){
 const driveFileId=String(video?.driveFileId||"").trim();
 if(!driveFileId)return {skipped:true};
 
-// Always send deletion to the currently configured working server.
-// The server verifies ownership from Firebase and uses its configured Google Drive
-// credentials, so old videos do not depend on their original Render host being online.
-const serverBase=String(UPLOAD_SERVERS?.[0]||"").replace(/\/$/,"");
-if(!serverBase)throw new Error("No active ThoVid media server is configured.");
-
 if(!currentUser)throw new Error("Please sign in again before deleting this video.");
 const token=await currentUser.getIdToken(true);
-const deleteUrl=serverBase+"/delete/"+encodeURIComponent(driveFileId);
+const servers=[...new Set((Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[])
+    .map(url=>String(url||"").replace(/\\/+$/,""))
+    .filter(Boolean))];
+if(!servers.length)throw new Error("No ThoVid media servers are configured.");
 
-let response;
-try {
-    response = await fetch(deleteUrl, {
-        method: "DELETE",
-        headers: {
-            "Authorization": "Bearer " + token,
-            "Accept": "application/json"
-        },
-        cache: "no-store"
-    });
-} catch (networkError) {
-    const openedFromFile = window.location.protocol === "file:" || window.location.origin === "null";
-    const originHint = openedFromFile
-        ? " This page is currently opened as a local file (origin: null). Host ThoVid on HTTPS (for example, Firebase Hosting) instead of opening the HTML directly."
-        : "";
-    throw new Error(
-        "The video server could not be reached for deletion. This is usually a server CORS/preflight or network configuration issue. The server must answer OPTIONS requests and allow this site's origin, DELETE, and the Authorization and Accept headers." +
-        originHint +
-        " Your video record was not removed, so the video will not disappear from ThoVid. Details: " +
-        (networkError?.message || "Network request failed")
-    );
+const failures=[];
+for(const serverBase of servers){
+    const deleteUrl=serverBase+"/delete/"+encodeURIComponent(driveFileId);
+    let response;
+    try{
+        response=await fetch(deleteUrl,{
+            method:"DELETE",
+            headers:{
+                "Authorization":"Bearer "+token,
+                "Accept":"application/json"
+            },
+            cache:"no-store",
+            mode:"cors",
+            credentials:"omit",
+            signal:AbortSignal.timeout(45000)
+        });
+    }catch(networkError){
+        failures.push(serverBase+": "+(networkError?.message||"Network/CORS failure"));
+        console.warn("ThoVid deletion server unavailable; trying next server:",serverBase,networkError);
+        continue;
+    }
+
+    let data=null;
+    try{data=await response.json();}catch{}
+
+    if(response.ok&&data?.success){
+        return {...data,server:serverBase};
+    }
+
+    const message=data?.error||("HTTP "+response.status);
+    failures.push(serverBase+": "+message);
+
+    // A 404 may mean this backup does not have the deletion route deployed.
+    // 5xx indicates a server-side failure. Try the next configured server.
+    // Do not retry authorization/permission errors against other hosts.
+    if(response.status===404||response.status>=500){
+        console.warn("ThoVid deletion failed on this server; trying next server:",serverBase,message);
+        continue;
+    }
+    throw new Error("Video deletion was rejected by "+serverBase+" ("+message+"). The video record was kept.");
 }
 
-let data = null;
-try {
-    data = await response.json();
-} catch {
-    // The server may return a non-JSON error page.
-}
-if (!response.ok || !data?.success) {
-    throw new Error(
-        data?.error ||
-        ("Google Drive deletion failed (HTTP " + response.status + "). The video record was kept.")
-    );
-}
-return data;
+const openedFromFile=window.location.protocol==="file:"||window.location.origin==="null";
+const originHint=openedFromFile
+    ?" This page is opened as a local file (origin: null); host ThoVid on HTTPS instead."
+    :"";
+throw new Error(
+    "Could not delete the video from any of the "+servers.length+" configured ThoVid servers. "+
+    "Check that each backend has the DELETE /delete/:fileId route and CORS allows this site's origin, "+
+    "the DELETE method, and the Authorization and Accept headers. "+
+    "Your video record and comments were kept. "+failures.join(" | ")+originHint
+);
 }
 
 async function deleteVideoEverywhere(video,key){
