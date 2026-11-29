@@ -12216,9 +12216,11 @@ let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"}];
  let thovidIceServers=THOVID_ICE_SERVERS;
  async function thovidLoadIceServers(server){
-  try{const response=await fetch(server+"/live/config",{cache:"no-store"});if(!response.ok)return;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{const response=await fetch(server+"/live/config",{cache:"no-store",signal:controller.signal});if(!response.ok)return;
    const config=await response.json();if(Array.isArray(config.iceServers)&&config.iceServers.length)thovidIceServers=config.iceServers;
-  }catch(e){console.warn("Could not load live ICE configuration; using public STUN:",e);}
+  }catch(e){console.warn("Could not load live ICE configuration from "+server+"; using public STUN:",e);}
+  finally{clearTimeout(timer);}
  }
 let thovidLiveStream=null,thovidRecorder=null,thovidRecordedChunks=[],thovidLiveStartedAt=0;
 let thovidLiveId=null,thovidLiveSocket=null,thovidLiveBusy=false,thovidLiveMode="";
@@ -12315,17 +12317,16 @@ async function thovidConnectPublisher(){
  }
  const token=await currentUser.getIdToken();
  let lastError=null;
- // Do not POST to Render services that fail the same browser-origin health
- // check used by uploads. A missing CORS header on a sleeping/stale service
- // must not generate a doomed /live/create preflight request.
- const liveProbes=await Promise.all(THOVID_LIVE_SERVERS.map(probeThoVidUploadServer));
- const liveServers=liveProbes.filter(item=>item.ok).map(item=>item.server);
- const unavailable=liveProbes.filter(item=>!item.ok);
- console.table(liveProbes.map(item=>({server:item.server,healthy:item.ok,reason:item.reason||""})));
- if(!liveServers.length){
-  throw new Error("No livestream server passed the HTTPS health/CORS check. "+unavailable.map(item=>item.server+": "+item.reason).join("; "));
- }
- for(const server of liveServers){
+ // Health checks are diagnostic only. ALWAYS attempt the live API on all five
+ // configured servers, in order, even when /health fails or has a CORS error.
+ const liveProbes=await Promise.all(THOVID_LIVE_SERVERS.map(async server=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{const r=await fetch(server+"/health",{cache:"no-store",signal:controller.signal});return {server,ok:r.ok,reason:r.ok?"":"HTTP "+r.status};}
+  catch(e){return {server,ok:false,reason:e.name==="AbortError"?"Health check timed out":e.message};}
+  finally{clearTimeout(timer);}
+ }));
+ console.table(liveProbes.map(item=>({server:item.server,healthCheck:item.ok?"OK":"FAILED (live connection still attempted)",reason:item.reason||""})));
+ for(const server of THOVID_LIVE_SERVERS){
   let response=null,createdStreamId=null,socket=null;
   try{
    await thovidLoadIceServers(server);
@@ -12358,7 +12359,10 @@ async function thovidConnectPublisher(){
    return;
   }catch(e){
    lastError=e;try{socket?.close();}catch{}
-   console.warn("ThoVid livestream server failed; trying backup:",server,e);
+   // If /live/create succeeded but its WebSocket failed, close the orphaned
+   // room before trying the next host.
+   if(createdStreamId){fetch(server+"/live/end/"+encodeURIComponent(createdStreamId),{method:"POST",headers:{"Authorization":"Bearer "+token}}).catch(()=>{});}
+   console.warn("ThoVid livestream server failed; trying next configured server:",server,e);
   }
  }
  const detail=lastError?.message||"Unknown connection error";
