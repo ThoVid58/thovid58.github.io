@@ -3028,6 +3028,8 @@ if(menu)menu.style.display="none"
 }
 
 function showApp(){
+const forumView=$("forums-view");if(forumView)forumView.style.display="none";
+if(typeof thovidForumUnsub!=="undefined"&&thovidForumUnsub){try{thovidForumUnsub();}catch(e){}thovidForumUnsub=null;}
 $("masthead-bar-contents").style.display="flex";
 $("main-navigation").style.display="flex";
 cleanupDashboard();
@@ -10839,6 +10841,13 @@ showChannelsTab=function(...args){thovidPushSimpleRoute("/channels");return thov
 showCategoriesTab=function(...args){thovidPushSimpleRoute("/categories");return thovidOldShowCategories.apply(this,args);};
 openAuthDialog=function(mode,...args){thovidPushSimpleRoute(mode==="signup"?"/signup":"/login");return thovidOldOpenAuth.call(this,mode,...args);};
 $("nav-forums")?.addEventListener("click",()=>thovidForumOpen());
+const thovidOriginalOpenDashboard=openDashboard;
+openDashboard=async function(...args){thovidSetSimpleUrl("/studios",false,{thovidRoute:true,type:"studios"});return thovidOriginalOpenDashboard.apply(this,args);};
+const thovidOriginalCloseDashboard=closeDashboard;
+closeDashboard=async function(...args){thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});return thovidOriginalCloseDashboard.apply(this,args);};
+const thovidOriginalOpenStudioPage=openStudioPage;
+openStudioPage=function(page,...args){if(["overview","videos","analytics","playlists","drafts","scheduled"].includes(page))thovidSetSimpleUrl(page==="overview"?"/studios":"/studios/"+page,false,{thovidRoute:true,type:"studios",tab:page});return thovidOriginalOpenStudioPage.call(this,page,...args);};
+
 
 // Central route helpers: URLs always describe the visible page, never the previous page.
 function thovidSetSimpleUrl(path,replace=false,state={thovidRoute:true}){
