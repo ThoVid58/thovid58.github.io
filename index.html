@@ -2149,7 +2149,11 @@ allowfullscreen
    <label class="live-field">Category<select id="live-category"><option value="Entertainment">Entertainment</option><option value="Gaming">Gaming</option><option value="Education">Education</option><option value="Music">Music</option><option value="Sports">Sports</option><option value="Science & Technology">Science &amp; Technology</option><option value="News & Politics">News &amp; Politics</option><option value="People & Blogs">People &amp; Blogs</option><option value="Howto & Style">Howto &amp; Style</option><option value="Other">Other</option></select></label>
    <label class="live-field">Audience<select id="live-audience"><option value="not-for-kids">No, it's not made for kids</option><option value="made-for-kids">Yes, it's made for kids</option></select></label>
    <p class="live-help">Choose screen, camera, or both. Microphone is optional. You can switch the camera off, mute the mic, or flip between front and rear cameras on supported phones. Live chat is disabled on streams marked made for kids.</p>
-   <div class="live-control-row"><button id="live-screen-start" type="button">Share screen</button><button id="live-camera-start" type="button">Enable camera</button><button id="live-camera-off" type="button" disabled>Turn camera off</button><button id="live-camera-flip" type="button" disabled>Flip camera</button><button id="live-microphone-start" type="button">Enable microphone</button><button id="live-microphone-off" type="button" disabled>Mute microphone</button></div>
+   <div class="live-control-row"><button id="live-screen-start" type="button">Share screen + desktop audio</button><button id="live-camera-start" type="button">Enable camera</button><button id="live-camera-off" type="button" disabled>Turn camera off</button><button id="live-camera-flip" type="button" disabled>Flip camera</button><button id="live-microphone-start" type="button">Enable microphone</button><button id="live-microphone-off" type="button" disabled>Mute microphone</button><button id="live-desktop-audio-toggle" type="button" disabled>Mute desktop audio</button></div>
+   <div class="live-audio-mixer" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:10px 0;padding:12px;border:1px solid #ccc;border-radius:10px">
+    <label class="live-field">Desktop / system audio volume <strong id="live-desktop-volume-label">100%</strong><input id="live-desktop-volume" type="range" min="0" max="200" step="5" value="100" disabled><small>Captures computer sound when your browser offers the Share system audio option.</small></label>
+    <label class="live-field">Microphone volume <strong id="live-mic-volume-label">100%</strong><input id="live-mic-volume" type="range" min="0" max="200" step="5" value="100" disabled><small>Adjust your mic independently from desktop sound.</small></label>
+   </div>
   </div>
   <div id="live-status" class="live-status" style="display:none">● LIVE</div>
   <div class="live-theatre-layout" id="live-theatre-layout">
@@ -12374,6 +12378,7 @@ const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun
 let thovidLiveStream=null,thovidRecorder=null,thovidRecordedChunks=[],thovidLiveStartedAt=0;
 let thovidLiveId=null,thovidLiveSocket=null,thovidLiveBusy=false,thovidLiveMode="";
 let thovidCameraSource=null,thovidScreenSource=null,thovidMicSource=null,thovidCanvas=null,thovidCanvasContext=null;
+let thovidAudioContext=null,thovidAudioDestination=null,thovidDesktopGainNode=null,thovidMicGainNode=null,thovidDesktopSourceNode=null,thovidMicSourceNode=null;
 let thovidCameraFacing="user",thovidLiveMadeForKids=false,thovidLiveCategory="Entertainment";
 let thovidDrawFrame=0,thovidPublisherPeers=new Map(),thovidViewerPeer=null,thovidIsViewer=false;
 let thovidChatUnsub=null,thovidDirectoryUnsub=null,thovidThumbnail="",thovidLiveTitle="",thovidLiveDescription="",thovidVideoElement=null;
@@ -12384,7 +12389,10 @@ function thovidStatus(text,live=false){thovid$("live-recording-status").textCont
 function thovidSend(x){if(thovidLiveSocket?.readyState===WebSocket.OPEN)thovidLiveSocket.send(JSON.stringify(x));}
 function thovidStopMedia(){if(thovidDrawFrame)cancelAnimationFrame(thovidDrawFrame);thovidDrawFrame=0;
  [thovidLiveStream,thovidCameraSource,thovidScreenSource,thovidMicSource].forEach(s=>s?.getTracks().forEach(t=>{try{t.stop()}catch{}}));
+ try{thovidDesktopSourceNode?.disconnect();thovidMicSourceNode?.disconnect();thovidDesktopGainNode?.disconnect();thovidMicGainNode?.disconnect();thovidAudioContext?.close();}catch{}
+ thovidAudioContext=thovidAudioDestination=thovidDesktopGainNode=thovidMicGainNode=thovidDesktopSourceNode=thovidMicSourceNode=null;
  thovidLiveStream=thovidCameraSource=thovidScreenSource=thovidMicSource=null;thovidCanvas=null;thovidCanvasContext=null;
+ thovid$("live-desktop-audio-toggle").disabled=true;thovid$("live-desktop-audio-toggle").textContent="Mute desktop audio";thovid$("live-desktop-volume").disabled=true;thovid$("live-mic-volume").disabled=true;
  if(thovidVideoElement){thovidVideoElement.srcObject=null;thovidVideoElement.remove();thovidVideoElement=null;}
  thovid$("live-preview").srcObject=null;thovid$("live-preview").style.display="none";thovid$("live-offline-placeholder").style.display="grid";
  thovidUpdateControls();}
@@ -12393,6 +12401,11 @@ function thovidCloseSocket(){if(thovidLiveSocket){try{thovidLiveSocket.close()}c
 function thovidStopChat(){thovidChatUnsub?.();thovidChatUnsub=null;thovid$("live-chat-panel").style.display="none";thovid$("live-chat-toolbar").style.display="none";thovid$("live-theatre-layout").classList.remove("chat-overlay-mode");thovid$("live-chat-preview-placeholder").style.display=thovidIsViewer?"none":"block";}
 function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
  thovid$("live-start-recording").disabled=!thovidLiveStream||busy;
+ const desktopTrack=thovidScreenSource?.getAudioTracks()[0],micTrack=thovidMicSource?.getAudioTracks()[0];
+ thovid$("live-desktop-audio-toggle").disabled=!desktopTrack;
+ thovid$("live-desktop-audio-toggle").textContent=desktopTrack?.enabled===false?"Unmute desktop audio":"Mute desktop audio";
+ thovid$("live-desktop-volume").disabled=!desktopTrack;thovid$("live-mic-volume").disabled=!micTrack;
+ thovid$("live-desktop-volume-label").textContent=thovid$("live-desktop-volume").value+"%";thovid$("live-mic-volume-label").textContent=thovid$("live-mic-volume").value+"%";
  thovid$("live-camera-start").disabled=!!thovidCameraSource||busy;
  thovid$("live-camera-off").disabled=!thovidCameraSource;
  thovid$("live-camera-flip").disabled=!thovidCameraSource;
@@ -12401,6 +12414,22 @@ function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
  thovid$("live-microphone-off").disabled=!thovidMicSource;
  thovid$("live-camera-off").textContent=thovidCameraSource?.getVideoTracks().every(t=>!t.enabled)?"Turn camera on":"Turn camera off";
  thovid$("live-microphone-off").textContent=thovidMicSource?.getAudioTracks().every(t=>!t.enabled)?"Unmute microphone":"Mute microphone";}
+function thovidRebuildAudioMix(){
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ const desktopTrack=thovidScreenSource?.getAudioTracks()[0],micTrack=thovidMicSource?.getAudioTracks()[0];
+ if(!desktopTrack&&!micTrack){try{thovidDesktopSourceNode?.disconnect();thovidMicSourceNode?.disconnect();}catch{}thovidDesktopSourceNode=thovidMicSourceNode=null;thovidUpdateControls();return null;}
+ if(!AudioContextClass)return null;
+ if(!thovidAudioContext||thovidAudioContext.state==="closed"){thovidAudioContext=new AudioContextClass();thovidAudioDestination=thovidAudioContext.createMediaStreamDestination();thovidDesktopGainNode=thovidAudioContext.createGain();thovidMicGainNode=thovidAudioContext.createGain();thovidDesktopGainNode.connect(thovidAudioDestination);thovidMicGainNode.connect(thovidAudioDestination);}
+ try{thovidDesktopSourceNode?.disconnect();thovidMicSourceNode?.disconnect();}catch{}
+ thovidDesktopSourceNode=thovidMicSourceNode=null;
+ thovidDesktopGainNode.gain.setTargetAtTime(Number(thovid$("live-desktop-volume").value)/100,thovidAudioContext.currentTime,.025);
+ thovidMicGainNode.gain.setTargetAtTime(Number(thovid$("live-mic-volume").value)/100,thovidAudioContext.currentTime,.025);
+ if(desktopTrack){thovidDesktopSourceNode=thovidAudioContext.createMediaStreamSource(new MediaStream([desktopTrack]));thovidDesktopSourceNode.connect(thovidDesktopGainNode);}
+ if(micTrack){thovidMicSourceNode=thovidAudioContext.createMediaStreamSource(new MediaStream([micTrack]));thovidMicSourceNode.connect(thovidMicGainNode);}
+ thovidAudioContext.resume().catch(error=>console.warn("Audio mixer resume:",error));thovidUpdateControls();return thovidAudioDestination.stream.getAudioTracks()[0]||null;
+}
+function thovidToggleDesktopAudio(){const track=thovidScreenSource?.getAudioTracks()[0];if(!track)return showMessage("No desktop audio track was shared. Share your screen again and enable Share system audio in the browser dialog.");track.enabled=!track.enabled;thovidUpdateControls();}
+function thovidSetAudioGain(kind,value){const gain=kind==="desktop"?thovidDesktopGainNode:thovidMicGainNode;if(gain&&thovidAudioContext)gain.gain.setTargetAtTime(Number(value)/100,thovidAudioContext.currentTime,.025);thovid$(kind==="desktop"?"live-desktop-volume-label":"live-mic-volume-label").textContent=value+"%";}
 function thovidRenderPreview(){
  const screenTrack=thovidScreenSource?.getVideoTracks()[0],camTrack=thovidCameraSource?.getVideoTracks()[0];
  if(!screenTrack&&!camTrack){thovidLiveStream=null;thovid$("live-preview").srcObject=null;thovid$("live-preview").style.display="none";thovid$("live-offline-placeholder").style.display="grid";thovidUpdateControls();return;}
@@ -12415,11 +12444,11 @@ function thovidRenderPreview(){
   if(primary.readyState>=2&&primary.videoWidth){const scale=Math.min(1280/primary.videoWidth,720/primary.videoHeight),w=primary.videoWidth*scale,h=primary.videoHeight*scale;ctx.drawImage(primary,(1280-w)/2,(720-h)/2,w,h);}
   if(activeScreen&&activeCamera&&activeCamera.enabled&&camEl.readyState>=2&&camEl.videoWidth){ctx.fillStyle="#111";ctx.fillRect(956,526,308,178);ctx.drawImage(camEl,960,530,300,170);}
   thovidDrawFrame=requestAnimationFrame(paint);};
- paint();const composed=thovidCanvas.captureStream(24);if(thovidMicSource?.getAudioTracks()[0])composed.addTrack(thovidMicSource.getAudioTracks()[0]);thovidLiveStream=composed;
+ paint();const composed=thovidCanvas.captureStream(24);const mixedAudioTrack=thovidRebuildAudioMix();if(mixedAudioTrack)composed.addTrack(mixedAudioTrack);thovidLiveStream=composed;
  thovid$("live-preview").srcObject=composed;thovid$("live-preview").style.display="block";thovid$("live-offline-placeholder").style.display="none";thovid$("live-preview").play().catch(()=>{});thovidUpdateControls();
 }
 async function thovidEnableScreen(){if(thovidRecorder)return showMessage("Screen source cannot be changed while live.");if(!navigator.mediaDevices?.getDisplayMedia)return showMessage("Screen sharing needs HTTPS and a supported browser.");
- try{const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:25},audio:false});thovidScreenSource=stream;stream.getVideoTracks()[0]?.addEventListener("ended",()=>{if(thovidRecorder)thovidEndStream();else{thovidScreenSource=null;thovidRenderPreview();}},{once:true});thovidLiveMode="screen";thovidRenderPreview();thovidStatus("Screen ready. Camera and microphone are optional.");}
+ try{const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:25},audio:true});thovidScreenSource=stream;const desktopAudio=stream.getAudioTracks().length>0;stream.getVideoTracks()[0]?.addEventListener("ended",()=>{if(thovidRecorder)thovidEndStream();else{thovidScreenSource=null;thovidRenderPreview();}},{once:true});stream.getAudioTracks().forEach(track=>track.addEventListener("ended",()=>{thovidUpdateControls();thovidStatus("Desktop audio sharing ended. Video sharing is still active.",!!thovidRecorder);}));thovidLiveMode="screen";thovidRenderPreview();thovidStatus(desktopAudio?"Screen and desktop audio ready. Adjust desktop and microphone volumes separately.":"Screen ready, but your browser did not provide a desktop-audio track. Try sharing a Chrome tab or enable Share system audio in the sharing dialog.");}
  catch(e){if(e.name!=="NotAllowedError")showMessage("Screen capture unavailable: "+e.message);}}
 async function thovidEnableCamera(){if(!navigator.mediaDevices?.getUserMedia)return showMessage("Camera needs HTTPS and a supported browser.");
  try{thovidCameraSource=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:thovidCameraFacing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});thovidLiveMode=thovidScreenSource?"screen-camera":"camera";thovidRenderPreview();thovidStatus("Camera ready. You can flip it or turn it off anytime.");}
@@ -12584,6 +12613,9 @@ async function thovidLoadThumbnail(file){if(!file){thovidThumbnail="";thovid$("l
  const img=new Image();const url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});const canvas=document.createElement("canvas");canvas.width=640;canvas.height=360;canvas.getContext("2d").drawImage(img,0,0,640,360);thovidThumbnail=canvas.toDataURL("image/jpeg",.65);if(thovidThumbnail.length>180000)throw new Error("Thumbnail is too large. Try a smaller image.");thovid$("live-thumbnail-preview").src=thovidThumbnail;thovid$("live-thumbnail-preview").style.display="block";}catch(e){thovidThumbnail="";thovid$("live-thumbnail-file").value="";thovid$("live-thumbnail-preview").removeAttribute("src");thovid$("live-thumbnail-preview").style.display="none";showMessage(e.message||"Could not read thumbnail.");}finally{URL.revokeObjectURL(url);}}
 thovid$("live-thumbnail-file").addEventListener("change",e=>thovidLoadThumbnail(e.target.files?.[0]));
 thovid$("live-screen-start").addEventListener("click",thovidEnableScreen);thovid$("live-camera-start").addEventListener("click",thovidEnableCamera);thovid$("live-microphone-start").addEventListener("click",thovidEnableMic);
+thovid$("live-desktop-audio-toggle").addEventListener("click",thovidToggleDesktopAudio);
+thovid$("live-desktop-volume").addEventListener("input",e=>thovidSetAudioGain("desktop",e.target.value));
+thovid$("live-mic-volume").addEventListener("input",e=>thovidSetAudioGain("mic",e.target.value));
 thovid$("live-camera-off").addEventListener("click",thovidToggleCamera);thovid$("live-camera-flip").addEventListener("click",thovidFlipCamera);thovid$("live-microphone-off").addEventListener("click",thovidToggleMic);
 thovid$("live-stream-btn").addEventListener("click",()=>thovidOpenLive());
 thovid$("live-copy-link").addEventListener("click",()=>{const value=thovid$("live-share-link").value;if(!value)return;navigator.clipboard?.writeText(value).then(()=>showMessage("Link copied"),()=>showMessage("Select and copy the link manually."));});
