@@ -10558,6 +10558,133 @@ $("back-to-app").onclick=()=>{
     videoReturnToSearch=false;
 };
 
+
+/* THOVID_CUSTOM_LINK_ROUTER_V1
+   Public share links use /channel=FIREBASE_CHANNEL_ID and /video=FIREBASE_VIDEO_ID.
+   Firebase remains the source of truth; this is client-side routing on GitHub Pages. */
+const thovidOriginalOpenChannel=openChannel;
+const thovidOriginalOpenVideo=openVideo;
+
+function thovidRoutePath(type,id){
+    return "/"+type+"="+encodeURIComponent(String(id||""));
+}
+function thovidSetRoute(type,id,replace=false){
+    if(!id)return;
+    const path=thovidRoutePath(type,id);
+    try{
+        if(location.pathname!==path||location.search||location.hash){
+            history[replace?"replaceState":"pushState"]({thovidRoute:true,type,id},"",path);
+        }
+    }catch(e){console.warn("ThoVid could not update the share URL:",e);}
+}
+async function thovidCopyShareLink(type,id,button){
+    const url=location.origin+thovidRoutePath(type,id);
+    try{
+        if(navigator.clipboard&&window.isSecureContext){
+            await navigator.clipboard.writeText(url);
+        }else{
+            const field=document.createElement("textarea");
+            field.value=url;
+            field.style.position="fixed";
+            field.style.opacity="0";
+            document.body.appendChild(field);
+            field.select();
+            const copied=document.execCommand("copy");
+            field.remove();
+            if(!copied)throw new Error("Clipboard access was blocked.");
+        }
+        const old=button.textContent;
+        button.textContent="Link copied!";
+        setTimeout(()=>{if(button.isConnected)button.textContent=old;},1800);
+    }catch(e){
+        showMessage("Copy this link: "+url);
+        console.warn("ThoVid share link copy failed:",e);
+    }
+}
+function thovidAddShareButton(container,type,id){
+    if(!container||!id)return;
+    const buttonId=type==="channel"?"thovid-share-channel":"thovid-share-video";
+    let button=container.querySelector("#"+buttonId);
+    if(!button){
+        button=document.createElement("button");
+        button.id=buttonId;
+        button.type="button";
+        button.className="site-box-primary";
+        button.style.cssText="display:inline-block;margin:8px 0;padding:9px 14px";
+        button.textContent=type==="channel"?"Share Channel":"Share Video";
+        container.insertBefore(button,container.firstChild);
+    }
+    button.onclick=()=>thovidCopyShareLink(type,id,button);
+}
+openChannel=async function(channelId,...args){
+    thovidSetRoute("channel",channelId);
+    const result=await thovidOriginalOpenChannel(channelId,...args);
+    if($("channel-view"))thovidAddShareButton($("channel-view"),"channel",channelId);
+    return result;
+};
+openVideo=async function(video,key,...args){
+    if(key)thovidSetRoute("video",key);
+    const result=await thovidOriginalOpenVideo(video,key,...args);
+    if(key&&$("video-content"))thovidAddShareButton($("video-content"),"video",key);
+    return result;
+};
+function thovidReadIncomingRoute(){
+    const params=new URLSearchParams(location.search);
+    let channel=params.get("channel");
+    let video=params.get("video");
+    if(!channel&&!video){
+        const path=decodeURIComponent(location.pathname||"/");
+        let match=path.match(/^\/channel=(.+)$/);
+        if(match)channel=match[1];
+        if(!channel){
+            match=path.match(/^\/video=(.+)$/);
+            if(match)video=match[1];
+        }
+        if(!channel&&!video){
+            match=path.match(/^\/(channel|video)\/([^/]+)\/?$/);
+            if(match){if(match[1]==="channel")channel=match[2];else video=match[2];}
+        }
+    }
+    return channel?{type:"channel",id:channel}:video?{type:"video",id:video}:null;
+}
+let thovidIncomingRouteHandled=false;
+async function thovidOpenIncomingRoute(){
+    if(thovidIncomingRouteHandled)return;
+    const route=thovidReadIncomingRoute();
+    if(!route||!route.id)return;
+    thovidIncomingRouteHandled=true;
+    $("auth").style.display="none";
+    $("app").style.display="none";
+    $("user-area").style.display="none";
+    thovidSetRoute(route.type,route.id,true);
+    try{
+        if(route.type==="channel"){
+            await thovidOriginalOpenChannel(route.id);
+            if($("channel-view").style.display==="block")thovidAddShareButton($("channel-view"),"channel",route.id);
+        }else{
+            await thovidOriginalOpenVideo({},route.id);
+            if($("video-view").style.display==="block")thovidAddShareButton($("video-content"),"video",route.id);
+        }
+    }catch(e){
+        console.error("ThoVid shared page failed to load:",e);
+        showMessage("Could not open this ThoVid link: "+(e.message||e));
+    }
+}
+window.addEventListener("popstate",async()=>{
+    thovidIncomingRouteHandled=false;
+    const route=thovidReadIncomingRoute();
+    if(route){await thovidOpenIncomingRoute();return;}
+    cleanupVideo();
+    cleanupChannel();
+    if(currentUser){showApp();}else{
+        $("channel-view").style.display="none";
+        $("video-view").style.display="none";
+        $("auth").style.display="block";
+        $("app").style.display="block";
+        loadVideos();
+    }
+});
+
 onAuthStateChanged(
 auth,
 async user=>{
@@ -10590,6 +10717,7 @@ try{
     loadVideos();
     thovidDirectory();
     refreshModerationState();
+    setTimeout(()=>{void thovidOpenIncomingRoute();},0);
 }catch(guestError){
     console.error("ThoVid guest initialization:",guestError);
     $("recommendations").innerHTML='<p class="empty">Could not load public videos. Check Firebase Realtime Database read rules.</p>';
@@ -10652,6 +10780,7 @@ await loadProfileButton();
 loadVideos();
 
 await showCreatorVideoBanNotice();
+setTimeout(()=>{void thovidOpenIncomingRoute();},0);
 
 }catch(e){
 console.error(e);
