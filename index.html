@@ -11084,8 +11084,8 @@ thovidOpenIncomingRoute=async function(){
     history.replaceState({thovidRoute:true,type:route.type,id:route.id},"",cleanPath);
    }
   }
-  if(route.type==="channel"&&route.id){$("forums-view").style.display="none";$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();}return;}
-  if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenVideo({id:route.id},route.id);return;}
+  if(route.type==="channel"&&route.id){$("forums-view").style.display="none";$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await openChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();}return;}
+  if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await openVideo({id:route.id},route.id);return;}
   if(route.type==="forums"){thovidForumOpen(route.group,route.post,true);return;}
   if(route.type==="whats-new"){openWhatsNew();return;}
   if(route.type==="search"){thovidOpenSearchRoute(route);return;}
