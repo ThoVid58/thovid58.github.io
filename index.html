@@ -12414,12 +12414,17 @@ function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
  thovid$("live-microphone-off").disabled=!thovidMicSource;
  thovid$("live-camera-off").textContent=thovidCameraSource?.getVideoTracks().every(t=>!t.enabled)?"Turn camera on":"Turn camera off";
  thovid$("live-microphone-off").textContent=thovidMicSource?.getAudioTracks().every(t=>!t.enabled)?"Unmute microphone":"Mute microphone";}
-function thovidRebuildAudioMix(){
+function thovidPrepareAudioContext(){
  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextClass)return false;
+ if(!thovidAudioContext||thovidAudioContext.state==="closed"){thovidAudioContext=new AudioContextClass();thovidAudioDestination=thovidAudioContext.createMediaStreamDestination();thovidDesktopGainNode=thovidAudioContext.createGain();thovidMicGainNode=thovidAudioContext.createGain();thovidDesktopGainNode.connect(thovidAudioDestination);thovidMicGainNode.connect(thovidAudioDestination);}
+ if(thovidAudioContext.state==="suspended")thovidAudioContext.resume().catch(error=>console.warn("Audio mixer resume:",error));
+ return true;
+}
+function thovidRebuildAudioMix(){
  const desktopTrack=thovidScreenSource?.getAudioTracks()[0],micTrack=thovidMicSource?.getAudioTracks()[0];
  if(!desktopTrack&&!micTrack){try{thovidDesktopSourceNode?.disconnect();thovidMicSourceNode?.disconnect();}catch{}thovidDesktopSourceNode=thovidMicSourceNode=null;thovidUpdateControls();return null;}
- if(!AudioContextClass)return null;
- if(!thovidAudioContext||thovidAudioContext.state==="closed"){thovidAudioContext=new AudioContextClass();thovidAudioDestination=thovidAudioContext.createMediaStreamDestination();thovidDesktopGainNode=thovidAudioContext.createGain();thovidMicGainNode=thovidAudioContext.createGain();thovidDesktopGainNode.connect(thovidAudioDestination);thovidMicGainNode.connect(thovidAudioDestination);}
+ if(!thovidPrepareAudioContext())return null;
  try{thovidDesktopSourceNode?.disconnect();thovidMicSourceNode?.disconnect();}catch{}
  thovidDesktopSourceNode=thovidMicSourceNode=null;
  thovidDesktopGainNode.gain.setTargetAtTime(Number(thovid$("live-desktop-volume").value)/100,thovidAudioContext.currentTime,.025);
@@ -12448,7 +12453,18 @@ function thovidRenderPreview(){
  thovid$("live-preview").srcObject=composed;thovid$("live-preview").style.display="block";thovid$("live-offline-placeholder").style.display="none";thovid$("live-preview").play().catch(()=>{});thovidUpdateControls();
 }
 async function thovidEnableScreen(){if(thovidRecorder)return showMessage("Screen source cannot be changed while live.");if(!navigator.mediaDevices?.getDisplayMedia)return showMessage("Screen sharing needs HTTPS and a supported browser.");
- try{const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:25},audio:true});thovidScreenSource=stream;const desktopAudio=stream.getAudioTracks().length>0;stream.getVideoTracks()[0]?.addEventListener("ended",()=>{if(thovidRecorder)thovidEndStream();else{thovidScreenSource=null;thovidRenderPreview();}},{once:true});stream.getAudioTracks().forEach(track=>track.addEventListener("ended",()=>{thovidUpdateControls();thovidStatus("Desktop audio sharing ended. Video sharing is still active.",!!thovidRecorder);}));thovidLiveMode="screen";thovidRenderPreview();thovidStatus(desktopAudio?"Screen and desktop audio ready. Adjust desktop and microphone volumes separately.":"Screen ready, but your browser did not provide a desktop-audio track. Try sharing a Chrome tab or enable Share system audio in the sharing dialog.");}
+ try{
+  // Start/resume Web Audio directly from the Share Screen click, before the browser picker consumes the user gesture.
+  const audioMixerReady=thovidPrepareAudioContext();
+  const audioResume=thovidAudioContext?.resume?.().catch(error=>{console.warn("Audio mixer resume before screen picker:",error);});
+  const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:25},audio:true,systemAudio:"include",windowAudio:"system"});
+  if(audioMixerReady&&audioResume)await audioResume;
+  if(thovidAudioContext?.state==="suspended")await thovidAudioContext.resume().catch(error=>console.warn("Audio mixer resume after screen picker:",error));
+  thovidScreenSource=stream;const desktopAudio=stream.getAudioTracks().length>0;
+  console.info("ThoVid screen capture:",{audioTracks:stream.getAudioTracks().length,videoTracks:stream.getVideoTracks().length,displaySurface:stream.getVideoTracks()[0]?.getSettings?.().displaySurface,audioContextState:thovidAudioContext?.state});
+  stream.getVideoTracks()[0]?.addEventListener("ended",()=>{if(thovidRecorder)thovidEndStream();else{thovidScreenSource=null;thovidRenderPreview();}},{once:true});stream.getAudioTracks().forEach(track=>track.addEventListener("ended",()=>{thovidUpdateControls();thovidStatus("Desktop audio sharing ended. Video sharing is still active.",!!thovidRecorder);}));thovidLiveMode="screen";thovidRenderPreview();
+  thovidStatus(desktopAudio?"Screen and desktop audio ready. Adjust desktop and microphone volumes separately.":"Screen ready, but the browser supplied no audio track. In Chrome, choose Entire Screen and enable Share system audio, or choose a Chrome Tab and enable Share tab audio.");
+ }
  catch(e){if(e.name!=="NotAllowedError")showMessage("Screen capture unavailable: "+e.message);}}
 async function thovidEnableCamera(){if(!navigator.mediaDevices?.getUserMedia)return showMessage("Camera needs HTTPS and a supported browser.");
  try{thovidCameraSource=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:thovidCameraFacing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});thovidLiveMode=thovidScreenSource?"screen-camera":"camera";thovidRenderPreview();thovidStatus("Camera ready. You can flip it or turn it off anytime.");}
