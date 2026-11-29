@@ -4070,12 +4070,20 @@ async function premiumApi(path,body){
     let lastError=null;
     for(const server of UPLOAD_SERVERS){
         try{
-            const response=await fetch(server+path,{
-                method:body===undefined?"GET":"POST",
-                headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-                body:body===undefined?undefined:JSON.stringify(body),
-                cache:"no-store"
-            });
+            const controller=new AbortController();
+            const requestTimeout=setTimeout(()=>controller.abort(),4500);
+            let response;
+            try{
+                response=await fetch(server+path,{
+                    method:body===undefined?"GET":"POST",
+                    headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+                    body:body===undefined?undefined:JSON.stringify(body),
+                    cache:"no-store",
+                    signal:controller.signal
+                });
+            }finally{
+                clearTimeout(requestTimeout);
+            }
             const data=await response.json().catch(()=>({}));
             if(response.ok && data.success!==false)return data;
             const error=new Error(data.error||"Premium request failed (HTTP "+response.status+").");
@@ -4103,8 +4111,10 @@ async function premiumApi(path,body){
 }
 async function refreshPremiumStatus(){
     if(!currentUser){isPremium=false;premiumInfo=null;updatePremiumPresentation();return false;}
+    const checkingUid=currentUser.uid;
     try{
         const data=await premiumApi("/premium/status");
+        if(!currentUser||currentUser.uid!==checkingUid)return isPremium;
         premiumInfo=data.premium||{};
         isPremium=premiumInfo.active===true&&Number(premiumInfo.expiresAt||0)>Date.now();
         if(premiumInfo.status==="EXPIRED" && premiumExpiryNoticeShownFor!==currentUser.uid){
@@ -4116,9 +4126,8 @@ async function refreshPremiumStatus(){
         premiumRingColor=/^#[0-9a-f]{6}$/i.test(account.premiumRingColor||"")?account.premiumRingColor:"#f5b301";
     }catch(error){
         console.warn("ThoVid Premium status could not be refreshed:",error.message);
-        // Fail closed: a failed server check never unlocks paid features.
-        isPremium=false;
-        premiumInfo=null;
+        // Keep the last known UI state on a temporary network/server failure.
+        // This does NOT authorize protected actions; the backend must still verify Premium.
     }
     updatePremiumPresentation();
     return isPremium;
@@ -10475,14 +10484,13 @@ $("signup").onclick=async()=>{
             safeSearch:true
         });
 
-        closeAuthDialog();
         showMessage("Account created. Please enter your birth date to finish setting up your account.");
     }catch(e){
         console.warn("ThoVid signup failed:",e);
         setAuthError(friendlyAuthError(e));
         $("password").focus();
     }finally{
-        setAuthLoading(false);
+        if(!auth.currentUser)setAuthLoading(false);
     }
 };
 
@@ -10503,14 +10511,13 @@ email,
 pass
 );
 
-closeAuthDialog();
 showMessage("Logged in successfully!")
 }catch(e){
 console.warn("ThoVid login failed:",e);
 setAuthError(friendlyAuthError(e));
 $("password").focus();
 }finally{
-setAuthLoading(false);
+if(!auth.currentUser)setAuthLoading(false);
 }
 };
 
@@ -10979,14 +10986,16 @@ return
 }
 
 currentUser = user;
-try{
-    await refreshPremiumStatus();
-}catch(premiumStatusError){
-    console.warn("Premium status refresh:",premiumStatusError.message);
-}
+setAuthLoading(true,"Signing you in... Checking your ThoVid account.");
 
-try {
-    // Ensure the user's Firebase record exists.
+// Premium is checked in the background so a sleeping Render host cannot block login.
+void refreshPremiumStatus().catch(premiumStatusError=>{
+    console.warn("Premium status refresh:",premiumStatusError.message);
+});
+
+setAuthLoading(true,"Setting up your account...");
+
+// Ensure the user's Firebase record exists.
     await update(
         ref(db, "users/" + user.uid),
         { email: user.email || "" }
@@ -11003,6 +11012,7 @@ try {
 }
 
 // Ask for birth date after account creation/sign-in, never on the signup form.
+setAuthLoading(true,"Loading your profile...");
 try{
     const birthSnap=await get(ref(db,"users/"+user.uid));
     const birthAccount=birthSnap.val()||{};
@@ -11021,6 +11031,8 @@ publishDueScheduledVideos();
 if(window.thovidScheduleTimer)clearInterval(window.thovidScheduleTimer);
 window.thovidScheduleTimer=setInterval(publishDueScheduledVideos,30000);
 
+closeAuthDialog();
+setAuthLoading(false);
 showApp();
 
 try{
