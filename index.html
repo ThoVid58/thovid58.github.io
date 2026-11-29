@@ -1372,6 +1372,7 @@ body.auth-page-open #auth #auth-login-actions button:focus-visible{
 <button id="login" type="button">Log In</button>
 <button id="signup" type="button" style="display:none">Sign Up</button>
 </div>
+<div id="auth-loading" role="status" aria-live="polite" style="display:none;margin-top:10px;padding:10px;border:1px solid #c8d8ef;background:#eef5ff;color:#174ea6;font-size:13px;line-height:1.45">This may take a while. Please keep this window open.</div>
 <div id="auth-error" role="alert" aria-live="assertive" style="display:none;margin-top:10px;padding:10px;border:1px solid #d93025;background:#fce8e6;color:#b3261e;font-size:13px;line-height:1.45;overflow-wrap:anywhere"></div>
 <button id="forgot-password" type="button" style="background:transparent;border:0;color:#065fd4;display:block;margin-top:10px;padding:4px 0">Forgot password?</button>
 </div>
@@ -10334,6 +10335,19 @@ function setAuthError(message){
     errorBox.style.display=message?"block":"none";
 }
 
+function setAuthLoading(loading,message){
+    const loadingBox=$("auth-loading");
+    const loginButton=$("login");
+    const signupButton=$("signup");
+    if(loadingBox){
+        loadingBox.textContent=message||"This may take a while. Please keep this window open.";
+        loadingBox.style.display=loading?"block":"none";
+    }
+    if(loginButton)loginButton.disabled=!!loading;
+    if(signupButton)signupButton.disabled=!!loading;
+    if(loading)setAuthError("");
+}
+
 function friendlyAuthError(error){
     const code=String(error?.code||"");
     const messages={
@@ -10354,6 +10368,7 @@ function openAuthDialog(mode){
     $("account-entry-menu").style.display="none";
     $("account-entry-btn").setAttribute("aria-expanded","false");
     setAuthError("");
+    setAuthLoading(false);
     document.body.classList.add("auth-page-open");
     $("auth").style.display="block";
     $("login").style.display="inline-block";
@@ -10397,6 +10412,7 @@ $("signup").onclick=async()=>{
     }
 
     try{
+        setAuthLoading(true,"Creating your account... This may take a while.");
         const credential=await createUserWithEmailAndPassword(auth,email,pass);
 
         // SafeSearch starts enabled until the user supplies their birth date.
@@ -10411,6 +10427,8 @@ $("signup").onclick=async()=>{
         console.warn("ThoVid signup failed:",e);
         setAuthError(friendlyAuthError(e));
         $("password").focus();
+    }finally{
+        setAuthLoading(false);
     }
 };
 
@@ -10424,6 +10442,7 @@ return;
 }
 
 try{
+setAuthLoading(true,"Signing you in... This may take a while.");
 await signInWithEmailAndPassword(
 auth,
 email,
@@ -10436,6 +10455,8 @@ showMessage("Logged in successfully!")
 console.warn("ThoVid login failed:",e);
 setAuthError(friendlyAuthError(e));
 $("password").focus();
+}finally{
+setAuthLoading(false);
 }
 };
 
