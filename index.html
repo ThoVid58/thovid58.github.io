@@ -11039,7 +11039,9 @@ $("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if
 const thovidBaseReadRoute=thovidReadIncomingRoute;
 thovidReadIncomingRoute=function(){
  const params=new URLSearchParams(location.search);
- const path=params.get("route")||location.pathname||"/";
+ const rawPath=params.get("route")||location.pathname||"/";
+ let path=rawPath;
+ try{path=decodeURIComponent(rawPath)}catch(routeDecodeError){console.warn("ThoVid route decode:",routeDecodeError);}
  let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
  if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
  m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
@@ -11063,8 +11065,16 @@ thovidOpenIncomingRoute=async function(){
  const route=thovidReadIncomingRoute();if(!route)return;
  thovidIncomingRouteHandled=true;
  try{
+  // Convert GitHub Pages' temporary ?route= fallback into the clean share URL.
+  // Users can copy the browser address bar without needing the Share button.
+  if((route.type==="channel"||route.type==="video")&&route.id){
+   const cleanPath=thovidRoutePath(route.type,route.id);
+   if(location.pathname!==cleanPath||location.search||location.hash){
+    history.replaceState({thovidRoute:true,type:route.type,id:route.id},"",cleanPath);
+   }
+  }
   if(route.type==="channel"&&route.id){$("forums-view").style.display="none";$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();}return;}
-  if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenVideo({},route.id);return;}
+  if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenVideo({id:route.id},route.id);return;}
   if(route.type==="forums"){thovidForumOpen(route.group,route.post,true);return;}
   if(route.type==="whats-new"){openWhatsNew();return;}
   if(route.type==="search"){thovidOpenSearchRoute(route);return;}
