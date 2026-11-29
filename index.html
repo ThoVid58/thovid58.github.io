@@ -1382,6 +1382,7 @@ body.dark-mode .forum-staff-reply{background:#292d33}
     <div id="notifications-list" style="margin-top:8px">
         <p class="empty">No notifications yet.</p>
     </div>
+    <div id="notifications-announcements" style="margin-top:10px"></div>
 </div>
 </div>
 
@@ -2519,6 +2520,9 @@ let currentChannelLikeUnsubscribe=null;
 let communityPostsUnsubscribe=null;
 const communityDiscussionUnsubs=new Map();
 let notificationsUnsubscribe = null;
+let announcementsUnsubscribe = null;
+let thovidAnnouncementCount = 0;
+let thovidPersonalUnreadCount = 0;
 let moderationNoticesUnsubscribe = null;
 let videoNoticeOpen = false;
 const acknowledgedRemovalNotices=new Set();
@@ -2526,6 +2530,8 @@ const acknowledgedRemovalNotices=new Set();
 
 function stopNotifications() {
     if (moderationNoticesUnsubscribe) { moderationNoticesUnsubscribe(); moderationNoticesUnsubscribe = null; }
+    if (announcementsUnsubscribe) { announcementsUnsubscribe(); announcementsUnsubscribe = null; }
+    thovidAnnouncementCount=0;thovidPersonalUnreadCount=0;
     videoNoticeOpen = false;
     if (notificationsUnsubscribe) {
         notificationsUnsubscribe();
@@ -2548,6 +2554,8 @@ function stopNotifications() {
     if (list) {
         list.innerHTML = '<p class="empty">No notifications yet.</p>';
     }
+    const announcementList=document.getElementById("notifications-announcements");
+    if(announcementList)announcementList.replaceChildren();
 }
 
 
@@ -2693,7 +2701,8 @@ function startNotifications(uid) {
                 );
 
             const unread = items.filter(([id, n]) => !n.read).length;
-            count.textContent = String(unread);
+            thovidPersonalUnreadCount=unread;
+            count.textContent = String(unread+thovidAnnouncementCount);
             button.setAttribute(
                 "aria-label",
                 unread + " unread notifications"
@@ -2800,6 +2809,22 @@ function startNotifications(uid) {
             showMessage("Could not load notifications.");
         }
     );
+    announcementsUnsubscribe=onValue(ref(db,"siteContent/announcements"),snap=>{
+        const entries=Object.entries(snap.val()||{}).filter(([,a])=>a&&typeof a==="object").sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0)).slice(0,30);
+        thovidAnnouncementCount=entries.length;
+        count.textContent=String(thovidPersonalUnreadCount+thovidAnnouncementCount);
+        const host=document.getElementById("notifications-announcements");if(!host)return;
+        host.replaceChildren();
+        if(!entries.length)return;
+        const heading=document.createElement("strong");heading.textContent="ThoVid Announcements";host.appendChild(heading);
+        for(const [id,a] of entries){
+            const row=document.createElement("div");row.style.cssText="padding:9px;border-top:1px solid #eee;background:#fff8d8";
+            const title=document.createElement("strong");title.textContent=String(a.title||"ThoVid announcement");
+            const message=document.createElement("p");message.style.cssText="margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere";message.textContent=String(a.message||"");
+            const date=document.createElement("small");date.style.color="#666";date.textContent=a.createdAt?new Date(Number(a.createdAt)).toLocaleString():"";
+            row.append(title,message,date);host.appendChild(row);
+        }
+    },error=>console.warn("ThoVid announcements could not load:",error));
 }
 
 // Open or close the notification panel.
@@ -9455,7 +9480,10 @@ likeRef,
 existing.exists()
 ?null
 :true
-)
+);
+if(!existing.exists()&&initial.ownerId&&initial.ownerId!==currentUser.uid){
+    await createNotification(initial.ownerId,{title:"New channel like",message:(currentUser.displayName||currentUser.email||"Someone")+" liked your channel: "+String(initial.name||"Your channel"),type:"channel_like",channelId:channelId});
+}
 }catch(e){
 showMessage("Could not update like: "+e.message)
 }
@@ -11308,6 +11336,11 @@ async function openPlaylistEditor(playlistId=null){
             const textNode=document.createElement("span");
             textNode.textContent=video.title||"Untitled video";
             label.append(check,textNode);
+            const moveUp=document.createElement("button");moveUp.type="button";moveUp.textContent="↑";moveUp.title="Move video up";moveUp.style.marginLeft="auto";
+            const moveDown=document.createElement("button");moveDown.type="button";moveDown.textContent="↓";moveDown.title="Move video down";
+            moveUp.onclick=event=>{event.preventDefault();event.stopPropagation();const previous=label.previousElementSibling;if(previous)videoChoices.insertBefore(label,previous);};
+            moveDown.onclick=event=>{event.preventDefault();event.stopPropagation();const next=label.nextElementSibling;if(next)videoChoices.insertBefore(next,label);};
+            label.append(moveUp,moveDown);
             videoChoices.appendChild(label);
         });
     }
