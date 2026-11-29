@@ -11048,7 +11048,7 @@ thovidReadIncomingRoute=function(){
  m=path.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
  m=path.match(/^\/live(?:=([^/]+))?\/?$/);if(m){let id=m[1]||null;try{id=id&&decodeURIComponent(id)}catch{}return {type:"live",id};}
  const normalized=path.replace(/\/$/,"");
- const simple={"/games":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
+ const simple={"/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
  if(simple[normalized])return {type:simple[normalized]};
  m=normalized.match(/^\/studios\/(overview|videos|analytics|playlists|drafts|scheduled)$/);
  if(m)return {type:"studios",tab:m[1]};
@@ -11083,6 +11083,11 @@ thovidOpenIncomingRoute=async function(){
 onAuthStateChanged(
 auth,
 async user=>{
+// Preserve a deep link while Firebase restores an existing signed-in session.
+// closeAuthDialog() below normally clears the URL, which previously erased
+// /?route=/video=... before the route could be opened.
+const thovidAuthReturnUrl=location.pathname+location.search+location.hash;
+const thovidAuthReturnRoute=thovidReadIncomingRoute();
 if(!user){
 stopNotifications();
 if(window.thovidScheduleTimer){clearInterval(window.thovidScheduleTimer);window.thovidScheduleTimer=null;}
@@ -11168,6 +11173,11 @@ if(window.thovidScheduleTimer)clearInterval(window.thovidScheduleTimer);
 window.thovidScheduleTimer=setInterval(publishDueScheduledVideos,30000);
 
 closeAuthDialog();
+// Restore the originally requested route after the auth dialog cleanup.
+if(thovidAuthReturnRoute){
+    try{history.replaceState({thovidRoute:true,...thovidAuthReturnRoute},"",thovidAuthReturnUrl);}
+    catch(routeRestoreError){console.warn("ThoVid could not restore the incoming link:",routeRestoreError);}
+}
 setAuthLoading(false);
 showApp();
 
