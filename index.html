@@ -5460,8 +5460,6 @@ try{
 
         const videosSnap=await get(ref(db,"videos"));
         const videos=videosSnap.val()||{};
-        const reportsSnap=await get(ref(db,"videoReports"));
-        const reports=reportsSnap.val()||{};
         for(const[videoId,v] of Object.entries(videos)){
             if(!v)continue;
             const belongsToChannel=String(v.channelId||"")===target||
