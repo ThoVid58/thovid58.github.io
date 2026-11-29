@@ -9,7 +9,7 @@
 (function(){
   var path=location.pathname||"/";
   if(path!=="/" && path!=="/index.html"){
-    location.replace("/?route="+encodeURIComponent(path));
+    location.replace("/?route="+encodeURIComponent(path)+location.search);
     return;
   }
   location.replace("/");
