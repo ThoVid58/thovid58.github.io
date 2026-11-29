@@ -1363,7 +1363,7 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 <tr><td style="border:1px solid #ddd;padding:8px">6</td><td style="border:1px solid #ddd;padding:8px">Search suggestions</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
 <tr><td style="border:1px solid #ddd;padding:8px">7</td><td style="border:1px solid #ddd;padding:8px">Improved notification center with per-user announcement dismissal</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
 <tr><td style="border:1px solid #ddd;padding:8px">8</td><td style="border:1px solid #ddd;padding:8px">Viewing history controls in Settings</td><td style="border:1px solid #ddd;padding:8px">Improved</td></tr>
-<tr><td style="border:1px solid #ddd;padding:8px">9</td><td style="border:1px solid #ddd;padding:8px">Custom 404 page</td><td style="border:1px solid #ddd;padding:8px">Planned</td></tr>
+<tr><td style="border:1px solid #ddd;padding:8px">9</td><td style="border:1px solid #ddd;padding:8px">Custom 404 page for unknown links (keeps existing clean routes working)</td><td style="border:1px solid #ddd;padding:8px">Added</td></tr>
 </tbody></table></div>
 <h2>Comments and creator tools backlog</h2>
 <ul>
@@ -12797,6 +12797,24 @@ const oldDash=openDashboard;openDashboard=async function(...a){const r=await old
 /* Local Continue Watching history control in Settings. */
 const oldSettings=openSettings;openSettings=async function(...a){const r=await oldSettings.apply(this,a);const view=E("settings-view");if(view&&!E("thovid-history-setting")){const d=document.createElement("details");d.id="thovid-history-setting";d.className="settings-group";const sm=document.createElement("summary");sm.textContent="Viewing history";const p=document.createElement("p");p.textContent="Continue Watching is saved only in this browser.";const b=document.createElement("button");b.textContent="Clear Continue Watching history";b.onclick=()=>{store.set(watchKey(),{});paintContinue();showMessage("Viewing history cleared.")};d.append(sm,p,b);view.append(d)}return r};
 addContinueSection();paintContinue();searchSuggest();
+})();
+
+
+/* Branded not-found screen for unknown GitHub Pages paths; known SPA routes still work. */
+(function(){
+ const previousOpenRoute=thovidOpenIncomingRoute;
+ thovidOpenIncomingRoute=async function(){
+  const requested=new URLSearchParams(location.search).get("route");
+  const route=thovidReadIncomingRoute();
+  if(requested&&!route){
+   ["auth","app","channel-view","video-view","dashboard-view","settings-view","playlist-view","forums-view","whats-new-view"].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display="none"});
+   document.getElementById("search-area")?.style.setProperty("display","none");
+   let page=document.getElementById("thovid-not-found");
+   if(!page){page=document.createElement("section");page.id="thovid-not-found";page.style.cssText="position:fixed;inset:0;z-index:70000;background:#fafafa;display:grid;place-items:center;padding:16px;color:#111";const card=document.createElement("div");card.style.cssText="width:min(600px,100%);padding:28px;border:1px solid #ddd;background:#fff;text-align:center";const code=document.createElement("h1");code.textContent="404";code.style.fontSize="64px";const title=document.createElement("h2");title.textContent="We couldn't find that ThoVid page.";const message=document.createElement("p");message.textContent="The link may be incorrect, or the page may have moved.";const back=document.createElement("button");back.textContent="Back to ThoVid";back.className="site-box-primary";back.onclick=()=>{history.replaceState({thovidRoute:true,type:"home"},"","/");page.remove();if(currentUser)showApp();else showAuth();showHomeTab()};card.append(code,title,message,back);page.append(card);document.body.append(page)}
+   page.style.display="grid";return;
+  }
+  return previousOpenRoute.apply(this,arguments);
+ };
 })();
 
 </script>
