@@ -1305,6 +1305,7 @@ body.dark-mode .forum-staff-reply{background:#292d33}
 <button type="button" class="main-tab active" id="nav-home">Home</button>
 <button type="button" class="main-tab" id="nav-channels">Channels</button>
 <button type="button" class="main-tab" id="nav-categories">Categories</button>
+<button type="button" class="main-tab" id="nav-forums">Forums</button>
 <button type="button" class="main-tab" id="games-link">Games</button>
 <button type="button" class="main-tab" id="premium-link">Premium</button>
 </nav>
@@ -10749,6 +10750,12 @@ const thovidForumGroups={
 };
 let thovidForumGroup=null,thovidForumUnsub=null;
 function thovidForumName(){return currentUser?.displayName||currentUser?.email?.split("@")[0]||"ThoVid user";}
+async function thovidForumProfile(){
+ let name=thovidForumName(),avatar="";
+ if(currentChannelId){try{const snap=await get(ref(db,"channels/"+currentChannelId));const c=snap.val()||{};name=String(c.name||c.username||name);avatar=String(c.profilePic||"");}catch(e){console.warn("Forum profile lookup:",e);}}
+ if(name.includes("@"))name="ThoVid user";
+ return {name,avatar};
+}
 function thovidForumRole(){return isAdmin?"Developer":isModerator?"Moderator":"Member";}
 function thovidForumPath(group,post){return "/forums/group="+encodeURIComponent(group)+(post?"/post="+encodeURIComponent(post):"");}
 function thovidForumOpen(group=null,post=null,replace=false){
@@ -10770,27 +10777,32 @@ function thovidForumOpen(group=null,post=null,replace=false){
     for(const [postId,p] of rows){
      const card=document.createElement("article");card.className="forum-post";
      const title=document.createElement("h3");title.textContent=String(p.title||"Untitled post");
+     const authorLine=document.createElement("div");authorLine.style.cssText="display:flex;align-items:center;gap:7px";
+     const avatar=document.createElement("img");avatar.src=p.authorAvatar||"";avatar.alt="";avatar.style.cssText="width:32px;height:32px;border-radius:50%;object-fit:cover;background:#ddd";if(!avatar.src)avatar.style.display="none";
      const author=document.createElement("strong");author.textContent=String(p.authorName||"ThoVid user");
      const role=document.createElement("span");role.className="forum-role";role.textContent=String(p.authorRole||"Member");
      const meta=document.createElement("div");meta.className="forum-meta";meta.textContent=(p.createdAt?new Date(Number(p.createdAt)).toLocaleString():"");
      const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=String(p.body||"");
      const link=document.createElement("button");link.type="button";link.textContent="Copy post link";link.onclick=()=>thovidCopyShareLink("forum",group+"/"+postId,link);
-     card.append(title,author,role,meta,body,link);
+     authorLine.append(avatar,author,role);card.append(title,authorLine,meta,body,link);
      const repliesBox=document.createElement("div");repliesBox.className="forum-replies";
      const replies=Object.entries(p.replies||{}).filter(([,v])=>v&&typeof v==="object").sort((a,b)=>((b[1].authorRole==="Moderator"||b[1].authorRole==="Developer")?1:0)-((a[1].authorRole==="Moderator"||a[1].authorRole==="Developer")?1:0)||Number(a[1].createdAt||0)-Number(b[1].createdAt||0));
      for(const [replyId,reply] of replies){
       const item=document.createElement("div");item.className="forum-reply"+(["Moderator","Developer"].includes(reply.authorRole)?" forum-staff-reply":"");
+      const replyHead=document.createElement("div");replyHead.style.cssText="display:flex;align-items:center;gap:7px";
+      const replyAvatar=document.createElement("img");replyAvatar.src=reply.authorAvatar||"";replyAvatar.alt="";replyAvatar.style.cssText="width:28px;height:28px;border-radius:50%;object-fit:cover;background:#ddd";if(!replyAvatar.src)replyAvatar.style.display="none";
       const who=document.createElement("strong");who.textContent=String(reply.authorName||"ThoVid user");
       const badge=document.createElement("span");badge.className="forum-role";badge.textContent=String(reply.authorRole||"Member");
+      replyHead.append(replyAvatar,who,badge);
       const when=document.createElement("div");when.className="forum-meta";when.textContent=reply.createdAt?new Date(Number(reply.createdAt)).toLocaleString():"";
       const text=document.createElement("p");text.style.whiteSpace="pre-wrap";text.textContent=String(reply.text||"");
-      item.append(who,badge,when,text);repliesBox.appendChild(item);
+      item.append(replyHead,when,text);repliesBox.appendChild(item);
      }
      if(currentUser){
       const replyForm=document.createElement("form");replyForm.className="forum-form";
       const area=document.createElement("textarea");area.rows=2;area.maxLength=2000;area.placeholder="Write a reply...";area.required=true;
       const send=document.createElement("button");send.type="submit";send.textContent="Reply";replyForm.append(area,send);
-      replyForm.onsubmit=async e=>{e.preventDefault();const value=area.value.trim();if(!value)return;send.disabled=true;try{const rr=push(ref(db,"forums/groups/"+group+"/posts/"+postId+"/replies"));await set(rr,{text:value,authorUid:currentUser.uid,authorName:thovidForumName(),authorRole:thovidForumRole(),createdAt:Date.now()});area.value="";}catch(err){showMessage("Could not post reply. Check Firebase Database Rules: "+err.message);}finally{send.disabled=false;}};
+      replyForm.onsubmit=async e=>{e.preventDefault();const value=area.value.trim();if(!value)return;send.disabled=true;try{const rr=push(ref(db,"forums/groups/"+group+"/posts/"+postId+"/replies"));const profile=await thovidForumProfile();await set(rr,{text:value,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now()});area.value="";}catch(err){showMessage("Could not post reply. Check Firebase Database Rules: "+err.message);}finally{send.disabled=false;}};
       repliesBox.appendChild(replyForm);
      }
      card.append(repliesBox);list.appendChild(card);
@@ -10805,7 +10817,19 @@ function thovidForumOpen(group=null,post=null,replace=false){
 $("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}history.pushState({},"","/");showApp();});
 $("forums-groups-back")?.addEventListener("click",()=>thovidForumOpen());
 document.querySelectorAll("[data-forum-group]").forEach(el=>el.addEventListener("click",()=>thovidForumOpen(el.dataset.forumGroup)));
-$("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return showMessage("Sign in to create a forum post.");const title=$("forums-post-title").value.trim(),body=$("forums-post-body").value.trim();if(!title||!body)return;const btn=$("forums-post-form").querySelector('button[type="submit"]');btn.disabled=true;try{const post=push(ref(db,"forums/groups/"+thovidForumGroup+"/posts"));await set(post,{title,body,authorUid:currentUser.uid,authorName:thovidForumName(),authorRole:thovidForumRole(),createdAt:Date.now(),replies:{}});$("forums-post-title").value="";$("forums-post-body").value="";}catch(err){showMessage("Could not publish post. Check Firebase Database Rules: "+err.message);}finally{btn.disabled=false;}});
+
+// Keep tab and account URLs shareable when users navigate normally.
+const thovidOldOpenGames=openGames,thovidOldOpenPremium=openPremium;
+const thovidOldShowChannels=showChannelsTab,thovidOldShowCategories=showCategoriesTab,thovidOldOpenAuth=openAuthDialog;
+function thovidPushSimpleRoute(path){try{history.pushState({thovidRoute:true},"",path);}catch(e){console.warn("ThoVid route update:",e);}}
+openGames=async function(...args){thovidPushSimpleRoute("/games");return thovidOldOpenGames.apply(this,args);};
+openPremium=async function(...args){thovidPushSimpleRoute("/premium");return thovidOldOpenPremium.apply(this,args);};
+showChannelsTab=function(...args){thovidPushSimpleRoute("/channels");return thovidOldShowChannels.apply(this,args);};
+showCategoriesTab=function(...args){thovidPushSimpleRoute("/categories");return thovidOldShowCategories.apply(this,args);};
+openAuthDialog=function(mode,...args){thovidPushSimpleRoute(mode==="signup"?"/signup":"/login");return thovidOldOpenAuth.call(this,mode,...args);};
+$("nav-forums")?.addEventListener("click",()=>thovidForumOpen());
+
+$("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return showMessage("Sign in to create a forum post.");const title=$("forums-post-title").value.trim(),body=$("forums-post-body").value.trim();if(!title||!body)return;const btn=$("forums-post-form").querySelector('button[type="submit"]');btn.disabled=true;try{const post=push(ref(db,"forums/groups/"+thovidForumGroup+"/posts"));const profile=await thovidForumProfile();await set(post,{title,body,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now(),replies:{}});$("forums-post-title").value="";$("forums-post-body").value="";}catch(err){showMessage("Could not publish post. Check Firebase Database Rules: "+err.message);}finally{btn.disabled=false;}});
 
 /* Extend clean GitHub Pages URLs without disturbing existing channel/video routing. */
 const thovidBaseReadRoute=thovidReadIncomingRoute;
