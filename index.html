@@ -1334,7 +1334,9 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 
 <nav id="main-navigation" aria-label="Main navigation">
 <button type="button" class="main-tab active" id="nav-home">Home</button>
+<button type="button" class="main-tab" id="nav-channels" style="display:none" aria-hidden="true" tabindex="-1">Channels</button>
 <button type="button" class="main-tab" id="nav-categories">Categories</button>
+<button type="button" class="main-tab" id="games-link" style="display:none" aria-hidden="true" tabindex="-1">Games</button>
 <button type="button" class="main-tab" id="nav-forums">Forums</button>
 <button type="button" class="main-tab" id="nav-whats-new">What's New</button>
 <button type="button" class="main-tab" id="premium-link">Premium</button>
@@ -1515,7 +1517,7 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 <div class="home-sidebar-links">
 <h3>Links</h3>
 <a href="https://sites.google.com/view/thovid/chat" target="_blank" rel="noopener noreferrer">ThoVid Chat</a>
-<a href="/games" id="sidebar-games-link">ThoVid Games</a>
+<a href="#" id="sidebar-games-link">ThoVid Games</a>
 </div>
 <section id="popular-month-section"><h2>Popular This Month</h2><p style="font-size:13px;color:#666;margin-top:0">Videos published this month, ranked by views and likes.</p><div id="popular-month-videos"></div></section>
 </aside>
@@ -4113,6 +4115,11 @@ function applyPremiumRing(element){
 }
 async function applyChannelPremiumRing(element,channel){
     if(!element||!channel?.ownerId)return;
+    if(currentUser&&channel.ownerId===currentUser.uid&&isPremium){
+        element.classList.add("thovid-premium-ring");
+        element.style.setProperty("--thovid-premium-ring-color",/^#[0-9a-f]{6}$/i.test(premiumRingColor)?premiumRingColor:"#f5b301");
+        return;
+    }
     element.classList.remove("thovid-premium-ring");
     element.style.removeProperty("--thovid-premium-ring-color");
     let lastError=null;
@@ -10002,6 +10009,8 @@ if(gamesLink){
         openGames();
     };
 }
+
+$("sidebar-games-link")?.addEventListener("click",event=>{event.preventDefault();openGames();});
 
 const gamesBack=$("games-back");
 
