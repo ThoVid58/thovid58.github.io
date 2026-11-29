@@ -12290,10 +12290,47 @@ function thovidStartChat(streamId){thovidStopChat();thovid$("live-chat-panel").s
  for(const entry of entries){const row=document.createElement("div");row.className="live-chat-line";const name=document.createElement("strong");name.textContent=String(entry.name||"Viewer").slice(0,60);const body=document.createElement("span");body.textContent=String(entry.text||"").slice(0,400);row.append(name,body);el.append(row);}el.scrollTop=el.scrollHeight;},err=>{el.textContent="Chat unavailable. Check Firebase rules: "+err.message;});}
 thovid$("live-chat-form").addEventListener("submit",async e=>{e.preventDefault();const field=thovid$("live-chat-text"),msg=field.value.trim();if(!msg||!currentUser||!thovidLiveId)return;
  try{const item=push(ref(db,"liveChats/"+thovidLiveId));await set(item,{uid:currentUser.uid,name:(currentUser.email||"Viewer").split("@")[0].slice(0,60),text:msg.slice(0,400),at:Date.now()});field.value="";}catch(err){showMessage("Chat could not send: "+err.message);}});
-function thovidDirectory(){thovidDirectoryUnsub?.();thovidDirectoryUnsub=onValue(ref(db,"activeLiveStreams"),snap=>{const holder=thovid$("live-directory");holder.replaceChildren();const rows=Object.entries(snap.val()||{}).filter(([id,x])=>x&&x.active).sort((a,b)=>Number(b[1].startedAt||0)-Number(a[1].startedAt||0));
- if(!rows.length){holder.innerHTML='<p class="empty">No one is live right now.</p>';return;}
- for(const [id,v] of rows){const card=document.createElement("article");card.className="video live-card";card.style.display="block";const img=document.createElement("img");img.className="thumbnail";img.style.width="100%";img.style.height="auto";img.style.aspectRatio="16/9";img.src=v.thumbnail||NO_THUMBNAIL;img.onerror=()=>{img.onerror=null;img.src=NO_THUMBNAIL;};const badge=document.createElement("span");badge.className="live-card-badge";badge.textContent="● LIVE";const title=document.createElement("h3");title.className="video-title";title.textContent=v.title||"Live stream";const meta=document.createElement("div");meta.className="video-meta";meta.textContent="Watch now · Live chat";card.append(img,badge,title,meta);card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label","Watch "+title.textContent);card.onclick=()=>thovidOpenLive(id);card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();thovidOpenLive(id);}};holder.append(card);}
- },err=>{thovid$("live-directory").textContent="Could not load live streams. Check Firebase rules: "+err.message;});}
+let thovidDirectoryTimer=null,thovidDirectoryRows={};const thovidDirectoryOffline=new Set();
+function thovidDirectory(){
+ thovidDirectoryUnsub?.();if(thovidDirectoryTimer)clearInterval(thovidDirectoryTimer);
+ const holder=thovid$("live-directory");
+ const render=()=>{
+  holder.replaceChildren();
+  const rows=Object.entries(thovidDirectoryRows).filter(([id,v])=>v&&v.active&&!thovidDirectoryOffline.has(id)).sort((a,b)=>Number(b[1].startedAt||0)-Number(a[1].startedAt||0));
+  if(!rows.length){holder.innerHTML='<p class="empty">No one is live right now.</p>';return;}
+  for(const [id,v] of rows){
+   const card=document.createElement("article");card.className="video live-card";card.style.display="block";
+   const img=document.createElement("img");img.className="thumbnail";img.style.width="100%";img.style.height="auto";img.style.aspectRatio="16/9";img.src=v.thumbnail||NO_THUMBNAIL;img.onerror=()=>{img.onerror=null;img.src=NO_THUMBNAIL;};
+   const badge=document.createElement("span");badge.className="live-card-badge";badge.textContent="● LIVE";
+   const title=document.createElement("h3");title.className="video-title";title.textContent=v.title||"Live stream";
+   const meta=document.createElement("div");meta.className="video-meta";meta.textContent="Watch now · Live chat";
+   card.append(img,badge,title,meta);card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label","Watch "+title.textContent);
+   card.onclick=()=>thovidOpenLive(id);card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();thovidOpenLive(id);}};holder.append(card);
+  }
+ };
+ const verify=async()=>{
+  const entries=Object.entries(thovidDirectoryRows).filter(([id,v])=>v&&v.active);
+  await Promise.all(entries.map(async([id,v])=>{
+   const host=String(v.liveServer||"").replace(/\\/+$/,"");
+   if(!host){thovidDirectoryOffline.add(id);return;}
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+   try{
+    const response=await fetch(host+"/live/status/"+encodeURIComponent(id),{cache:"no-store",signal:controller.signal});
+    const status=await response.json().catch(()=>({}));
+    if(!response.ok||status.status!=="live"||status.success!==true)thovidDirectoryOffline.add(id);
+    else thovidDirectoryOffline.delete(id);
+   }catch(error){thovidDirectoryOffline.add(id);console.warn("Hiding unverified/offline livestream:",id,error.message);}
+   finally{clearTimeout(timer);}
+  }));
+  render();
+ };
+ thovidDirectoryUnsub=onValue(ref(db,"activeLiveStreams"),snap=>{
+  thovidDirectoryRows=snap.val()||{};
+  for(const id of thovidDirectoryOffline)if(!thovidDirectoryRows[id]?.active)thovidDirectoryOffline.delete(id);
+  render();verify();
+ },err=>{holder.textContent="Could not load live streams. Check Firebase rules: "+err.message;});
+ thovidDirectoryTimer=setInterval(verify,15000);
+}
 function thovidAttachIce(pc,peer){pc.onicecandidate=e=>{if(e.candidate)thovidSend({type:"signal",to:peer,data:{type:"ice",candidate:e.candidate}});};}
 function thovidMakeFallbackLiveThumbnail(){
  // The live composition canvas is already rendering the actual stream. Capture it
