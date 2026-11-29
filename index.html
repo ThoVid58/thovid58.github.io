@@ -2613,6 +2613,17 @@ async function createNotification(recipientUid, notification) {
     }
 
     try {
+        let senderName = String(currentUser?.displayName || "ThoVid user").trim();
+        if (currentChannelId) {
+            try {
+                const senderChannelSnap = await get(ref(db, "channels/" + currentChannelId));
+                const senderChannel = senderChannelSnap.val() || {};
+                senderName = String(senderChannel.name || senderChannel.username || senderName).trim();
+            } catch (profileError) {
+                console.warn("Could not resolve notification sender name:", profileError);
+            }
+        }
+        if (!senderName || senderName.includes("@")) senderName = "ThoVid user";
         const itemRef = push(
             ref(db, "users/" + recipientUid + "/notifications")
         );
@@ -2633,6 +2644,7 @@ async function createNotification(recipientUid, notification) {
 
             senderUid: currentUser?.uid || "",
             senderChannelId: currentChannelId || "",
+            senderName: senderName,
 
             createdAt: Date.now(),
             read: false
@@ -2706,7 +2718,10 @@ function startNotifications(uid) {
                     ? new Date(Number(n.createdAt)).toLocaleString()
                     : "";
 
-                content.append(title, message, date);
+                const sender = document.createElement("small");
+                sender.style.cssText = "display:block;color:#555;margin-top:3px;font-weight:600";
+                sender.textContent = n.senderName && !String(n.senderName).includes("@") ? String(n.senderName) : "ThoVid";
+                content.append(title, message, sender, date);
 
                 content.onclick = async () => {
                     try {
@@ -10600,7 +10615,7 @@ function thovidSetRoute(type,id,replace=false){
     }catch(e){console.warn("ThoVid could not update the share URL:",e);}
 }
 async function thovidCopyShareLink(type,id,button){
-    const url=location.origin+thovidRoutePath(type,id);
+    const url=location.origin+(type==="forum"?"/forums/group="+encodeURIComponent(String(id).split("/")[0])+"/post="+encodeURIComponent(String(id).split("/")[1]||""):thovidRoutePath(type,id));
     try{
         if(navigator.clipboard&&window.isSecureContext){
             await navigator.clipboard.writeText(url);
@@ -10795,7 +10810,8 @@ $("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if
 /* Extend clean GitHub Pages URLs without disturbing existing channel/video routing. */
 const thovidBaseReadRoute=thovidReadIncomingRoute;
 thovidReadIncomingRoute=function(){
- const path=location.pathname||"/";
+ const routeParams=new URLSearchParams(location.search);
+ const path=routeParams.get("route")||location.pathname||"/";
  let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
  if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
  m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
