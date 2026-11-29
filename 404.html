@@ -8,11 +8,14 @@
 <script>
 (function(){
   var path=location.pathname||"/";
+  // Preserve the requested deep-link path when GitHub Pages serves this 404.
+  // index.html resolves the route, then replaces this temporary URL with the
+  // canonical /video=ID, /channel=ID, or other supported custom route.
   if(path!=="/" && path!=="/index.html"){
-    location.replace("/?route="+encodeURIComponent(path)+location.search);
+    location.replace("/?route="+encodeURIComponent(path)+location.search+location.hash);
     return;
   }
-  location.replace("/");
+  location.replace("/"+location.search+location.hash);
 })();
 </script>
 </head>
