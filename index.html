@@ -10863,7 +10863,7 @@ function thovidShowHomeAndClearRoute(){
  if(currentUser)showApp();else showAuth();
  showHomeTab();
 }
-$("nav-home")?.addEventListener("click",()=>thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"}));
+$("nav-home")?.addEventListener("click",()=>thovidShowHomeAndClearRoute());
 $("forums-back")?.addEventListener("click",thovidShowHomeAndClearRoute);
 // Search links: /search=apple (channel searches preserve their mode in the query string).
 const thovidOriginalSearchSite=searchSite;
