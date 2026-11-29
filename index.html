@@ -7270,7 +7270,7 @@ if(!driveFileId)return {skipped:true};
 if(!currentUser)throw new Error("Please sign in again before deleting this video.");
 const token=await currentUser.getIdToken(true);
 const servers=[...new Set((Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[])
-    .map(url=>String(url||"").replace(/\\/+$/,""))
+    .map(url=>String(url||"").replace(/\/+$/,""))
     .filter(Boolean))];
 if(!servers.length)throw new Error("No ThoVid media servers are configured.");
 
