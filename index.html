@@ -10670,6 +10670,15 @@ async function thovidOpenIncomingRoute(){
         showMessage("Could not open this ThoVid link: "+(e.message||e));
     }
 }
+
+["back-channel","back-to-app"].forEach(id=>{
+    const backButton=$(id);
+    if(backButton){
+        backButton.addEventListener("click",()=>{
+            try{history.replaceState({thovidRoute:false},"","/");}catch(e){}
+        });
+    }
+});
 window.addEventListener("popstate",async()=>{
     thovidIncomingRouteHandled=false;
     const route=thovidReadIncomingRoute();
