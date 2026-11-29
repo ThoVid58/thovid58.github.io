@@ -10995,7 +10995,8 @@ void refreshPremiumStatus().catch(premiumStatusError=>{
 
 setAuthLoading(true,"Setting up your account...");
 
-// Ensure the user's Firebase record exists.
+try {
+    // Ensure the user's Firebase record exists.
     await update(
         ref(db, "users/" + user.uid),
         { email: user.email || "" }
