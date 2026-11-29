@@ -12814,6 +12814,7 @@ function sanitizeWhatsNewHtml(input){
   [...node.childNodes].forEach(child=>{
    if(child.nodeType===Node.ELEMENT_NODE){
     if(!allowed.has(child.tagName)){
+     clean(child);
      child.replaceWith(...child.childNodes);
      return;
     }
@@ -12864,12 +12865,13 @@ async function loadWhatsNewWiki(){
   linkButton.addEventListener("mousedown",e=>e.preventDefault());
   linkButton.addEventListener("click",()=>{
    if(!isAdmin())return;
-   area.focus();
+   const selection=window.getSelection(),savedRange=selection&&selection.rangeCount?selection.getRangeAt(0).cloneRange():null;
    const raw=prompt("Enter the full link URL (https:// or http://):");
    if(!raw)return;
    let url;try{url=new URL(raw.trim())}catch{return showMessage("Enter a valid full URL.")};
    if(!["https:","http:"].includes(url.protocol))return showMessage("Only http:// and https:// links are allowed.");
-   const selection=window.getSelection();
+   area.focus();
+   if(savedRange){selection.removeAllRanges();selection.addRange(savedRange)}
    if(selection&&selection.toString().trim())document.execCommand("createLink",false,url.href);
    else{const label=prompt("What text should the link show?")||url.hostname;document.execCommand("insertHTML",false,'<a href="'+url.href.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener noreferrer">'+label.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]))+'</a>')}
    area.focus();
