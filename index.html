@@ -4217,7 +4217,7 @@ $("premium-admin-grant").onclick=async()=>{
     }catch(error){$("premium-admin-message").textContent=error.message;}
     finally{button.disabled=false;}
 };
-$("premium-back").onclick=closePremium;
+$("premium-back").onclick=async()=>{thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});await closePremium();};
 $("premium-link").onclick=openPremium;
 
 async function openSettings(){
@@ -9884,7 +9884,7 @@ const gamesBack=$("games-back");
 
 if(gamesBack){
 
-gamesBack.onclick=()=>{
+gamesBack.onclick=()=>{thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
 
 $("games-view").style.display="none";
 
@@ -10746,7 +10746,18 @@ const thovidForumGroups={
  "bugs-and-glitches":"Bugs and glitches",
  "feature-requests":"Feature requests",
  "questions-and-help":"Questions and help",
- "general-discussion":"General discussion"
+ "general-discussion":"General discussion",
+ "video-ideas":"Video ideas",
+ "creator-support":"Creator support",
+ "channel-feedback":"Channel feedback",
+ "livestreams":"Livestreams",
+ "games":"ThoVid Games",
+ "premium":"ThoVid Premium",
+ "site-updates":"Announcements and updates",
+ "account-help":"Account and login help",
+ "safety-moderation":"Safety and moderation",
+ "playlists":"Playlists",
+ "off-topic":"Off-topic lounge"
 };
 let thovidForumGroup=null,thovidForumUnsub=null;
 function thovidForumName(){return currentUser?.displayName||currentUser?.email?.split("@")[0]||"ThoVid user";}
@@ -10814,7 +10825,7 @@ function thovidForumOpen(group=null,post=null,replace=false){
  const path=group?thovidForumPath(group,post):"/forums";
  try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"forums",group,post},"",path);}catch(e){console.warn("Forum URL update failed",e);}
 }
-$("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}history.pushState({},"","/");showApp();});
+$("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}$("forums-view").style.display="none";history.replaceState({thovidRoute:true,type:"home"},"","/");showApp();});
 $("forums-groups-back")?.addEventListener("click",()=>thovidForumOpen());
 document.querySelectorAll("[data-forum-group]").forEach(el=>el.addEventListener("click",()=>thovidForumOpen(el.dataset.forumGroup)));
 
@@ -10829,40 +10840,91 @@ showCategoriesTab=function(...args){thovidPushSimpleRoute("/categories");return 
 openAuthDialog=function(mode,...args){thovidPushSimpleRoute(mode==="signup"?"/signup":"/login");return thovidOldOpenAuth.call(this,mode,...args);};
 $("nav-forums")?.addEventListener("click",()=>thovidForumOpen());
 
+// Central route helpers: URLs always describe the visible page, never the previous page.
+function thovidSetSimpleUrl(path,replace=false,state={thovidRoute:true}){
+ try{history[replace?"replaceState":"pushState"](state,"",path);}catch(e){console.warn("ThoVid URL update failed:",e);}
+}
+function thovidShowHomeAndClearRoute(){
+ if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}
+ const forum=$("forums-view");if(forum)forum.style.display="none";
+ thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
+ if(currentUser)showApp();else showAuth();
+ showHomeTab();
+}
+$("nav-home")?.addEventListener("click",()=>thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"}));
+$("forums-back")?.addEventListener("click",thovidShowHomeAndClearRoute);
+// Search links: /search=apple (channel searches preserve their mode in the query string).
+const thovidOriginalSearchSite=searchSite;
+searchSite=async function(...args){
+ const term=$("search-box")?.value?.trim()||"";
+ if(term){
+  const mode=$("search-mode")?.value||"videos";
+  const path="/search="+encodeURIComponent(term)+(mode==="channels"?"?mode=channels":"");
+  thovidSetSimpleUrl(path,false,{thovidRoute:true,type:"search",term,mode});
+ }else{
+  thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
+ }
+ return thovidOriginalSearchSite.apply(this,args);
+};
+// Restore the exact search on direct links and browser back/forward.
+function thovidOpenSearchRoute(route){
+ const box=$("search-box"),mode=$("search-mode");
+ if(!box||!mode)return;
+ box.value=route.term||"";
+ mode.value=route.mode==="channels"?"channels":"videos";
+ box.placeholder=mode.value==="channels"?"Search channel names or usernames":"Search videos";
+ showApp();
+ showHomeTab();
+ box.value=route.term||"";
+ return thovidOriginalSearchSite();
+}
+
+
 $("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return showMessage("Sign in to create a forum post.");const title=$("forums-post-title").value.trim(),body=$("forums-post-body").value.trim();if(!title||!body)return;const btn=$("forums-post-form").querySelector('button[type="submit"]');btn.disabled=true;try{const post=push(ref(db,"forums/groups/"+thovidForumGroup+"/posts"));const profile=await thovidForumProfile();await set(post,{title,body,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now(),replies:{}});$("forums-post-title").value="";$("forums-post-body").value="";}catch(err){showMessage("Could not publish post. Check Firebase Database Rules: "+err.message);}finally{btn.disabled=false;}});
 
 /* Extend clean GitHub Pages URLs without disturbing existing channel/video routing. */
 const thovidBaseReadRoute=thovidReadIncomingRoute;
 thovidReadIncomingRoute=function(){
- const routeParams=new URLSearchParams(location.search);
- const path=routeParams.get("route")||location.pathname||"/";
+ const params=new URLSearchParams(location.search);
+ const path=params.get("route")||location.pathname||"/";
  let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
  if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
  m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
  m=path.match(/^\/forums(?:\/group=([^/]+))?(?:\/post=([^/]+))?\/?$/);
  if(m){let group=m[1]||null,post=m[2]||null;try{group=group&&decodeURIComponent(group);post=post&&decodeURIComponent(post)}catch{}return {type:"forums",group,post};}
- const simple={"/games":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup"};
- if(simple[path.replace(/\/$/,"")])return {type:simple[path.replace(/\/$/,"")]};
- const params=new URLSearchParams(location.search);
+ m=path.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
+ m=path.match(/^\/live(?:=([^/]+))?\/?$/);if(m){let id=m[1]||null;try{id=id&&decodeURIComponent(id)}catch{}return {type:"live",id};}
+ const normalized=path.replace(/\/$/,"");
+ const simple={"/games":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/studios":"studios","/trendly":"trendly"};
+ if(simple[normalized])return {type:simple[normalized]};
+ m=normalized.match(/^\/studios\/(overview|videos|analytics|playlists|drafts|scheduled)$/);
+ if(m)return {type:"studios",tab:m[1]};
  if(params.get("channel"))return {type:"channel",id:params.get("channel")};
  if(params.get("video"))return {type:"video",id:params.get("video")};
+ if(params.get("live"))return {type:"live",id:params.get("live")};
  return null;
 };
+
 thovidOpenIncomingRoute=async function(){
  if(thovidIncomingRouteHandled)return;
  const route=thovidReadIncomingRoute();if(!route)return;
  thovidIncomingRouteHandled=true;
  try{
-  if(route.type==="channel"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();history.replaceState({thovidRoute:true,type:"channel",id:route.id,subpage:route.subpage},"",thovidRoutePath("channel",route.id)+"/"+route.subpage);}return;}
+  if(route.type==="channel"&&route.id){$("forums-view").style.display="none";$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();}return;}
   if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await thovidOriginalOpenVideo({},route.id);return;}
   if(route.type==="forums"){thovidForumOpen(route.group,route.post,true);return;}
-  if(route.type==="games"){if(currentUser)await openGames();else openAuthDialog("login");return;}
-  if(route.type==="premium"){if(currentUser)await openPremium();else openAuthDialog("login");return;}
-  if(route.type==="channels"){showApp();showChannelsTab();return;}
-  if(route.type==="categories"){showApp();showCategoriesTab();return;}
-  if(route.type==="login"||route.type==="signup"){openAuthDialog(route.type);return;}
+  if(route.type==="search"){thovidOpenSearchRoute(route);return;}
+  if(route.type==="live"){if(!currentUser){openAuthDialog("login");return;}thovidOpenLive(route.id||null);return;}
+  if(route.type==="games"){if(!currentUser){openAuthDialog("login");return;}await thovidOldOpenGames();return;}
+  if(route.type==="premium"){if(!currentUser){openAuthDialog("login");return;}await thovidOldOpenPremium();return;}
+  if(route.type==="channels"){showApp();thovidOldShowChannels();return;}
+  if(route.type==="categories"){showApp();thovidOldShowCategories();return;}
+  if(route.type==="studios"){if(!currentUser){openAuthDialog("login");return;}await openDashboard();if(route.tab)openStudioPage(route.tab);return;}
+  if(route.type==="trendly"){if(!currentUser){openAuthDialog("login");return;}await openTrendly();return;}
+  if(route.type==="login"||route.type==="signup"){showApp();openAuthDialog(route.type);return;}
  }catch(e){console.error("ThoVid direct route failed:",e);showMessage("Could not open this ThoVid link: "+(e.message||e));}
 };
+
 
 onAuthStateChanged(
 auth,
@@ -12195,7 +12257,7 @@ async function thovidEnableMic(){if(thovidRecorder)return showMessage("Enable mi
  catch(e){if(e.name!=="NotAllowedError")showMessage("Microphone unavailable: "+e.message);}}
 function thovidToggleCamera(){const t=thovidCameraSource?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
 function thovidToggleMic(){const t=thovidMicSource?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
-function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
+function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");thovidSetSimpleUrl(streamId?"/live="+encodeURIComponent(streamId):"/live",false,{thovidRoute:true,type:"live",id:streamId||null});if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
  if(thovidRecorder&&streamId)return showMessage("End your own stream before watching another.");
  thovidIsViewer=!!streamId;showMainView("live-stream-view");
  thovid$("live-creator-settings").style.display=streamId?"none":"block";thovid$("live-creator-buttons").style.display=streamId?"none":"flex";thovid$("live-share-area").style.display="none";
@@ -12328,7 +12390,7 @@ thovid$("live-screen-start").addEventListener("click",thovidEnableScreen);thovid
 thovid$("live-camera-off").addEventListener("click",thovidToggleCamera);thovid$("live-microphone-off").addEventListener("click",thovidToggleMic);
 thovid$("live-stream-btn").addEventListener("click",()=>thovidOpenLive());
 thovid$("live-copy-link").addEventListener("click",()=>{const value=thovid$("live-share-link").value;if(!value)return;navigator.clipboard?.writeText(value).then(()=>showMessage("Link copied"),()=>showMessage("Select and copy the link manually."));});
-thovid$("live-back").addEventListener("click",()=>{if(thovidRecorder)return showMessage("End the stream before leaving.");thovidClosePeers();thovidCloseSocket();thovidStopChat();if(thovidIsViewer){thovid$("live-viewer-video").srcObject=null;thovidLiveId=null;}else thovidStopMedia();history.replaceState(null,"",location.pathname);showMainView("app");});
+thovid$("live-back").addEventListener("click",()=>{if(thovidRecorder)return showMessage("End the stream before leaving.");thovidClosePeers();thovidCloseSocket();thovidStopChat();if(thovidIsViewer){thovid$("live-viewer-video").srcObject=null;thovidLiveId=null;}else thovidStopMedia();thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});showMainView("app");});
 thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUser||!currentChannelId||!thovidLiveStream||thovidLiveBusy||thovidRecorder)return;
  thovidLiveTitle=thovid$("live-title-input").value.trim().slice(0,100);if(!thovidLiveTitle)return showMessage("Enter a title for your live stream.");thovidLiveDescription=thovid$("live-description-input").value.trim().slice(0,2000);
  if(typeof MediaRecorder==="undefined")return showMessage("This browser does not support recording. Try Chrome or Edge.");thovidLiveBusy=true;thovidStatus("Connecting to live server...");thovidUpdateControls();
@@ -12342,7 +12404,7 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
   await thovidConnectPublisher();const mime=["video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));thovidRecordedChunks=[];
  thovidRecorder=mime?new MediaRecorder(thovidLiveStream,{mimeType:mime}):new MediaRecorder(thovidLiveStream);thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);thovidRecorder.start(1000);thovidLiveStartedAt=Date.now();
  await set(ref(db,"activeLiveStreams/"+thovidLiveId),{active:true,title:thovidLiveTitle,description:thovidLiveDescription,thumbnail:thovidThumbnail||"",ownerId:currentUser.uid,channelId:currentChannelId,startedAt:Date.now(),liveServer:thovidLiveServer});
- thovid$("live-share-area").style.display="block";thovid$("live-share-link").value=location.origin+location.pathname+"?live="+encodeURIComponent(thovidLiveId);thovid$("live-stop-recording").disabled=false;thovidStartChat(thovidLiveId);thovidStatus("Broadcasting live! Your stream appears under Live now.",true);
+ thovid$("live-share-area").style.display="block";thovid$("live-share-link").value=location.origin+"/live="+encodeURIComponent(thovidLiveId);thovid$("live-stop-recording").disabled=false;thovidStartChat(thovidLiveId);thovidStatus("Broadcasting live! Your stream appears under Live now.",true);
  }catch(e){console.error(e);if(thovidRecorder?.state==="recording")thovidRecorder.stop();thovidRecorder=null;thovidCloseSocket();thovidClosePeers();thovidStatus("Could not go live: "+e.message);showMessage(e.message);if(thovidLiveId){remove(ref(db,"activeLiveStreams/"+thovidLiveId)).catch(()=>{});thovidLiveId=null;}}
  finally{thovidLiveBusy=false;thovidUpdateControls();}});
 function thovidEndStream(){if(thovidRecorder?.state==="recording"){thovid$("live-stop-recording").disabled=true;thovidStatus("Ending live stream, preparing recording...");thovidRecorder.stop();}}
@@ -12528,6 +12590,17 @@ Ko-fi
    <div class="forum-group" data-forum-group="feature-requests"><strong>Feature requests</strong><div class="forum-meta">Suggest improvements and new features.</div></div>
    <div class="forum-group" data-forum-group="questions-and-help"><strong>Questions and help</strong><div class="forum-meta">Get help using ThoVid.</div></div>
    <div class="forum-group" data-forum-group="general-discussion"><strong>General discussion</strong><div class="forum-meta">Talk about ThoVid and the community.</div></div>
+   <div class="forum-group" data-forum-group="video-ideas"><strong>Video ideas</strong><div class="forum-meta">Share concepts and inspiration for videos.</div></div>
+   <div class="forum-group" data-forum-group="creator-support"><strong>Creator support</strong><div class="forum-meta">Tips for uploading, growing, and managing a channel.</div></div>
+   <div class="forum-group" data-forum-group="channel-feedback"><strong>Channel feedback</strong><div class="forum-meta">Get constructive feedback on your channel.</div></div>
+   <div class="forum-group" data-forum-group="livestreams"><strong>Livestreams</strong><div class="forum-meta">Discuss live streaming and stream issues.</div></div>
+   <div class="forum-group" data-forum-group="games"><strong>ThoVid Games</strong><div class="forum-meta">Discuss games and game suggestions.</div></div>
+   <div class="forum-group" data-forum-group="premium"><strong>ThoVid Premium</strong><div class="forum-meta">Questions and feedback about Premium.</div></div>
+   <div class="forum-group" data-forum-group="site-updates"><strong>Announcements and updates</strong><div class="forum-meta">Platform news, releases, and changes.</div></div>
+   <div class="forum-group" data-forum-group="account-help"><strong>Account and login help</strong><div class="forum-meta">Get help with sign-in and account settings.</div></div>
+   <div class="forum-group" data-forum-group="safety-moderation"><strong>Safety and moderation</strong><div class="forum-meta">Report concerns and discuss community safety.</div></div>
+   <div class="forum-group" data-forum-group="playlists"><strong>Playlists</strong><div class="forum-meta">Share playlist ideas and troubleshoot playlists.</div></div>
+   <div class="forum-group" data-forum-group="off-topic"><strong>Off-topic lounge</strong><div class="forum-meta">Chat about things outside ThoVid.</div></div>
   </div>
   <div id="forums-group-page" style="display:none">
    <button type="button" id="forums-groups-back">← All groups</button>
