@@ -1260,6 +1260,20 @@ body.dark-mode .forum-group,body.dark-mode .forum-post,body.dark-mode .forum-rep
 body.dark-mode .forum-staff-reply{background:#292d33}
 @media(max-width:650px){#forums-view{padding:8px}.forum-reply{margin-left:6px}}
 
+/* Phone video layout: prevent oversized players and horizontal overflow. */
+@media(max-width:650px){
+ body{max-width:100%;overflow-x:hidden}
+ #video-view{padding:8px;overflow-x:hidden}
+ #video-content{width:100%;min-width:0}
+ #video-content .video-page-layout{display:block;width:100%;min-width:0}
+ #video-content .video-main-column,#video-content .video-recommendation-column{width:100%;min-width:0}
+ #video-content .thovid-ad-player-wrap{width:100%;max-width:100%;height:auto;aspect-ratio:16/9;margin:0 auto}
+ #video-content #video-player{width:100%;height:100%;max-height:none;object-fit:contain}
+ #video-content .video-recommendation-list{display:flex;flex-direction:column}
+ #video-content .video-recommendation-item{display:flex;width:100%;min-width:0}
+ #video-content .video-recommendation-item .thumbnail{width:120px;min-width:120px;height:68px}
+ #video-content .video-title{white-space:normal;overflow-wrap:anywhere}
+}
 </style>
 </head>
 <body>
@@ -1376,6 +1390,7 @@ body.dark-mode .forum-staff-reply{background:#292d33}
 <div id="admin-panel" style="display:none;position:fixed;right:12px;top:70px;z-index:50020;width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;background:#fff;color:#111;border:2px solid #333;padding:14px;box-shadow:0 5px 25px #0005">
 <h2>ThoVid Admin</h2><button id="admin-close-btn">Close</button><hr><h3>Balloon effect</h3><button id="balloons-btn" type="button">🎈 Launch balloons for everyone</button><hr>
 <h3>Yellow sidebar box</h3><input id="admin-sidebar-label" placeholder="Box label" style="width:100%"><textarea id="admin-sidebar-content" placeholder="Box text" style="width:100%"></textarea><button id="admin-save-sidebar">Save box</button><hr>
+<h3>Announcements and user notifications</h3><input id="admin-announcement-title" maxlength="120" placeholder="Announcement title" style="width:100%"><textarea id="admin-announcement-message" maxlength="1000" rows="4" placeholder="Write an announcement for everyone..." style="width:100%"></textarea><button id="admin-send-announcement" type="button">Send to all users</button><hr>
 <h3>Countdown timer</h3><label>End date/time <input id="admin-timer-datetime" type="datetime-local" style="width:100%"></label><label>Message size <select id="admin-timer-size"><option value="small">Small</option><option value="medium">Medium</option><option value="title">Title</option></select></label><textarea id="admin-timer-message" placeholder="Timer message" style="width:100%"></textarea><button id="admin-save-timer">Start / Update timer</button><button id="admin-clear-timer">Clear timer</button><hr>
 <h3>Site label</h3><input id="admin-beta-text" placeholder="Beta label / site suffix" style="width:100%"><button id="admin-save-beta">Save label</button>
 </div>
@@ -2636,6 +2651,8 @@ async function createNotification(recipientUid, notification) {
 
             videoId: notification.videoId || "",
             channelId: notification.channelId || "",
+            forumGroup: notification.forumGroup || "",
+            postId: notification.postId || "",
 
             senderUid: currentUser?.uid || "",
             senderChannelId: currentChannelId || "",
@@ -2730,7 +2747,8 @@ function startNotifications(uid) {
                         console.warn("Could not mark notification read:", e);
                     }
 
-                    if (n.videoId) {
+                    if(n.type==="forum_reply"&&n.forumGroup&&n.postId){thovidForumOpen(n.forumGroup,n.postId);}
+                    else if (n.videoId) {
                         try {
                             const videoSnap = await get(
                                 ref(db, "videos/" + n.videoId)
@@ -5790,6 +5808,21 @@ adminBtn?.addEventListener("click",async()=>{
     }
 });
 document.getElementById("admin-close-btn")?.addEventListener("click",()=>adminPanel.style.display="none");
+document.getElementById("admin-send-announcement")?.addEventListener("click",async()=>{
+    if(!isAdminUser())return;
+    const title=document.getElementById("admin-announcement-title").value.trim();
+    const message=document.getElementById("admin-announcement-message").value.trim();
+    if(!title||!message)return showMessage("Enter an announcement title and message.");
+    const button=document.getElementById("admin-send-announcement");button.disabled=true;
+    try{
+        const announcementRef=push(ref(db,"siteContent/announcements"));
+        await set(announcementRef,{title:title.slice(0,120),message:message.slice(0,1000),createdAt:Date.now(),sender:"ThoVid Admin"});
+        document.getElementById("admin-announcement-title").value="";
+        document.getElementById("admin-announcement-message").value="";
+        showMessage("Announcement published for all connected ThoVid users.");
+    }catch(error){console.error("Announcement send failed:",error);showMessage("Could not send announcement. Check Firebase write rules: "+error.message);}
+    finally{button.disabled=false;}
+});
 document.getElementById("admin-save-sidebar")?.addEventListener("click",async()=>{
     if(!isAdminUser())return;
     try{
@@ -10817,7 +10850,7 @@ function thovidForumOpen(group=null,post=null,replace=false){
       const replyForm=document.createElement("form");replyForm.className="forum-form";
       const area=document.createElement("textarea");area.rows=2;area.maxLength=2000;area.placeholder="Write a reply...";area.required=true;
       const send=document.createElement("button");send.type="submit";send.textContent="Reply";replyForm.append(area,send);
-      replyForm.onsubmit=async e=>{e.preventDefault();const value=area.value.trim();if(!value)return;send.disabled=true;try{const rr=push(ref(db,"forums/groups/"+group+"/posts/"+postId+"/replies"));const profile=await thovidForumProfile();await set(rr,{text:value,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now()});area.value="";}catch(err){showMessage("Could not post reply. Check Firebase Database Rules: "+err.message);}finally{send.disabled=false;}};
+      replyForm.onsubmit=async e=>{e.preventDefault();const value=area.value.trim();if(!value)return;send.disabled=true;try{const rr=push(ref(db,"forums/groups/"+group+"/posts/"+postId+"/replies"));const profile=await thovidForumProfile();await set(rr,{text:value,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now()});if(p.authorUid&&p.authorUid!==currentUser.uid){await createNotification(p.authorUid,{title:"New forum reply",message:profile.name+" replied to your post: "+String(p.title||"Forum post"),type:"forum_reply",forumGroup:group,postId:postId});}area.value="";}catch(err){showMessage("Could not post reply. Check Firebase Database Rules: "+err.message);}finally{send.disabled=false;}};
       repliesBox.appendChild(replyForm);
      }
      card.append(repliesBox);list.appendChild(card);
@@ -11244,6 +11277,8 @@ async function openPlaylistEditor(playlistId=null){
     name.maxLength=80;
     name.placeholder="Playlist name";
     name.value=existing?.name||"";
+    const description=document.createElement("textarea");
+    description.maxLength=1000;description.rows=3;description.placeholder="Playlist description (optional)";description.value=existing?.description||"";description.style.width="100%";
     const visibilityLabel=document.createElement("label");
     visibilityLabel.textContent="Visibility";
     const visibility=document.createElement("select");
@@ -11295,6 +11330,7 @@ async function openPlaylistEditor(playlistId=null){
             const targetRef=playlistId?ref(db,targetPath+"/"+rawPlaylistId):push(ref(db,targetPath));
             const record={
                 name:playlistName,
+                description:description.value.trim().slice(0,1000),
                 visibility:visibility.value==="private"?"private":"public",
                 videoIds,
                 ownerId:currentUser.uid,
@@ -11314,7 +11350,7 @@ async function openPlaylistEditor(playlistId=null){
         }
     };
     buttons.append(cancel,save);
-    box.append(heading,name,visibilityLabel,visibility,videosHeading,videoChoices,buttons);
+    box.append(heading,name,description,visibilityLabel,visibility,videosHeading,videoChoices,buttons);
     $("site-box-container").innerHTML="";
     $("site-box-container").appendChild(box);
     $("site-box-container").style.display="flex";
@@ -11411,6 +11447,7 @@ async function loadPublicChannelPlaylists(channelId){
                 back.onclick=()=>loadPublicChannelPlaylists(channelId);
                 const heading=document.createElement("h3");
                 heading.textContent=playlist.name||"Untitled Playlist";
+                const description=document.createElement("p");description.className="playlist-meta";description.textContent=String(playlist.description||"");
                 const videoList=document.createElement("div");
                 videoList.className="playlist-video-list";
                 const ids=playlistVideoIds(playlist);
@@ -11423,7 +11460,7 @@ async function loadPublicChannelPlaylists(channelId){
                     count++;
                 });
                 if(!count)videoList.innerHTML='<p class="empty">This playlist does not have any available videos.</p>';
-                list.append(back,heading,videoList);
+                list.append(back,heading,description,videoList);
             });
             list.appendChild(card);
         });
