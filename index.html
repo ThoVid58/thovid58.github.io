@@ -12817,12 +12817,10 @@ function sanitizeWhatsNewHtml(input){
      child.replaceWith(...child.childNodes);
      return;
     }
+    const originalHref=child.tagName==="A"?child.getAttribute("href"):null;
     [...child.attributes].forEach(attr=>child.removeAttribute(attr.name));
     if(child.tagName==="A"){
-     const raw=child.getAttribute("href");
-     if(raw)child.removeAttribute("href");
-     const original=child.dataset?.href;
-     const href=original||raw;
+     const href=originalHref;
      if(href){try{const url=new URL(href,location.origin);if(url.protocol==="https:"||url.protocol==="http:"){child.setAttribute("href",url.href);child.setAttribute("target","_blank");child.setAttribute("rel","noopener noreferrer")}}catch{}}
     }
     clean(child);
