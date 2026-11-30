@@ -13211,7 +13211,7 @@ thovidOpenIncomingRoute=async function(){
  return oldOpenShortRoute.apply(this,arguments);
 };
 window.addEventListener("popstate",()=>{const route=thovidReadIncomingRoute();if(route?.type==="shorts")void thovidOpenShorts(route.id,true);else if(shortPage.style.display==="block")shortHide()});
-if(/^\/shorts=/.test(location.pathname)){const match=decodeURIComponent(location.pathname).match(/^\/shorts=(.+)$/);if(match)void thovidOpenShorts(match[1],true)}
+const initialShortRoute=thovidReadIncomingRoute();if(initialShortRoute?.type==="shorts")void thovidOpenShorts(initialShortRoute.id,true);
 /* Expanded analytics: historical daily views, Shorts performance, average view duration,
    engagement, followers, and top-performing videos. */
 const oldLoadStudioAnalytics=loadStudioAnalytics;
