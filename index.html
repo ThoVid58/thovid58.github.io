@@ -13136,7 +13136,7 @@ openUploadVideoDialog=function(){
  return result;
 };
 /* Add actual dimensions and the Shorts flag to the existing upload record. */
-const oldUploadDialogForMetadata=oldUploadDialog;
+const oldUploadDialogForMetadata=openUploadVideoDialog;
 openUploadVideoDialog=function(){
  const result=oldUploadDialogForMetadata.apply(this,arguments);
  const box=document.querySelector("#site-box-container .upload-video-box");
