@@ -13041,17 +13041,15 @@ async function shortToggleReaction(id,kind,button){
 }
 async function shortFollow(channelId,button,bell){
  if(!currentUser)return showMessage("Log in to follow channels.");
- const followRef=ref(db,"channelFollows/"+channelId+"/"+currentUser.uid);
+ const followRef=ref(db,"channelLikes/"+channelId+"/"+currentUser.uid);
  try{
   const snap=await get(followRef);
   if(snap.exists()){
    await set(followRef,null);
-   await set(ref(db,"users/"+currentUser.uid+"/following/"+channelId),null);
    if(bell)bell.disabled=true;
    button.textContent="Follow";
   }else{
-   await set(followRef,{followedAt:Date.now()});
-   await set(ref(db,"users/"+currentUser.uid+"/following/"+channelId),{followedAt:Date.now(),notificationsEnabled:true});
+   await set(followRef,{followedAt:Date.now(),notificationsEnabled:true});
    if(bell)bell.disabled=false;
    button.textContent="Following";
   }
@@ -13059,7 +13057,7 @@ async function shortFollow(channelId,button,bell){
 }
 async function shortNotifyPreference(channelId,bell){
  if(!currentUser)return showMessage("Log in to manage channel notifications.");
- const followingRef=ref(db,"users/"+currentUser.uid+"/following/"+channelId);
+ const followingRef=ref(db,"channelLikes/"+channelId+"/"+currentUser.uid);
  try{
   const snap=await get(followingRef);
   if(!snap.exists())return showMessage("Follow this channel before changing its notification setting.");
@@ -13089,8 +13087,8 @@ function shortBuildCard(id,v,channels){
  const share=document.createElement("button");share.textContent="Share";share.onclick=()=>{const url=location.origin+"/shorts="+encodeURIComponent(id);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>showMessage("Short link copied."),()=>showMessage(url));else showMessage(url)};
  actions.append(like,dislike,comment,share);card.append(player,info,actions);
  if(currentUser){
-  void get(ref(db,"channelFollows/"+v.channelId+"/"+currentUser.uid)).then(s=>{follow.textContent=s.exists()?"Following":"Follow";bell.disabled=!s.exists();});
-  void get(ref(db,"users/"+currentUser.uid+"/following/"+v.channelId)).then(s=>{const d=s.val()||{};bell.textContent=d.notificationsEnabled===false?"Notifications off":"Notifications on";bell.setAttribute("aria-pressed",String(d.notificationsEnabled!==false))});
+  void get(ref(db,"channelLikes/"+v.channelId+"/"+currentUser.uid)).then(s=>{follow.textContent=s.exists()?"Following":"Follow";bell.disabled=!s.exists();});
+  void get(ref(db,"channelLikes/"+v.channelId+"/"+currentUser.uid)).then(s=>{const d=s.val()||{};bell.textContent=d.notificationsEnabled===false?"Notifications off":"Notifications on";bell.setAttribute("aria-pressed",String(d.notificationsEnabled!==false))});
   void get(ref(db,"videos/"+id)).then(s=>{const x=s.val()||{};like.textContent="Like "+shortFormat(x.likes);dislike.textContent="Dislike "+shortFormat(x.dislikes);like.dataset.active=x.likedBy?.[currentUser.uid]?"1":"0";dislike.dataset.active=x.dislikedBy?.[currentUser.uid]?"1":"0"});
  }
  return card;
@@ -13167,11 +13165,11 @@ openChannel=async function(id){
  if(!bell){bell=document.createElement("button");bell.id="thovid-channel-notify";bell.type="button";button.insertAdjacentElement("afterend",bell)}
  const refresh=async()=>{
   try{
-   const [followers,own]=await Promise.all([get(ref(db,"channelFollows/"+id)),currentUser?get(ref(db,"channelFollows/"+id+"/"+currentUser.uid)):Promise.resolve({exists:()=>false}),]);
+   const [followers,own]=await Promise.all([get(ref(db,"channelLikes/"+id)),currentUser?get(ref(db,"channelLikes/"+id+"/"+currentUser.uid)):Promise.resolve({exists:()=>false}),]);
    count.textContent=Object.keys(followers.val()||{}).length.toLocaleString()+" followers";
    button.textContent=own.exists()?"Following":"Follow";
    bell.disabled=!own.exists()||!currentUser;
-   if(currentUser&&own.exists()){const pref=await get(ref(db,"users/"+currentUser.uid+"/following/"+id));bell.textContent=pref.val()?.notificationsEnabled===false?"Notifications off":"Notifications on"}else bell.textContent="Notifications";
+   if(currentUser&&own.exists()){const pref=await get(ref(db,"channelLikes/"+id+"/"+currentUser.uid));bell.textContent=pref.val()?.notificationsEnabled===false?"Notifications off":"Notifications on"}else bell.textContent="Notifications";
   }catch(e){console.warn("Channel follow status:",e)}
  };
  button.onclick=async()=>{await shortFollow(id,button,bell);await refresh()};
@@ -13184,11 +13182,11 @@ openChannel=async function(id){
 notifyChannelSubscribers=async function(video,videoId){
  if(!video?.channelId)return;
  try{
-  const snap=await get(ref(db,"channelFollows/"+video.channelId));
+  const snap=await get(ref(db,"channelLikes/"+video.channelId));
   const followers=snap.val()||{};
   for(const uid of Object.keys(followers)){
    if(uid===currentUser?.uid)continue;
-   const pref=await get(ref(db,"users/"+uid+"/following/"+video.channelId));
+   const pref=await get(ref(db,"channelLikes/"+video.channelId+"/"+uid));
    if(pref.exists()&&pref.val()?.notificationsEnabled===false)continue;
    await createNotification(uid,{title:"New video posted",message:(video.title||"A creator")+" is now available.",type:"new_video",videoId,channelId:video.channelId});
   }
@@ -13217,7 +13215,7 @@ loadStudioAnalytics=async function(){
  await oldLoadStudioAnalytics.apply(this,arguments);
  if(!currentUser||!currentChannelId)return;
  try{
-  const [videosSnap,followersSnap]=await Promise.all([get(ref(db,"videos")),get(ref(db,"channelFollows/"+currentChannelId))]);
+  const [videosSnap,followersSnap]=await Promise.all([get(ref(db,"videos")),get(ref(db,"channelLikes/"+currentChannelId))]);
   const all=videosSnap.val()||{},mine=Object.entries(all).filter(([id,v])=>v&&v.ownerId===currentUser.uid&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()));
   const totalViews=mine.reduce((n,[id,v])=>n+Number(v.views||0),0);
   const shorts=mine.filter(([id,v])=>v.isShort===true);
