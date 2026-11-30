@@ -13193,6 +13193,16 @@ notifyChannelSubscribers=async function(video,videoId){
  }catch(e){console.warn("Follower notifications could not be delivered:",e)}
 };
 /* Extend the existing custom route parser and direct-link opener. */
+const oldCreateShortVideoElement=createVideoElement;
+createVideoElement=function(video,id){
+ const card=oldCreateShortVideoElement.apply(this,arguments);
+ if(video?.isShort===true){
+  card.addEventListener("click",event=>{event.stopImmediatePropagation();void thovidOpenShorts(id,false)},true);
+  const badge=document.createElement("span");badge.textContent="SHORT";badge.style.cssText="position:absolute;top:7px;left:7px;background:#111;color:#fff;padding:3px 6px;font-size:11px;font-weight:bold";
+  card.style.position="relative";card.appendChild(badge);
+ }
+ return card;
+};
 const oldReadShortRoute=thovidReadIncomingRoute;
 thovidReadIncomingRoute=function(){
  const params=new URLSearchParams(location.search);
@@ -13208,6 +13218,7 @@ const oldOpenShortRoute=thovidOpenIncomingRoute;
 thovidOpenIncomingRoute=async function(){
  const route=thovidReadIncomingRoute();
  if(route?.type==="shorts"){await thovidOpenShorts(route.id,true);return}
+ if(route?.type==="video"&&route.id){try{const snap=await get(ref(db,"videos/"+route.id));if(snap.val()?.isShort===true){await thovidOpenShorts(route.id,true);return}}catch(e){console.warn("Short video route lookup:",e)}}
  return oldOpenShortRoute.apply(this,arguments);
 };
 window.addEventListener("popstate",()=>{const route=thovidReadIncomingRoute();if(route?.type==="shorts")void thovidOpenShorts(route.id,true);else if(shortPage.style.display==="block")shortHide()});
