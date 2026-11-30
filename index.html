@@ -12996,7 +12996,7 @@ shortStyle.textContent=`
 .thovid-short-actions button span{display:block;font-size:11px;margin-top:2px}
 .thovid-short-channel{display:flex;align-items:center;gap:8px;margin-top:8px}
 .thovid-short-channel button{background:#171717c9;color:#fff;border:1px solid #777}
-#thovid-short-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#thovid-short-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}#thovid-short-empty[hidden]{display:none!important}
 .thovid-follow-notify{margin-left:5px}
 .thovid-analytics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .thovid-analytics-card{border:1px solid #ddd;background:#fff;padding:12px;min-width:0}
@@ -13062,7 +13062,7 @@ async function shortNotifyPreference(channelId,bell){
   const snap=await get(followingRef);
   if(!snap.exists())return showMessage("Follow this channel before changing its notification setting.");
   const data=snap.val()||{},enabled=data.notificationsEnabled!==false;
-  await update(followingRef,{notificationsEnabled:!enabled});
+  await set(followingRef,{...data,notificationsEnabled:!enabled,followedAt:Number(data.followedAt||Date.now())});
   bell.textContent=enabled?"Notifications off":"Notifications on";
   bell.setAttribute("aria-pressed",String(!enabled));
  }catch(e){showMessage("Could not update notification settings: "+e.message)}
@@ -13195,7 +13195,11 @@ notifyChannelSubscribers=async function(video,videoId){
 /* Extend the existing custom route parser and direct-link opener. */
 const oldReadShortRoute=thovidReadIncomingRoute;
 thovidReadIncomingRoute=function(){
- const path=decodeURIComponent(location.pathname||"/");
+ const params=new URLSearchParams(location.search);
+ const rawPath=params.get("route")||location.pathname||"/";
+ let path=rawPath;try{path=decodeURIComponent(rawPath)}catch{}
+ const queryShort=params.get("shorts");
+ if(queryShort)return {type:"shorts",id:queryShort};
  const match=path.match(/^\/shorts=(.+)$/);
  if(match)return {type:"shorts",id:match[1]};
  return oldReadShortRoute.apply(this,arguments);
