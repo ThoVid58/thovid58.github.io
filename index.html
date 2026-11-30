@@ -7105,6 +7105,8 @@ if (scheduledTime <= Date.now()) {
   scheduledAt=scheduledTime;
 }
 
+const mediaDimensions=await (async()=>{const objectUrl=URL.createObjectURL(f),probe=document.createElement("video");try{probe.preload="metadata";probe.src=objectUrl;await new Promise((resolve,reject)=>{probe.onloadedmetadata=resolve;probe.onerror=()=>reject(new Error("Could not detect the video's dimensions."))});return {width:Number(probe.videoWidth)||0,height:Number(probe.videoHeight)||0}}finally{probe.removeAttribute("src");probe.load();URL.revokeObjectURL(objectUrl)}})();
+
 await set(r,{
 
  title:t,
@@ -7131,6 +7133,14 @@ await set(r,{
   previewUrl,
 
  description:d,
+
+ videoWidth:mediaDimensions.width,
+
+ videoHeight:mediaDimensions.height,
+
+ aspectRatio:mediaDimensions.width&&mediaDimensions.height?mediaDimensions.width/mediaDimensions.height:null,
+
+ isShort:mediaDimensions.height>mediaDimensions.width&&mediaDimensions.height/mediaDimensions.width>=1.15,
 
  premiumOnly:videoAccess.value==="premium",
 
@@ -13149,6 +13159,7 @@ addVideoView=async function(id,video){
 const oldOpenChannelForFollow=openChannel;
 openChannel=async function(id){
  const result=await oldOpenChannelForFollow.apply(this,arguments);
+ if(currentChannelLikeUnsubscribe){currentChannelLikeUnsubscribe();currentChannelLikeUnsubscribe=null}
  const button=document.getElementById("like-channel"),count=document.getElementById("channel-likes");
  if(!id||!button||!count)return result;
  button.textContent="Follow";button.style.display=currentUser?"inline-block":"none";
