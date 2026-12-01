@@ -496,24 +496,16 @@ overflow-x:auto
 
 
 
-/* ThoVid: four compact, outlined Adcash display boxes flanking the video player. */
-.thovid-video-ad-layout{display:grid;grid-template-columns:130px minmax(0,600px) 130px;gap:12px;align-items:center;justify-content:center;width:100%;max-width:900px;margin:0 auto 14px}
-.thovid-video-ad-rail{display:grid;grid-template-columns:1fr;gap:12px;min-width:0}
-.thovid-video-ad-slot{width:130px;height:110px;box-sizing:border-box;border:1px solid #999;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:2px}
-.thovid-video-ad-slot-label{font-size:9px;line-height:1;color:#777;position:absolute;top:2px;right:4px;z-index:1;background:#fff;padding:1px 2px}
-.thovid-video-ad-slot-inner{width:300px;height:250px;flex:0 0 300px;transform:scale(.42);transform-origin:center center;display:block}
-.thovid-video-ad-slot-inner>div{width:300px;height:250px}
-body.dark-mode .thovid-video-ad-slot{background:#202124;border-color:#666}
-@media(max-width:760px){
- .thovid-video-ad-layout{grid-template-columns:minmax(0,1fr);gap:8px}
- .thovid-video-ad-rail{grid-template-columns:repeat(2,minmax(0,130px));justify-content:center;gap:8px}
- .thovid-video-ad-slot{width:130px;height:110px}
- .thovid-video-ad-layout>.thovid-ad-player-wrap{grid-row:2;width:100%;max-width:100%}
- .thovid-video-ad-layout>.thovid-video-ad-rail-left{grid-row:1}
- .thovid-video-ad-layout>.thovid-video-ad-rail-right{grid-row:3}
-}
-@media(max-width:340px){.thovid-video-ad-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.thovid-video-ad-slot{width:100%;}}
-
+/* Four outlined Adcash display boxes in the empty left/right margins of the home page. */
+#app{position:relative}
+.home-ad-rail{position:absolute;top:10px;display:flex;flex-direction:column;gap:12px;width:302px;z-index:5;pointer-events:auto}
+.home-ad-rail-left{left:calc((900px - 100vw)/2 + 8px)}
+.home-ad-rail-right{right:calc((900px - 100vw)/2 + 8px)}
+.home-display-ad-box{position:relative;width:302px;height:252px;flex:0 0 252px;box-sizing:border-box;border:1px solid #999;background:#fff;overflow:hidden;padding:0}
+.home-display-ad-label{position:absolute;top:3px;right:5px;z-index:2;background:#fff;color:#777;font-size:10px;line-height:1;padding:2px 3px}
+.home-display-ad-content{width:300px;height:250px;display:block;overflow:hidden}
+body.dark-mode .home-display-ad-box{background:#202124;border-color:#777}
+@media(max-width:1100px){.home-ad-rail{display:none}}
 #video-content .thovid-ad-player-wrap {
     position: relative;
     display: block;
@@ -1513,6 +1505,14 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 </section>
 
 <section id="app" style="display:none">
+<div class="home-ad-rail home-ad-rail-left" aria-label="Advertisements">
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511530'});</script></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511538'});</script></div></div>
+</div>
+<div class="home-ad-rail home-ad-rail-right" aria-label="Advertisements">
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511546'});</script></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511554'});</script></div></div>
+</div>
 <div class="home-page-layout">
 <div class="home-main-column">
 <div id="channel-info">Loading channel...</div>
@@ -1555,16 +1555,7 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 <div id="recommendations"></div>
 </div>
 <aside class="home-sidebar" aria-label="ThoVid sidebar">
-<div class="home-sidebar-ad" id="home-sidebar-ad">
-<div class="home-sidebar-ad-label" id="home-sidebar-ad-label">Advertisement</div>
-<div class="home-sidebar-ad-content" id="home-sidebar-ad-content">
-<script type="text/javascript">
-    aclib.runBanner({
-        zoneId: '12511530',
-    });
-</script>
-</div>
-</div>
+
 <div class="home-sidebar-links">
 <h3>Links</h3>
 <a href="https://sites.google.com/view/thovid/chat" target="_blank" rel="noopener noreferrer">ThoVid Chat</a>
@@ -8253,57 +8244,7 @@ const makeVideoAdRail=(className,zoneIds)=>{
         slot.className="thovid-video-ad-slot";
         slot.setAttribute("aria-label","Advertisement");
         const label=document.createElement("span");
-        label.className="thovid-video-ad-slot-label";
-        label.textContent="Ad";
-        const inner=document.createElement("div");
-        inner.className="thovid-video-ad-slot-inner";
-        const mount=document.createElement("div");
-        inner.appendChild(mount);
-        slot.append(label,inner);
-        rail.appendChild(slot);
-        mount.dataset.adcashZone=zoneId;
-    });
-    return rail;
-};
-const leftAdRail=makeVideoAdRail("thovid-video-ad-rail-left",["12511530","12511538"]);
-const rightAdRail=makeVideoAdRail("thovid-video-ad-rail-right",["12511546","12511554"]);
-videoAdLayout.append(leftAdRail,playerWrap,rightAdRail);
-// Insert the player and its four compact ad boxes together.
-$("video-content").appendChild(videoAdLayout);
-// Run each Display zone only after its dedicated parent is connected to the page.
-videoAdLayout.querySelectorAll(".thovid-video-ad-slot-inner > div[data-adcash-zone]").forEach(mount=>{
-    const adScript=document.createElement("script");
-    adScript.type="text/javascript";
-    adScript.text="aclib.runBanner({zoneId:'"+mount.dataset.adcashZone+"'});";
-    mount.appendChild(adScript);
-});
-
-player.pause();
-player.controls = true;
-player.setAttribute("controls", "");
-
-
-let viewCountedThisPlayback = false;
-let countingView = false;
-let viewCountAttemptedThisPlayback = false;
-let watchedSeconds = 0;
-let lastPlaybackTime = Number(player.currentTime) || 0;
-let firstViewPending = !hasViewedVideo(key);
-let playbackHasEnded = false;
-
-function isThisVideoActive() {
-    return (
-        token === videoPageToken &&
-        player.isConnected &&
-        document.getElementById("video-player") === player &&
-        $("video-view").style.display === "block"
-    );
-}
-
-async function countThisPlaybackView() {
-    if (
-        viewCountedThisPlayback ||
-        viewCountAttemptedThisPlayback ||
+        label.className="thovid-videoemptedThisPlayback ||
         countingView ||
         !isThisVideoActive()
     ) return;
