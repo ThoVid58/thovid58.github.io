@@ -8096,6 +8096,10 @@ playerWrap.className = "thovid-ad-player-wrap";
 playerWrap.appendChild(player);
 playerWrap.appendChild(loadError);
 
+// Critical: attach the player wrapper to the video page. Without this,
+// the video element exists in memory but is never rendered in the document.
+$("video-content").appendChild(playerWrap);
+
 // Use the browser's built-in video controls. These provide the native
 // fullscreen control without adding a second, separate fullscreen button.
 player.controls = true;
