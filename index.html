@@ -6488,15 +6488,104 @@ function thovidRelativeTime(timestamp){
  const months=Math.floor(days/30);if(months<12)return months+" month"+(months===1?"":"s")+" ago";
  const years=Math.floor(days/365);return years+" year"+(years===1?"":"s")+" ago";
 }
+/* ThoVid thumbnail motion previews and player keyboard shortcuts (HTML-only). */
+(function(){
+ "use strict";
+ const style=document.createElement("style");
+ style.textContent=".thovid-thumbnail-preview-wrap{position:relative;display:block;flex:0 0 160px;width:160px;height:90px;overflow:hidden;background:#ddd}.thovid-thumbnail-preview-wrap .thumbnail{display:block;width:100%;height:100%;object-fit:cover}.thovid-thumbnail-hover-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;opacity:0;pointer-events:none;transition:opacity .12s ease}.thovid-thumbnail-preview-wrap.is-previewing .thovid-thumbnail-hover-video{opacity:1}#recommendations .thovid-thumbnail-preview-wrap{width:100%;height:auto;aspect-ratio:16/9;flex:auto}#recommendations .thovid-thumbnail-preview-wrap .thumbnail{width:100%;height:100%;aspect-ratio:16/9}@media(max-width:650px){.thovid-thumbnail-preview-wrap{flex-basis:120px;width:120px;height:68px}}";
+ document.head.appendChild(style);
+ window.thovidBindThumbnailPreview=function(wrap,video,img,data){
+  if(!wrap||!video||!data||data.liveStream||(data.premiumOnly===true&&!isPremium))return;
+  const sources=[];
+  const add=url=>{url=String(url||"").trim();if(url&&!sources.includes(url))sources.push(url)};
+  const servers=[data.serverBase,...(Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[])].filter(Boolean).map(x=>String(x).replace(/\/+$/,""));
+  if(data.driveFileId)servers.forEach(base=>add(base+"/stream/"+encodeURIComponent(data.driveFileId)));
+  add(data.videoUrl);
+  if(!sources.length)return;
+  let sourceIndex=-1,active=false,startAt=0,stopAt=0;
+  const clearPreview=()=>{active=false;wrap.classList.remove("is-previewing");video.pause();try{video.currentTime=startAt||0}catch(e){}};
+  const tryNext=()=>{
+   sourceIndex++;
+   if(sourceIndex>=sources.length){clearPreview();return}
+   video.pause();video.src=sources[sourceIndex];video.load();
+  };
+  video.addEventListener("error",()=>{if(active)tryNext()});
+  video.addEventListener("loadedmetadata",()=>{
+   if(!active)return;
+   const duration=Number(video.duration)||0;
+   startAt=duration>7?Math.min(2,Math.max(0,duration-4)):0;
+   stopAt=Math.min(duration||4,startAt+3.5);
+   try{video.currentTime=startAt}catch(e){}
+  });
+  video.addEventListener("seeked",()=>{
+   if(!active)return;
+   const p=video.play();
+   if(p&&typeof p.catch==="function")p.catch(()=>{});
+  });
+  video.addEventListener("timeupdate",()=>{
+   if(!active||!stopAt||video.currentTime<stopAt)return;
+   try{video.currentTime=startAt}catch(e){}
+  });
+  const enter=()=>{
+   if(active||!sources.length)return;
+   active=true;
+   wrap.classList.add("is-previewing");
+   if(sourceIndex<0)tryNext();
+   else{try{video.currentTime=startAt||0}catch(e){}const p=video.play();if(p&&p.catch)p.catch(()=>{})}
+  };
+  wrap.addEventListener("pointerenter",e=>{if(e.pointerType!=="touch")enter()});
+  wrap.addEventListener("pointerleave",clearPreview);
+  wrap.addEventListener("focusin",enter);
+  wrap.addEventListener("focusout",clearPreview);
+  video.addEventListener("playing",()=>{if(active)wrap.classList.add("is-previewing")});
+ };
+ document.addEventListener("keydown",event=>{
+  const player=document.getElementById("video-player");
+  const page=document.getElementById("video-view");
+  if(!player||!player.isConnected||!page||getComputedStyle(page).display==="none")return;
+  const target=event.target;
+  if(target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)))return;
+  if(event.altKey||event.ctrlKey||event.metaKey)return;
+  const key=String(event.key||"").toLowerCase();
+  if(key==="f"){
+   event.preventDefault();
+   if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen().catch(()=>{});return}
+   const fullscreenTarget=player.closest(".thovid-ad-player-wrap")||player.parentElement||player;
+   const request=fullscreenTarget.requestFullscreen||fullscreenTarget.webkitRequestFullscreen;
+   if(request){try{const result=request.call(fullscreenTarget);if(result&&result.catch)result.catch(()=>{})}catch(e){console.warn("ThoVid fullscreen shortcut:",e)}}
+  }else if(key===" "||key==="k"){
+   event.preventDefault();
+   if(player.paused){const p=player.play();if(p&&p.catch)p.catch(()=>{})}else player.pause();
+  }else if(key==="arrowleft"||key==="arrowright"){
+   event.preventDefault();
+   if(Number.isFinite(player.duration))player.currentTime=Math.max(0,Math.min(player.duration,player.currentTime+(key==="arrowleft"?-5:5)));
+  }else if(key==="arrowup"||key==="arrowdown"){
+   event.preventDefault();
+   player.volume=Math.max(0,Math.min(1,player.volume+(key==="arrowup"?.05:-.05)));
+  }else if(key==="m"){
+   event.preventDefault();player.muted=!player.muted;
+  }
+ });
+})();
 function createVideoElement(v,key){
 const div=document.createElement("div");
 div.className="video";
 
+const previewWrap=document.createElement("div");
+previewWrap.className="thovid-thumbnail-preview-wrap";
 const img=document.createElement("img");
 img.className="thumbnail";
 img.alt=v.title||"Video thumbnail";
-
 loadThumbnailWithServerFallback(img,v);
+const previewVideo=document.createElement("video");
+previewVideo.className="thovid-thumbnail-hover-video";
+previewVideo.muted=true;
+previewVideo.defaultMuted=true;
+previewVideo.playsInline=true;
+previewVideo.preload="none";
+previewVideo.setAttribute("aria-hidden","true");
+previewWrap.append(img,previewVideo);
+if(typeof thovidBindThumbnailPreview==="function")thovidBindThumbnailPreview(previewWrap,previewVideo,img,v);
 
 const info=document.createElement("div");
 info.className="video-info";
@@ -6551,7 +6640,7 @@ showMessage("This video has no channel.")
 
 meta.appendChild(channel);
 info.append(title,meta,uploadedDate);
-div.append(img,info);
+div.append(previewWrap,info);
 
 if(currentUser&&v.ownerId===currentUser.uid){
 const edit=document.createElement("button");
@@ -11255,9 +11344,12 @@ $("studio-profile-save")?.addEventListener("click",async()=>{
         const usernameTaken=Object.entries(allChannelsSnap.val()||{}).some(([id,c])=>id!==currentChannelId&&String(c?.username||"").toLowerCase()===username);
         if(usernameTaken)return showMessage("That username is already taken. Choose another one.");
         await update(ref(db,"channels/"+currentChannelId),{name,username,profilePic,description,bannerUrl});
+        const savedBannerSnap=await get(ref(db,"channels/"+currentChannelId+"/bannerUrl"));
+        if(String(savedBannerSnap.val()||"")!==bannerUrl)throw new Error("The banner was not confirmed as saved. Check your Firebase channel write rules and try again.");
         await update(ref(db,"users/"+currentUser.uid),{channelName:name,channelUsername:username});
         await loadProfileButton();
-        showMessage("Channel profile updated.");
+        if(bannerPreviewImage&&bannerUrl){bannerPreviewImage.src=bannerUrl;if(bannerPreview)bannerPreview.style.display="block"}
+        showMessage("Channel profile updated. Banner save confirmed.");
     }catch(e){showMessage("Could not save channel profile: "+e.message);}
 });
 
@@ -11727,6 +11819,8 @@ $("studio-profile-username").value=channel.username||"";
 $("studio-profile-picture").value=channel.profilePic||"";
 $("studio-profile-description").value=channel.description||"";
 if($("studio-profile-banner"))$("studio-profile-banner").value=channel.bannerUrl||"";
+if($("studio-profile-banner-preview-image")&&channel.bannerUrl){$("studio-profile-banner-preview-image").src=channel.bannerUrl;$("studio-profile-banner-preview").style.display="block"}else if($("studio-profile-banner-preview"))$("studio-profile-banner-preview").style.display="none";
+if($("studio-profile-banner-file"))$("studio-profile-banner-file").value="";
 
 const likes=Number(channel.likes||0);
 
