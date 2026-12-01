@@ -1358,12 +1358,12 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 
 <section id="app" style="display:none">
 <div class="home-ad-rail home-ad-rail-left" aria-label="Advertisements">
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511530"></div></div>
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511538"></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511530" class="home-display-ad-content" data-thovid-ad-zone="12511530"></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511538" class="home-display-ad-content" data-thovid-ad-zone="12511538"></div></div>
 </div>
 <div class="home-ad-rail home-ad-rail-right" aria-label="Advertisements">
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511546"></div></div>
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511554"></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511546" class="home-display-ad-content" data-thovid-ad-zone="12511546"></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511554" class="home-display-ad-content" data-thovid-ad-zone="12511554"></div></div>
 </div>
 <div class="home-page-layout">
 <div class="home-main-column">
@@ -2999,11 +2999,14 @@ function initThoVidDisplayAds(){
         if(slot.dataset.thovidAdStarted==="1")return;
         const zone=String(slot.dataset.thovidAdZone||"");
         if(!/^\d+$/.test(zone))return;
+        if(slot.dataset.thovidAdStarted==="1")return;
         slot.dataset.thovidAdStarted="1";
-        const runner=document.createElement("script");
-        runner.type="text/javascript";
-        runner.text="window.aclib.runBanner({zoneId:'"+zone+"'});";
-        slot.appendChild(runner);
+        try{
+            sdk.runBanner({zoneId:zone,renderIn:"#"+slot.id});
+        }catch(error){
+            delete slot.dataset.thovidAdStarted;
+            console.warn("ThoVid display ad failed to initialize for zone "+zone,error);
+        }
     });
 }
 function showApp(){
