@@ -7534,20 +7534,26 @@ card.style.display="none"
 let thovidImaSdkPromise=null;
 function loadThoVidAdScript(src){
     return new Promise((resolve,reject)=>{
-        const existing=[...document.scripts].find(script=>script.src===src);
-        if(existing){
-            if(existing.dataset.thovidLoaded==="true"){resolve();return;}
-            existing.addEventListener("load",()=>resolve(),{once:true});
-            existing.addEventListener("error",()=>reject(new Error("Could not load "+src)),{once:true});
-            return;
+        let script=[...document.scripts].find(item=>item.src===src);
+        if(script?.dataset.thovidLoaded==="true"){resolve();return;}
+        if(script?.dataset.thovidFailed==="true"){script.remove();script=null;}
+        if(!script){
+            script=document.createElement("script");
+            script.src=src;
+            script.async=true;
+            document.head.appendChild(script);
         }
-        const script=document.createElement("script");
-        script.src=src;
-        script.async=true;
-        const timeout=setTimeout(()=>reject(new Error("Timed out loading "+src)),7000);
-        script.onload=()=>{clearTimeout(timeout);script.dataset.thovidLoaded="true";resolve();};
-        script.onerror=()=>{clearTimeout(timeout);reject(new Error("Could not load "+src));};
-        document.head.appendChild(script);
+        let settled=false;
+        const finish=(error)=>{
+            if(settled)return;
+            settled=true;
+            clearTimeout(timeout);
+            if(error){script.dataset.thovidFailed="true";reject(error);}
+            else{script.dataset.thovidLoaded="true";delete script.dataset.thovidFailed;resolve();}
+        };
+        const timeout=setTimeout(()=>finish(new Error("Timed out loading "+src)),7000);
+        script.addEventListener("load",()=>finish(null),{once:true});
+        script.addEventListener("error",()=>finish(new Error("Could not load "+src)),{once:true});
     });
 }
 function loadThoVidImaSdk(){
