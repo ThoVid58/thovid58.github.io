@@ -12990,6 +12990,8 @@ addContinueSection();paintContinue();searchSuggest();
  const countFormat=n=>(Number(n)||0).toLocaleString();
  async function toggleFollow(id,button,bell){
   if(!currentUser)return showMessage("Log in to follow channels.");
+  if(currentChannelId===id){button.textContent="Your channel";if(bell)bell.style.display="none";return showMessage("You cannot follow your own channel.")}
+  try{const ownerSnap=await get(ref(db,"channels/"+id+"/ownerId"));if(ownerSnap.val()===currentUser.uid){button.textContent="Your channel";if(bell)bell.style.display="none";return showMessage("You cannot follow your own channel.")}}catch(e){console.warn("Could not verify channel ownership:",e);return showMessage("Could not verify channel ownership. Please try again.")}
   const r=ref(db,"channelLikes/"+id+"/"+currentUser.uid);
   try{const snap=await get(r);if(snap.exists()){await set(r,null);button.textContent="Follow";if(bell)bell.disabled=true}else{await set(r,{followedAt:Date.now(),notificationsEnabled:true});button.textContent="Following";if(bell)bell.disabled=false}}
   catch(e){showMessage("Could not update your follow: "+e.message)}
@@ -13006,12 +13008,17 @@ addContinueSection();paintContinue();searchSuggest();
   if(currentChannelLikeUnsubscribe){currentChannelLikeUnsubscribe();currentChannelLikeUnsubscribe=null}
   const button=document.getElementById("like-channel"),count=document.getElementById("channel-likes");
   if(!id||!button||!count)return result;
-  button.textContent="Follow";button.style.display=currentUser?"inline-block":"none";
+  let channelOwnerId="";
+  try{const ownerSnap=await get(ref(db,"channels/"+id+"/ownerId"));channelOwnerId=ownerSnap.val()||""}catch(e){console.warn("Could not read channel owner:",e)}
+  const isOwnChannel=!!currentUser&&(currentChannelId===id||channelOwnerId===currentUser.uid);
+  button.textContent=isOwnChannel?"Your channel":"Follow";button.style.display=currentUser&&!isOwnChannel?"inline-block":"none";
   let bell=document.getElementById("thovid-channel-notify");
   if(!bell){bell=document.createElement("button");bell.id="thovid-channel-notify";bell.type="button";button.insertAdjacentElement("afterend",bell)}
+  bell.style.display=isOwnChannel?"none":"";
   const refresh=async()=>{try{
    const [followers,own]=await Promise.all([get(ref(db,"channelLikes/"+id)),currentUser?get(ref(db,"channelLikes/"+id+"/"+currentUser.uid)):Promise.resolve({exists:()=>false})]);
    count.textContent=countFormat(Object.keys(followers.val()||{}).length);
+   if(isOwnChannel){button.textContent="Your channel";button.style.display="none";bell.style.display="none";return}
    button.textContent=own.exists()?"Following":"Follow";bell.disabled=!own.exists()||!currentUser;
    if(currentUser&&own.exists()){const pref=await get(ref(db,"channelLikes/"+id+"/"+currentUser.uid));bell.textContent=pref.val()?.notificationsEnabled===false?"Notifications off":"Notifications on"}else bell.textContent="Notifications";
   }catch(e){console.warn("Channel follower status:",e)}};
