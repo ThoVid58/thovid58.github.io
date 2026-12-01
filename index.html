@@ -7531,38 +7531,16 @@ function shouldShowThoVidPreRoll(){
     }
 }
 async function setupThoVidPreRoll(player,token,adsAllowed){
+    // Keep the native ThoVid player intact. The previous integration initialized
+    // videojs-contrib-ads after the media source had already emitted loadstart,
+    // which can break playback. Do not wrap or replace the native player here.
+    // Video ads remain disabled until the ad SDK can be initialized before the
+    // media source is attached.
     if(!player)return;
-    if(!adsAllowed||isPremium||token!==videoPageToken){
-        player.controls=true;
-        return;
-    }
-    if(!shouldShowThoVidPreRoll()){
-        player.controls=true;
-        return;
-    }
-    // Hide native controls only while the ad player is being prepared.
-    player.controls=false;
-    try{
-        await loadThoVidVideoAdSdk();
-        if(token!==videoPageToken||isPremium||!player.isConnected)return;
-        player.classList.add("video-js","vjs-default-skin");
-        thovidVideoJsPlayer=window.videojs(player,{
-            controls:true,
-            responsive:true,
-            fluid:true,
-            preload:"auto"
-        });
-        thovidVideoJsPlayer.ima({
-            id:"video-player",
-            adTagUrl:"https://youradexchange.com/video/select.php?r=12511578",
-            disableCustomPlaybackForIOS10Plus:true
-        });
-        // Request only a pre-roll; no mid-roll schedule is configured.
-        thovidVideoJsPlayer.ima.requestAds();
-    }catch(error){
-        console.warn("ThoVid video ad setup failed; continuing with the video:",error);
-        if(token===videoPageToken&&player.isConnected)player.controls=true;
-    }
+    player.controls=true;
+    player.setAttribute("controls","");
+    player.playsInline=true;
+    if(!adsAllowed||isPremium||token!==videoPageToken)return;
 }
 
 function createPlayer(video,premiumStreamTickets={}) {
