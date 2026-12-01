@@ -7625,7 +7625,8 @@ async function setupThoVidPreRoll(player,token,adsAllowed){
         };
 
         loader.addEventListener(ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED,event=>{
-            if(disposed||token!==videoPageToken){try{event.getAdsManager(player).destroy();}catch{}return;}
+            if(disposed||resumed||token!==videoPageToken){try{event.getAdsManager(player).destroy();}catch{}return;}
+            clearAdTimeout();
             try{
                 manager=event.getAdsManager(player);
                 manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR,adErrorHandler);
