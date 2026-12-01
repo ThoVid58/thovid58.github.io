@@ -2059,7 +2059,7 @@ window.addEventListener("unhandledrejection",e=>{
 });
 
 import{initializeApp}from"https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
-import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut,browserLocalPersistence,setPersistence}from"https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
 import{getDatabase,ref,set,push,onValue,update,get,remove,runTransaction,query,orderByChild,limitToLast,equalTo}from"https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
 
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
@@ -2263,6 +2263,14 @@ const NO_PROFILE="data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xm
 
 const firebaseApp=initializeApp(firebaseConfig);
 const auth=getAuth(firebaseApp);
+// Always keep ThoVid sign-ins on this browser/device until the user explicitly logs out.
+// This also replaces any older session-only persistence setting saved by a previous build.
+try{
+    await setPersistence(auth,browserLocalPersistence);
+    console.info("ThoVid: Firebase auth persistence set to LOCAL.");
+}catch(persistenceError){
+    console.error("ThoVid: could not enable persistent sign-in:",persistenceError);
+}
 const db=getDatabase(firebaseApp);
 
 // Live-editable sidebar ad text. Update siteContent/homeSidebarAd in Firebase
