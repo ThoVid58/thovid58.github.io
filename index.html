@@ -11311,10 +11311,16 @@ closeAuthDialog();
 setAuthLoading(false);
 showApp();
 loadVideos();
-if(thovidAuthReturnRoute){
+// A successful sign-in must not restore the /login or /signup route.
+ // Doing so lets the delayed route handler reopen the authentication dialog
+ // after Firebase has already authenticated the user.
+ if(thovidAuthReturnRoute && thovidAuthReturnRoute.type!=="login" && thovidAuthReturnRoute.type!=="signup"){
     try{history.replaceState({thovidRoute:true,...thovidAuthReturnRoute},"",thovidAuthReturnUrl);}
     catch(routeRestoreError){console.warn("ThoVid could not restore the incoming link:",routeRestoreError);}
-}
+ }else if(thovidAuthReturnRoute){
+    try{history.replaceState({thovidRoute:true,type:"home"},"","/");}
+    catch(routeClearError){console.warn("ThoVid could not clear the completed authentication route:",routeClearError);}
+ }
 
 // Premium and account setup run in the background, independently of video browsing.
 void refreshPremiumStatus().catch(error=>console.warn("Premium status refresh:",error.message));
