@@ -1646,7 +1646,7 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 <div>
 
 <h2 id="channel-name" style="margin:0"></h2>
-<p style="margin:3px 0">Likes: <span id="channel-likes">0</span></p>
+<p style="margin:3px 0">Followers: <span id="channel-likes">0</span></p>
 <p id="channel-username" style="margin:3px 0;color:#666"></p>
 
 <div id="channel-description-area" style="margin-top:10px;max-width:650px">
@@ -13171,7 +13171,7 @@ openChannel=async function(id){
  const refresh=async()=>{
   try{
    const [followers,own]=await Promise.all([get(ref(db,"channelLikes/"+id)),currentUser?get(ref(db,"channelLikes/"+id+"/"+currentUser.uid)):Promise.resolve({exists:()=>false}),]);
-   count.textContent=Object.keys(followers.val()||{}).length.toLocaleString()+" followers";
+   count.textContent=Object.keys(followers.val()||{}).length.toLocaleString();
    button.textContent=own.exists()?"Following":"Follow";
    bell.disabled=!own.exists()||!currentUser;
    if(currentUser&&own.exists()){const pref=await get(ref(db,"channelLikes/"+id+"/"+currentUser.uid));bell.textContent=pref.val()?.notificationsEnabled===false?"Notifications off":"Notifications on"}else bell.textContent="Notifications";
