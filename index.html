@@ -3442,7 +3442,7 @@ videos.sort((a,b)=>
 (Date.parse(a.uploaded||"")||0)
 );
 
-const box=$("dashboard-videos");
+const box=$("studio-video-list");
 box.innerHTML="";
 
 if(!videos.length){
@@ -3497,7 +3497,7 @@ drawDashboardGraph(videos)
 }catch(e){
 console.error("Dashboard videos:",e);
 
-$("dashboard-videos").innerHTML=
+$("studio-video-list").innerHTML=
 '<div style="border:1px solid #ddd;background:#fff;padding:15px">Could not load your videos.</div>';
 
 drawDashboardGraph([])
