@@ -1358,12 +1358,12 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 
 <section id="app" style="display:none">
 <div class="home-ad-rail home-ad-rail-left" aria-label="Advertisements">
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511530'});</script></div></div>
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511538'});</script></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511530"></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511538"></div></div>
 </div>
 <div class="home-ad-rail home-ad-rail-right" aria-label="Advertisements">
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511546'});</script></div></div>
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content"><script type="text/javascript">aclib.runBanner({zoneId:'12511554'});</script></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511546"></div></div>
+<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div class="home-display-ad-content" data-thovid-ad-zone="12511554"></div></div>
 </div>
 <div class="home-page-layout">
 <div class="home-main-column">
@@ -2989,6 +2989,23 @@ const menu=$("profile-menu");
 if(menu)menu.style.display="none"
 }
 
+function initThoVidDisplayAds(){
+    const app=document.getElementById("app");
+    if(!app||getComputedStyle(app).display==="none")return;
+    if(typeof currentUser!=="undefined"&&currentUser&&(!premiumStatusKnown||isPremium))return;
+    const sdk=window.aclib;
+    if(!sdk||typeof sdk.runBanner!=="function")return;
+    document.querySelectorAll(".home-display-ad-content[data-thovid-ad-zone]").forEach(slot=>{
+        if(slot.dataset.thovidAdStarted==="1")return;
+        const zone=String(slot.dataset.thovidAdZone||"");
+        if(!/^\\d+$/.test(zone))return;
+        slot.dataset.thovidAdStarted="1";
+        const runner=document.createElement("script");
+        runner.type="text/javascript";
+        runner.text="window.aclib.runBanner({zoneId:'"+zone+"'});";
+        slot.appendChild(runner);
+    });
+}
 function showApp(){
 const forumView=$("forums-view");if(forumView)forumView.style.display="none";
 if(typeof thovidForumUnsub!=="undefined"&&thovidForumUnsub){try{thovidForumUnsub();}catch(e){}thovidForumUnsub=null;}
