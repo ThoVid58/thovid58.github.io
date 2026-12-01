@@ -2998,7 +2998,7 @@ function initThoVidDisplayAds(){
     document.querySelectorAll(".home-display-ad-content[data-thovid-ad-zone]").forEach(slot=>{
         if(slot.dataset.thovidAdStarted==="1")return;
         const zone=String(slot.dataset.thovidAdZone||"");
-        if(!/^\\d+$/.test(zone))return;
+        if(!/^\d+$/.test(zone))return;
         slot.dataset.thovidAdStarted="1";
         const runner=document.createElement("script");
         runner.type="text/javascript";
@@ -3020,6 +3020,7 @@ $("account-entry-wrap").style.display=currentUser?"none":"inline-block";
 if(currentUser)$("auth").style.display="none";
 $("search-area").style.display="block";
 $("app").style.display="block";
+requestAnimationFrame(initThoVidDisplayAds);
 $("user-area").style.display="flex";
 $("channel-view").style.display="none";
 $("video-view").style.display="none";
@@ -10080,6 +10081,7 @@ $("search-mode").value="videos";
 $("search-box").placeholder="Search videos";
 $("search-area").style.display="block";
 $("app").style.display="block";
+requestAnimationFrame(initThoVidDisplayAds);
 showRecommendedVideos();
 }
 function showChannelsTab(){
