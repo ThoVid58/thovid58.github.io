@@ -8261,12 +8261,7 @@ const makeVideoAdRail=(className,zoneIds)=>{
         inner.appendChild(mount);
         slot.append(label,inner);
         rail.appendChild(slot);
-        const adScript=document.createElement("script");
-        adScript.type="text/javascript";
-        adScript.text="aclib.runBanner({zoneId:'"+zoneId+"'});";
-        // The script's parent is the dedicated mount, so the banner renders
-        // inside this outlined box rather than as a floating page overlay.
-        mount.appendChild(adScript);
+        mount.dataset.adcashZone=zoneId;
     });
     return rail;
 };
@@ -8275,6 +8270,13 @@ const rightAdRail=makeVideoAdRail("thovid-video-ad-rail-right",["12511546","1251
 videoAdLayout.append(leftAdRail,playerWrap,rightAdRail);
 // Insert the player and its four compact ad boxes together.
 $("video-content").appendChild(videoAdLayout);
+// Run each Display zone only after its dedicated parent is connected to the page.
+videoAdLayout.querySelectorAll(".thovid-video-ad-slot-inner > div[data-adcash-zone]").forEach(mount=>{
+    const adScript=document.createElement("script");
+    adScript.type="text/javascript";
+    adScript.text="aclib.runBanner({zoneId:'"+mount.dataset.adcashZone+"'});";
+    mount.appendChild(adScript);
+});
 
 player.pause();
 player.controls = true;
