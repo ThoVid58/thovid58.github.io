@@ -2989,19 +2989,38 @@ const menu=$("profile-menu");
 if(menu)menu.style.display="none"
 }
 
+let thoVidDisplayAdRetryTimer=null;
+let thoVidDisplayAdRetryCount=0;
 function initThoVidDisplayAds(){
     const app=document.getElementById("app");
     if(!app||getComputedStyle(app).display==="none")return;
     if(typeof currentUser!=="undefined"&&currentUser&&(!premiumStatusKnown||isPremium))return;
     const sdk=window.aclib;
-    if(!sdk||typeof sdk.runBanner!=="function")return;
+    if(!sdk||typeof sdk.runBanner!=="function"){
+        // The Adcash library can arrive after the app becomes visible. Retry
+        // instead of silently abandoning every empty ad slot on first load.
+        if(!thoVidDisplayAdRetryTimer&&thoVidDisplayAdRetryCount<60){
+            thoVidDisplayAdRetryTimer=setTimeout(()=>{
+                thoVidDisplayAdRetryTimer=null;
+                thoVidDisplayAdRetryCount++;
+                initThoVidDisplayAds();
+            },500);
+        }else if(thoVidDisplayAdRetryCount===60){
+            console.warn("ThoVid display ads: Adcash library did not load. Check acscdn.com, ad blockers, and the browser Network tab.");
+            thoVidDisplayAdRetryCount++;
+        }
+        return;
+    }
+    if(thoVidDisplayAdRetryTimer){clearTimeout(thoVidDisplayAdRetryTimer);thoVidDisplayAdRetryTimer=null;}
+    thoVidDisplayAdRetryCount=0;
     document.querySelectorAll(".home-display-ad-content[data-thovid-ad-zone]").forEach(slot=>{
         if(slot.dataset.thovidAdStarted==="1")return;
         const zone=String(slot.dataset.thovidAdZone||"");
-        if(!/^\d+$/.test(zone))return;
-        if(slot.dataset.thovidAdStarted==="1")return;
+        if(!/^\d+$/.test(zone)||!slot.id)return;
         slot.dataset.thovidAdStarted="1";
         try{
+            // Adcash requires renderIn to be a CSS querySelector when targeting
+            // a specific banner container.
             sdk.runBanner({zoneId:zone,renderIn:"#"+slot.id});
         }catch(error){
             delete slot.dataset.thovidAdStarted;
@@ -4057,6 +4076,9 @@ function updatePremiumPresentation(){
     });
     applyPremiumRing($("profile-button"));
     applyPremiumRing($("settings-profile-pic"));
+    // Re-check after Premium status resolves so non-Premium members get ads
+    // even when the account check finishes after the homepage first renders.
+    requestAnimationFrame(initThoVidDisplayAds);
 }
 async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
