@@ -12,7 +12,11 @@
   // index.html resolves the route, then replaces this temporary URL with the
   // canonical /video=ID, /channel=ID, or other supported custom route.
   if(path!=="/" && path!=="/index.html"){
-    location.replace("/?route="+encodeURIComponent(path)+location.search+location.hash);
+    // Keep the path, query string, and hash as separate URL components.
+    // Appending a second "?" to the route parameter breaks deep links with queries.
+    var query=(location.search||"").replace(/^\\?/,"");
+    var target="/?route="+encodeURIComponent(path)+(query?"&"+query:"")+location.hash;
+    location.replace(target);
     return;
   }
   location.replace("/"+location.search+location.hash);
