@@ -496,16 +496,6 @@ overflow-x:auto
 
 
 
-/* Four outlined Adcash display boxes in the empty left/right margins of the home page. */
-#app{position:relative}
-.home-ad-rail{position:absolute;top:10px;display:flex;flex-direction:column;gap:12px;width:302px;z-index:5;pointer-events:auto}
-.home-ad-rail-left{left:calc((900px - 100vw)/2 + 8px)}
-.home-ad-rail-right{right:calc((900px - 100vw)/2 + 8px)}
-.home-display-ad-box{position:relative;width:302px;height:252px;flex:0 0 252px;box-sizing:border-box;border:1px solid #999;background:#fff;overflow:hidden;padding:0}
-.home-display-ad-label{position:absolute;top:3px;right:5px;z-index:2;background:#fff;color:#777;font-size:10px;line-height:1;padding:2px 3px}
-.home-display-ad-content{width:300px;height:250px;display:block;overflow:hidden}
-body.dark-mode .home-display-ad-box{background:#202124;border-color:#777}
-@media(max-width:1100px){.home-ad-rail{display:none}}
 #video-content .thovid-ad-player-wrap {
     position: relative;
     display: block;
@@ -735,6 +725,17 @@ body.dark-mode #channel-directory-results .directory-description{color:#bbb}
 body:has(#video-view[style*="display: block"]) #profile-menu,
 body:has(#channel-view[style*="display: block"]) #profile-menu{display:none!important}
 @media(max-width:650px){#site-legal-links,#site-legal-links-footer{gap:12px;font-size:12px}}
+
+/* Four outlined Adcash display boxes in the empty left/right margins of the home page. */
+#app{position:relative}
+.home-ad-rail{position:absolute;top:10px;display:flex;flex-direction:column;gap:12px;width:302px;z-index:5;pointer-events:auto}
+.home-ad-rail-left{left:calc((900px - 100vw)/2 + 8px)}
+.home-ad-rail-right{right:calc((900px - 100vw)/2 + 8px)}
+.home-display-ad-box{position:relative;width:302px;height:252px;flex:0 0 252px;box-sizing:border-box;border:1px solid #999;background:#fff;overflow:hidden;padding:0}
+.home-display-ad-label{position:absolute;top:3px;right:5px;z-index:2;background:#fff;color:#777;font-size:10px;line-height:1;padding:2px 3px}
+.home-display-ad-content{width:300px;height:250px;display:block;overflow:hidden}
+body.dark-mode .home-display-ad-box{background:#202124;border-color:#777}
+@media(max-width:1100px){.home-ad-rail{display:none}}
 
 /* Homepage right sidebar */
 .home-page-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:18px;align-items:start}
@@ -8232,19 +8233,32 @@ if (showSupportAd) {
     };
 }
 
-// Build four separate Display placements around the player. The Adcash
-// library is already loaded once in <head>; do not add duplicate library tags.
-const videoAdLayout=document.createElement("div");
-videoAdLayout.className="thovid-video-ad-layout";
-const makeVideoAdRail=(className,zoneIds)=>{
-    const rail=document.createElement("div");
-    rail.className="thovid-video-ad-rail "+className;
-    zoneIds.forEach((zoneId,index)=>{
-        const slot=document.createElement("div");
-        slot.className="thovid-video-ad-slot";
-        slot.setAttribute("aria-label","Advertisement");
-        const label=document.createElement("span");
-        label.className="thovid-videoemptedThisPlayback ||
+player.pause();
+player.controls = true;
+player.setAttribute("controls", "");
+
+
+let viewCountedThisPlayback = false;
+let countingView = false;
+let viewCountAttemptedThisPlayback = false;
+let watchedSeconds = 0;
+let lastPlaybackTime = Number(player.currentTime) || 0;
+let firstViewPending = !hasViewedVideo(key);
+let playbackHasEnded = false;
+
+function isThisVideoActive() {
+    return (
+        token === videoPageToken &&
+        player.isConnected &&
+        document.getElementById("video-player") === player &&
+        $("video-view").style.display === "block"
+    );
+}
+
+async function countThisPlaybackView() {
+    if (
+        viewCountedThisPlayback ||
+        viewCountAttemptedThisPlayback ||
         countingView ||
         !isThisVideoActive()
     ) return;
