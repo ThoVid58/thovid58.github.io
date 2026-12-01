@@ -5330,7 +5330,12 @@ async function deleteTerminatedAccountData(entries,clickedButton=null){
     let deleted=0;
     try{
         if(!currentUser)throw new Error("Your moderator session ended. Sign in again.");
-        const servers=[...new Set((UPLOAD_SERVERS||[]).map(url=>String(url||"").replace(/\/$/,"")).filter(Boolean))];
+        const configuredServers=[...new Set((UPLOAD_SERVERS||[]).map(url=>String(url||"").replace(/\/$/,"")).filter(Boolean))];
+        // Server4 is the currently deployed host for the protected deletion route.
+        const preferredDeletionServer=configuredServers[3];
+        const servers=preferredDeletionServer
+            ?[preferredDeletionServer,...configuredServers.filter(url=>url!==preferredDeletionServer)]
+            :configuredServers;
         if(!servers.length)throw new Error("No ThoVid media servers are configured.");
         const token=await currentUser.getIdToken(true);
 
