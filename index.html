@@ -1428,6 +1428,8 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
       <p>Enjoy ThoVid without ads, and custom profile ring.</p>
       <p><strong>$1.25 CAD per week | $5.00 CAD per month</strong></p>
       <p id="premium-status" aria-live="polite">Checking your Premium status...</p>
+      <button id="premium-remove-self" type="button" class="site-box-danger" style="display:none">Remove Premium</button>
+      <p id="premium-remove-message" role="status" style="font-size:13px;color:#666"></p>
       <p><strong>How to pay</strong></p>
       <p>Mail your payment to:<br><strong>50 Regent Park Blvd<br>Toronto, ON M5A 0L5<br>Canada</strong>. Include the email address on your ThoVid account or your channel username so the payment can be matched to your account and note which plan you are paying for: $1.25 CAD per week or $5.00 CAD per month.</p>
       <p id="premium-message" role="status" style="font-size:13px;color:#666">Premium is activated by an administrator after payment is received and matched to your account.</p>
@@ -4121,6 +4123,8 @@ async function openPremium(){
     if(isAdminUser())void loadPremiumAdminList();
     try{
         await refreshPremiumStatus();
+        const removeButton=$("premium-remove-self");
+        if(removeButton)removeButton.style.display=isPremium?"inline-block":"none";
         if(isPremium){
             const until=premiumInfo?.expiresAt?new Date(Number(premiumInfo.expiresAt)).toLocaleString():"";
             $("premium-status").textContent="Premium is active"+(until?" · Next billing / expiry: "+until:"")+".";
@@ -4134,6 +4138,28 @@ async function openPremium(){
         }
     }catch(e){$("premium-status").textContent="Could not check Premium status."; $("premium-message").textContent=e.message;}
 }
+$("premium-remove-self")?.addEventListener("click",async()=>{
+    if(!currentUser)return showMessage("Please sign in again.");
+    const button=$("premium-remove-self");
+    if(!await askSiteConfirmation("Remove ThoVid Premium","Remove Premium from your account now? Your subscription benefits and ad-free access will end immediately.","Remove Premium",true))return;
+    if(button)button.disabled=true;
+    try{
+        const result=await premiumApi("/premium/remove",{});
+        isPremium=false;
+        premiumStatusKnown=true;
+        premiumInfo=result.premium||{active:false,status:"CANCELLED"};
+        updatePremiumPresentation();
+        if(button)button.style.display="none";
+        $("premium-status").textContent="ThoVid Premium has been removed from your account.";
+        $("premium-remove-message").textContent="Premium is no longer active.";
+        showMessage("ThoVid Premium removed.");
+    }catch(error){
+        console.error("Remove Premium:",error);
+        $("premium-remove-message").textContent="Could not remove Premium: "+(error.message||"Unknown error");
+        showMessage("Could not remove Premium: "+(error.message||"Unknown error"));
+    }finally{if(button)button.disabled=false;}
+});
+
 async function closePremium(){
     $("premium-view").style.display="none";
     if(currentUser){
@@ -5301,26 +5327,48 @@ async function deleteTerminatedAccountData(entries,clickedButton=null){
     let deleted=0;
     try{
         if(!currentUser)throw new Error("Your moderator session ended. Sign in again.");
-        const serverBase=String(UPLOAD_SERVERS?.[0]||"").replace(/\/$/,"");
-        if(!serverBase)throw new Error("No active ThoVid media server is configured.");
+        const servers=[...new Set((UPLOAD_SERVERS||[]).map(url=>String(url||"").replace(/\/$/,"")).filter(Boolean))];
+        if(!servers.length)throw new Error("No ThoVid media servers are configured.");
         const token=await currentUser.getIdToken(true);
 
-        for(const [ownerUid,channelId] of owners){
-            const response=await fetch(serverBase+"/moderation/delete-terminated-account",{
-                method:"POST",
-                headers:{
-                    "Authorization":"Bearer "+token,
-                    "Content-Type":"application/json",
-                    "Accept":"application/json"
-                },
-                body:JSON.stringify({channelId}),
-                cache:"no-store"
-            });
-            const result=await response.json().catch(()=>({error:"The server did not return JSON."}));
-            if(!response.ok||!result.success){
-                throw new Error((result.error||("Account deletion failed (HTTP "+response.status+")."))+" Accounts deleted before this error: "+deleted+".");
+        async function deleteOnAvailableServer(channelId){
+            let lastError=null;
+            for(const server of servers){
+                let response;
+                try{
+                    response=await fetch(server+"/moderation/delete-terminated-account",{
+                        method:"POST",
+                        headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"},
+                        body:JSON.stringify({channelId}),cache:"no-store"
+                    });
+                }catch(networkError){
+                    lastError=networkError;
+                    console.warn("Account deletion endpoint unavailable on "+server+"; trying next server.",networkError);
+                    continue;
+                }
+                const result=await response.json().catch(()=>({error:"The server did not return JSON."}));
+                if(response.ok&&result.success)return result;
+                const message=String(result.error||"");
+                // Only fail over when the endpoint itself is missing or the host is unavailable.
+                // A real authorization/validation/data error must stop immediately.
+                if(response.status===404&&/Endpoint not found|Cannot POST/i.test(message) ||
+                   response.status===405||response.status===501||response.status>=500||response.status===408||response.status===429){
+                    lastError=new Error(message||("HTTP "+response.status));
+                    console.warn("Account deletion route unavailable on "+server+"; trying next server.",lastError);
+                    continue;
+                }
+                throw new Error(message||("Account deletion failed (HTTP "+response.status+")."));
             }
-            deleted++;
+            throw new Error("No configured server could complete terminated-account deletion. "+(lastError?.message||"The deletion route may not be deployed to any server."));
+        }
+
+        for(const [ownerUid,channelId] of owners){
+            try{
+                await deleteOnAvailableServer(channelId);
+                deleted++;
+            }catch(error){
+                throw new Error(error.message+" Accounts deleted before this error: "+deleted+".");
+            }
         }
 
         showMessage(deleted===1
@@ -9587,12 +9635,10 @@ if(backChannel){
 
 backChannel.onclick=()=>{
 cleanupChannel();
-
 $("channel-view").style.display="none";
-$("app").style.display="block";
-
-loadProfileButton();
-restoreCurrentMainTab()
+showApp();
+restoreCurrentMainTab();
+void loadProfileButton();
 };
 
 }
@@ -10646,16 +10692,12 @@ $("ban-logout").onclick=signOutUser;
 
 $("back-to-app").onclick=()=>{
     videoPageToken++;
-
-    try{
-        cleanupVideo();
-    }catch(e){
-        console.error("Video cleanup:",e);
-    }
-
+    try{cleanupVideo();}catch(e){console.error("Video cleanup:",e);}
     $("video-view").style.display="none";
     $("video-content").innerHTML="";
-    $("app").style.display="block";
+    // Rebuild the complete signed-in masthead, including Moderation,
+    // My Channel, profile menu, Settings, and Log Out.
+    showApp();
 
     if(videoReturnToSearch){
         // Keep the exact query, filters, sort order, and rendered result cards.
@@ -11079,88 +11121,59 @@ try{
 return
 }
 
-currentUser = user;
+currentUser=user;
 premiumStatusKnown=false;
 updatePremiumPresentation();
-setAuthLoading(true,"Signing you in... Checking your ThoVid account.");
 
-// Premium is checked in the background so a sleeping Render host cannot block login.
-void refreshPremiumStatus().catch(premiumStatusError=>{
-    console.warn("Premium status refresh:",premiumStatusError.message);
-});
-
-setAuthLoading(true,"Setting up your account...");
-
-try {
-    // Ensure the user's Firebase record exists.
-    await update(
-        ref(db, "users/" + user.uid),
-        { email: user.email || "" }
-    );
-
-    // Create the notifications path if it is missing.
-    await ensureNotificationsFolder(user.uid);
-
-} catch (e) {
-    console.error(
-        "ThoVid: User or notification initialization failed:",
-        e
-    );
-}
-
-// Ask for birth date after account creation/sign-in, never on the signup form.
-setAuthLoading(true,"Loading your profile...");
-try{
-    const birthSnap=await get(ref(db,"users/"+user.uid));
-    const birthAccount=birthSnap.val()||{};
-    applySavedTheme(birthAccount.theme||"light");
-    if(!birthAccount.birthDate){
-        showBirthDatePrompt();
-    }
-}catch(birthError){
-    console.warn("Could not check birth date:",birthError);
-}
-
-// Start listening after initialization has been attempted.
-startNotifications(user.uid);
-startModerationNotices(user.uid);
-publishDueScheduledVideos();
-if(window.thovidScheduleTimer)clearInterval(window.thovidScheduleTimer);
-window.thovidScheduleTimer=setInterval(publishDueScheduledVideos,30000);
-
+// Firebase Authentication has succeeded. Show the site immediately; profile,
+// notifications, moderator checks and channel lookups must not hold the login UI.
 closeAuthDialog();
-// Restore the originally requested route after the auth dialog cleanup.
+setAuthLoading(false);
+showApp();
+loadVideos();
 if(thovidAuthReturnRoute){
     try{history.replaceState({thovidRoute:true,...thovidAuthReturnRoute},"",thovidAuthReturnUrl);}
     catch(routeRestoreError){console.warn("ThoVid could not restore the incoming link:",routeRestoreError);}
 }
-setAuthLoading(false);
-showApp();
 
-try{
-await refreshModerationState();
-
-await checkChannel();
-
-await loadProfileButton();
-
-loadVideos();
-
-await showCreatorVideoBanNotice();
-setTimeout(()=>{void thovidOpenIncomingRoute();},0);
-
-}catch(e){
-console.error(e);
-
-$("channel-info").textContent=
-"Could not load your channel.";
-
-showMessage(
-"Could not load account: "+
-e.message
-)
-}
-}
+// Premium and account setup run in the background, independently of video browsing.
+void refreshPremiumStatus().catch(error=>console.warn("Premium status refresh:",error.message));
+const authUid=user.uid;
+void (async()=>{
+    try{
+        await Promise.all([
+            update(ref(db,"users/"+authUid),{email:user.email||""}),
+            ensureNotificationsFolder(authUid)
+        ]);
+        if(!currentUser||currentUser.uid!==authUid)return;
+        const birthSnap=await get(ref(db,"users/"+authUid));
+        if(!currentUser||currentUser.uid!==authUid)return;
+        const birthAccount=birthSnap.val()||{};
+        applySavedTheme(birthAccount.theme||"light");
+        if(!birthAccount.birthDate)showBirthDatePrompt();
+    }catch(error){
+        console.warn("ThoVid background account initialization:",error);
+    }
+    if(!currentUser||currentUser.uid!==authUid)return;
+    startNotifications(authUid);
+    startModerationNotices(authUid);
+    void publishDueScheduledVideos();
+    if(window.thovidScheduleTimer)clearInterval(window.thovidScheduleTimer);
+    window.thovidScheduleTimer=setInterval(publishDueScheduledVideos,30000);
+    try{
+        await Promise.all([refreshModerationState(),checkChannel()]);
+        if(!currentUser||currentUser.uid!==authUid)return;
+        await loadProfileButton();
+        await showCreatorVideoBanNotice();
+        setTimeout(()=>{void thovidOpenIncomingRoute();},0);
+    }catch(error){
+        console.error("ThoVid background sign-in setup:",error);
+        if(currentUser?.uid===authUid){
+            $("channel-info").textContent="Could not fully load your channel. Refresh to retry.";
+            showMessage("Signed in, but some account details could not load: "+(error.message||error));
+        }
+    }
+})();
 );
 
 
