@@ -8433,6 +8433,14 @@ recommendationColumn.innerHTML='<h2>Recommended</h2><div class="video-recommenda
 while(videoContent.firstChild)mainColumn.appendChild(videoContent.firstChild);
 pageLayout.append(mainColumn,recommendationColumn);
 videoContent.appendChild(pageLayout);
+// Re-check Premium before deciding whether to request a pre-roll.
+ // A signed-in viewer whose Premium status was still loading previously skipped
+ // ads for that entire video, even after the status request later succeeded.
+if(currentUser&&!premiumStatusKnown){
+    await refreshPremiumStatus();
+    if(token!==videoPageToken)return;
+    videoAdsAllowed=premiumStatusKnown&&!isPremium;
+}
 await setupThoVidPreRoll(player,token,videoAdsAllowed);
 if(token!==videoPageToken)return;
 
