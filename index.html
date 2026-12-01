@@ -4043,7 +4043,10 @@ async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
     let lastError=null;
-    for(const server of UPLOAD_SERVERS){
+    const premiumServers=path==="/premium/remove"&&UPLOAD_SERVERS.length>=4
+        ?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,index)=>index!==3)]
+        :UPLOAD_SERVERS;
+    for(const server of premiumServers){
         try{
             const controller=new AbortController();
             const requestTimeout=setTimeout(()=>controller.abort(),30000);
@@ -4126,7 +4129,7 @@ async function openPremium(){
     try{
         await refreshPremiumStatus();
         const removeButton=$("premium-remove-self");
-        if(removeButton)removeButton.style.display=isPremium?"inline-block":"none";
+        if(removeButton)removeButton.style.display=(isPremium||!premiumStatusKnown)?"inline-block":"none";
         if(isPremium){
             const until=premiumInfo?.expiresAt?new Date(Number(premiumInfo.expiresAt)).toLocaleString():"";
             $("premium-status").textContent="Premium is active"+(until?" · Next billing / expiry: "+until:"")+".";
