@@ -7589,9 +7589,12 @@ async function setupThoVidPreRoll(player,token,adsAllowed){
     player.removeAttribute("controls");
     try{
         const ima=await loadThoVidImaSdk();
-        if(token!==videoPageToken||!player.isConnected||isPremium)return;
+        if(token!==videoPageToken||!player.isConnected||isPremium){
+            if(player.isConnected){player.controls=true;player.setAttribute("controls","");}
+            return;
+        }
         const wrap=player.closest(".thovid-ad-player-wrap");
-        if(!wrap)return;
+        if(!wrap){player.controls=true;player.setAttribute("controls","");return;}
 
         const adContainer=document.createElement("div");
         adContainer.className="thovid-ima-ad-container";
