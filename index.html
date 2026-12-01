@@ -4024,11 +4024,13 @@ async function applyChannelPremiumRing(element,channel){
     if(lastError)console.warn("Could not load channel Premium ring from any server:",lastError.message);
 }
 function updatePremiumPresentation(){
+    // Fail closed while a signed-in account's Premium status is still being checked.
+    // This prevents active Premium members from briefly seeing ads during login.
+    const hideAds=!!currentUser&&(!premiumStatusKnown||isPremium);
     const ad=$("home-sidebar-ad");
-    if(ad)ad.style.display=isPremium?"none":"";
-    // Hide every homepage Adcash display placement for active Premium members.
+    if(ad)ad.style.display=hideAds?"none":"";
     document.querySelectorAll(".home-ad-rail").forEach(rail=>{
-        rail.style.display=isPremium?"none":"";
+        rail.style.display=hideAds?"none":"";
     });
     applyPremiumRing($("profile-button"));
     applyPremiumRing($("settings-profile-pic"));
@@ -11079,6 +11081,7 @@ return
 
 currentUser = user;
 premiumStatusKnown=false;
+updatePremiumPresentation();
 setAuthLoading(true,"Signing you in... Checking your ThoVid account.");
 
 // Premium is checked in the background so a sleeping Render host cannot block login.
