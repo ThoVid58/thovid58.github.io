@@ -7537,11 +7537,11 @@ function loadThoVidAdScript(src){
         let script=[...document.scripts].find(item=>item.src===src);
         if(script?.dataset.thovidLoaded==="true"){resolve();return;}
         if(script?.dataset.thovidFailed==="true"){script.remove();script=null;}
-        if(!script){
+        const isNew=!script;
+        if(isNew){
             script=document.createElement("script");
             script.src=src;
             script.async=true;
-            document.head.appendChild(script);
         }
         let settled=false;
         const finish=(error)=>{
@@ -7554,6 +7554,7 @@ function loadThoVidAdScript(src){
         const timeout=setTimeout(()=>finish(new Error("Timed out loading "+src)),7000);
         script.addEventListener("load",()=>finish(null),{once:true});
         script.addEventListener("error",()=>finish(new Error("Could not load "+src)),{once:true});
+        if(isNew)document.head.appendChild(script);
     });
 }
 function loadThoVidImaSdk(){
