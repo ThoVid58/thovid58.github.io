@@ -2933,6 +2933,8 @@ function stopVideoPlayback(){
 
 
 function cleanupVideo(){
+const adVideo=document.getElementById("video-player");
+if(adVideo?.__thovidAdCleanup){try{adVideo.__thovidAdCleanup();}catch(error){console.warn("ThoVid ad cleanup:",error);}}
 stopVideoPlayback();
 if(thovidVideoJsPlayer){try{thovidVideoJsPlayer.dispose();}catch(e){console.warn("Video.js cleanup:",e)}thovidVideoJsPlayer=null;}
 
@@ -7524,9 +7526,9 @@ card.style.display="none"
 
 
 
-// Load Video.js + Google IMA only for viewers who are eligible to receive ads.
-let thovidVideoAdSdkPromise=null;
-let thovidVideoJsPlayer=null;
+// Native Google IMA pre-roll. The content player stays a normal HTML5 video
+// element; an ad failure always resumes the original video instead of blocking it.
+let thovidImaSdkPromise=null;
 function loadThoVidAdScript(src){
     return new Promise((resolve,reject)=>{
         const existing=[...document.scripts].find(script=>script.src===src);
@@ -7539,63 +7541,128 @@ function loadThoVidAdScript(src){
         const script=document.createElement("script");
         script.src=src;
         script.async=true;
-        const timeout=setTimeout(()=>reject(new Error("Timed out loading "+src)),12000);
+        const timeout=setTimeout(()=>reject(new Error("Timed out loading "+src)),7000);
         script.onload=()=>{clearTimeout(timeout);script.dataset.thovidLoaded="true";resolve();};
         script.onerror=()=>{clearTimeout(timeout);reject(new Error("Could not load "+src));};
         document.head.appendChild(script);
     });
 }
-function loadThoVidVideoAdSdk(){
-    if(thovidVideoAdSdkPromise)return thovidVideoAdSdkPromise;
-    thovidVideoAdSdkPromise=(async()=>{
-        const styles=[
-            "https://vjs.zencdn.net/8.23.4/video-js.css",
-            "https://unpkg.com/videojs-contrib-ads@7.5.2/dist/videojs-contrib-ads.css",
-            "https://unpkg.com/videojs-ima@2.6.0/dist/videojs.ima.css"
-        ];
-        styles.forEach(href=>{
-            if(!document.querySelector('link[href="'+href+'"]')){
-                const link=document.createElement("link");
-                link.rel="stylesheet";
-                link.href=href;
-                document.head.appendChild(link);
-            }
-        });
-        await loadThoVidAdScript("https://vjs.zencdn.net/8.23.4/video.min.js");
-        await loadThoVidAdScript("https://imasdk.googleapis.com/js/sdkloader/ima3.js");
-        await loadThoVidAdScript("https://unpkg.com/videojs-contrib-ads@7.5.2/dist/videojs-contrib-ads.min.js");
-        await loadThoVidAdScript("https://unpkg.com/videojs-ima@2.6.0/dist/videojs.ima.min.js");
-        if(typeof window.videojs!=="function")throw new Error("Video.js did not initialize.");
-        return true;
-    })().catch(error=>{
-        thovidVideoAdSdkPromise=null;
-        throw error;
-    });
-    return thovidVideoAdSdkPromise;
+function loadThoVidImaSdk(){
+    if(!thovidImaSdkPromise){
+        thovidImaSdkPromise=loadThoVidAdScript("https://imasdk.googleapis.com/js/sdkloader/ima3.js")
+            .then(()=>{if(!window.google?.ima)throw new Error("Google IMA SDK did not initialize.");return window.google.ima;})
+            .catch(error=>{thovidImaSdkPromise=null;throw error;});
+    }
+    return thovidImaSdkPromise;
 }
 function shouldShowThoVidPreRoll(){
-    // Frequency cap: at most one pre-roll for every three videos watched in this tab.
+    // One pre-roll at most for every three eligible videos in this tab.
     try{
         const key="thovidVideoAdViewsSinceLastAd";
         const count=Math.max(0,Number(sessionStorage.getItem(key)||0));
         if(count<2){sessionStorage.setItem(key,String(count+1));return false;}
         sessionStorage.setItem(key,"0");
         return true;
-    }catch(error){
-        return false;
-    }
+    }catch(error){return false;}
 }
 async function setupThoVidPreRoll(player,token,adsAllowed){
-    // Keep the native ThoVid player intact. The previous integration initialized
-    // videojs-contrib-ads after the media source had already emitted loadstart,
-    // which can break playback. Do not wrap or replace the native player here.
-    // Video ads remain disabled until the ad SDK can be initialized before the
-    // media source is attached.
     if(!player)return;
     player.controls=true;
     player.setAttribute("controls","");
     player.playsInline=true;
-    if(!adsAllowed||isPremium||token!==videoPageToken)return;
+    if(!adsAllowed||isPremium||token!==videoPageToken||!shouldShowThoVidPreRoll())return;
+
+    try{
+        const ima=await loadThoVidImaSdk();
+        if(token!==videoPageToken||!player.isConnected||isPremium)return;
+        const wrap=player.closest(".thovid-ad-player-wrap");
+        if(!wrap)return;
+
+        const adContainer=document.createElement("div");
+        adContainer.className="thovid-ima-ad-container";
+        adContainer.setAttribute("aria-label","Video advertisement");
+        adContainer.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:5;display:none;background:transparent;";
+        wrap.appendChild(adContainer);
+
+        const displayContainer=new ima.AdDisplayContainer(adContainer,player);
+        const loader=new ima.AdsLoader(displayContainer);
+        let manager=null,requested=false,disposed=false,resumed=false,started=false,timeout=null;
+
+        const clearAdTimeout=()=>{if(timeout){clearTimeout(timeout);timeout=null;}};
+        const resumeContent=()=>{
+            if(disposed||resumed)return;
+            resumed=true;
+            clearAdTimeout();
+            adContainer.style.display="none";
+            try{manager?.destroy();}catch(error){console.warn("ThoVid IMA manager cleanup:",error);}
+            manager=null;
+            if(token===videoPageToken&&player.isConnected){
+                const playPromise=player.play();
+                if(playPromise?.catch)playPromise.catch(error=>console.warn("ThoVid content playback needs a user click:",error.message));
+            }
+        };
+        const failOpen=error=>{
+            if(error)console.warn("ThoVid pre-roll failed; continuing with the video:",error);
+            resumeContent();
+        };
+        const adErrorHandler=event=>{
+            let message="The ad could not be played.";
+            try{message=event.getError()?.getMessage?.()||message;}catch{}
+            failOpen(new Error(message));
+        };
+
+        loader.addEventListener(ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED,event=>{
+            if(disposed||token!==videoPageToken){try{event.getAdsManager(player).destroy();}catch{}return;}
+            try{
+                manager=event.getAdsManager(player);
+                manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR,adErrorHandler);
+                manager.addEventListener(ima.AdEvent.Type.CONTENT_RESUME_REQUESTED,resumeContent);
+                manager.addEventListener(ima.AdEvent.Type.ALL_ADS_COMPLETED,resumeContent);
+                manager.addEventListener(ima.AdEvent.Type.STARTED,()=>{started=true;clearAdTimeout();});
+                adContainer.style.display="block";
+                manager.init(Math.max(1,player.clientWidth),Math.max(1,player.clientHeight),ima.ViewMode.NORMAL);
+                manager.start();
+                // If the ad server returns a manager but never starts an ad,
+                // fail open after a short grace period.
+                timeout=setTimeout(()=>{if(!started)failOpen(new Error("The ad did not start in time."));},8000);
+            }catch(error){failOpen(error);}
+        },false);
+        loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR,adErrorHandler,false);
+
+        const requestAdOnPlay=()=>{
+            if(requested||disposed||token!==videoPageToken)return;
+            requested=true;
+            player.pause();
+            try{
+                // IMA requires this call to happen inside the viewer's play gesture.
+                displayContainer.initialize();
+                const request=new ima.AdsRequest();
+                request.adTagUrl="https://youradexchange.com/video/select.php?r=12511578";
+                request.linearAdSlotWidth=Math.max(1,player.clientWidth);
+                request.linearAdSlotHeight=Math.max(1,player.clientHeight);
+                request.nonLinearAdSlotWidth=Math.max(1,player.clientWidth);
+                request.nonLinearAdSlotHeight=Math.max(1,Math.round(player.clientHeight/3));
+                loader.requestAds(request);
+                timeout=setTimeout(()=>failOpen(new Error("The ad server did not respond in time.")),8000);
+            }catch(error){failOpen(error);}
+        };
+        player.addEventListener("play",requestAdOnPlay,{once:true});
+        player.addEventListener("ended",()=>{try{loader.contentComplete();}catch{}},{once:true});
+
+        player.__thovidAdCleanup=()=>{
+            if(disposed)return;
+            disposed=true;
+            clearAdTimeout();
+            player.removeEventListener("play",requestAdOnPlay);
+            try{loader.contentComplete();}catch{}
+            try{manager?.destroy();}catch{}
+            manager=null;
+            try{adContainer.remove();}catch{}
+        };
+    }catch(error){
+        // The video is never dependent on the ad SDK being available.
+        console.warn("ThoVid IMA unavailable; playing the video without an ad:",error.message);
+    }
 }
 
 function createPlayer(video,premiumStreamTickets={}) {
@@ -8115,12 +8182,14 @@ if(video.madeForKids){
 }
 
 const player = createPlayer(video,premiumStreamTickets);
-let videoAdsAllowed=!currentUser;
+let videoAdsAllowed=!currentUser&& !isPremium;
 if(currentUser){
-    // If Premium cannot be verified, fail closed: do not request an ad.
-    await refreshPremiumStatus();
-    if(token!==videoPageToken)return;
+    // Never delay ordinary video playback for a sleeping Premium API host.
+    // Ads are allowed only when the account's Premium state is already known.
     videoAdsAllowed=premiumStatusKnown&&!isPremium;
+    if(!premiumStatusKnown){
+        void refreshPremiumStatus().catch(error=>console.warn("Premium check during video playback:",error.message));
+    }
 }
 currentWatchTrackerCleanup=startVideoWatchTracking(player,key);
 
