@@ -3002,7 +3002,7 @@ let thoVidDisplayAdRetryCount=0;
 function initThoVidDisplayAds(){
     const app=document.getElementById("app");
     if(!app||getComputedStyle(app).display==="none")return;
-    if(typeof currentUser!=="undefined"&&currentUser&&(!premiumStatusKnown||isPremium))return;
+    if(typeof currentUser!=="undefined"&&currentUser&&premiumStatusKnown&&isPremium)return;
     const sdk=window.aclib;
     if(!sdk||typeof sdk.runBanner!=="function"){
         // The Adcash library can arrive after the app becomes visible. Retry
@@ -4076,7 +4076,7 @@ async function applyChannelPremiumRing(element,channel){
 function updatePremiumPresentation(){
     // Fail closed while a signed-in account's Premium status is still being checked.
     // This prevents active Premium members from briefly seeing ads during login.
-    const hideAds=!!currentUser&&(!premiumStatusKnown||isPremium);
+    const hideAds=!!currentUser&&premiumStatusKnown&&isPremium;
     const ad=$("home-sidebar-ad");
     if(ad)ad.style.display=hideAds?"none":"";
     document.querySelectorAll(".home-ad-rail").forEach(rail=>{
@@ -11249,6 +11249,9 @@ thovidOpenIncomingRoute=async function(){
 onAuthStateChanged(
 auth,
 async user=>{
+// Ignore a stale null callback if Firebase has already restored a newer signed-in user.
+// This prevents an out-of-order auth notification from replacing the signed-in homepage.
+if(!user&&auth.currentUser)user=auth.currentUser;
 // Preserve a deep link while Firebase restores an existing signed-in session.
 // closeAuthDialog() below normally clears the URL, which previously erased
 // /?route=/video=... before the route could be opened.
