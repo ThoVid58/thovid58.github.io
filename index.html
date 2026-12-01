@@ -7575,11 +7575,18 @@ function shouldShowThoVidPreRoll(){
 }
 async function setupThoVidPreRoll(player,token,adsAllowed){
     if(!player)return;
-    player.controls=true;
-    player.setAttribute("controls","");
     player.playsInline=true;
-    if(!adsAllowed||isPremium||token!==videoPageToken||!shouldShowThoVidPreRoll())return;
+    if(!adsAllowed||isPremium||token!==videoPageToken||!shouldShowThoVidPreRoll()){
+        player.controls=true;
+        player.setAttribute("controls","");
+        return;
+    }
 
+    // Do not let viewers start the content video while the IMA SDK is still
+    // loading. Otherwise the first play event can happen before the ad listener
+    // exists, and that video session will never request its pre-roll.
+    player.controls=false;
+    player.removeAttribute("controls");
     try{
         const ima=await loadThoVidImaSdk();
         if(token!==videoPageToken||!player.isConnected||isPremium)return;
@@ -7639,7 +7646,7 @@ async function setupThoVidPreRoll(player,token,adsAllowed){
                 manager.start();
                 // If the ad server returns a manager but never starts an ad,
                 // fail open after a short grace period.
-                timeout=setTimeout(()=>{if(!started)failOpen(new Error("The ad did not start in time."));},8000);
+                timeout=setTimeout(()=>{if(!started)failOpen(new Error("The ad did not start in time."));},15000);
             }catch(error){failOpen(error);}
         },false);
         loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR,adErrorHandler,false);
@@ -7658,11 +7665,14 @@ async function setupThoVidPreRoll(player,token,adsAllowed){
                 request.nonLinearAdSlotWidth=Math.max(1,player.clientWidth);
                 request.nonLinearAdSlotHeight=Math.max(1,Math.round(player.clientHeight/3));
                 loader.requestAds(request);
-                timeout=setTimeout(()=>failOpen(new Error("The ad server did not respond in time.")),8000);
+                timeout=setTimeout(()=>failOpen(new Error("The ad server did not respond in time.")),15000);
             }catch(error){failOpen(error);}
         };
         player.addEventListener("play",requestAdOnPlay,{once:true});
         player.addEventListener("ended",()=>{try{loader.contentComplete();}catch{}},{once:true});
+        // Controls become available only after the pre-roll handler is ready.
+        player.controls=true;
+        player.setAttribute("controls","");
 
         player.__thovidAdCleanup=()=>{
             if(disposed)return;
@@ -7689,6 +7699,8 @@ async function setupThoVidPreRoll(player,token,adsAllowed){
     }catch(error){
         // The video is never dependent on the ad SDK being available.
         console.warn("ThoVid IMA unavailable; playing the video without an ad:",error.message);
+        player.controls=true;
+        player.setAttribute("controls","");
     }
 }
 
