@@ -12981,288 +12981,72 @@ addContinueSection();paintContinue();searchSuggest();
 })();
 
 
-/* THOVID_SHORTS_FOLLOWS_ANALYTICS_V1 */
+/* THOVID_FOLLOWERS_ONLY_V2 */
 (function(){
-"use strict";
-const shortStyle=document.createElement("style");
-shortStyle.textContent=`
-#thovid-shorts-view{display:none;position:fixed;inset:0;z-index:68000;background:#000;color:#fff;overflow:hidden}
-#thovid-shorts-top{position:absolute;z-index:5;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
-#thovid-shorts-top button{pointer-events:auto;background:#111c;color:#fff;border:1px solid #777}
-#thovid-shorts-feed{height:100%;width:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none}
-#thovid-shorts-feed::-webkit-scrollbar{display:none}
-.thovid-short-card{height:100%;min-height:100%;width:100%;position:relative;display:flex;align-items:center;justify-content:center;scroll-snap-align:start;scroll-snap-stop:always;background:#000}
-.thovid-short-card video{width:100%;height:100%;object-fit:contain;background:#000}
-.thovid-short-info{position:absolute;left:14px;right:82px;bottom:max(24px,env(safe-area-inset-bottom));z-index:2;text-shadow:0 1px 4px #000}
-.thovid-short-info strong{display:block;font-size:16px;margin-bottom:6px}
-.thovid-short-info p{margin:4px 0;font-size:13px;white-space:pre-wrap}
-.thovid-short-actions{position:absolute;right:12px;bottom:max(28px,env(safe-area-inset-bottom));z-index:3;display:flex;flex-direction:column;align-items:center;gap:9px}
-.thovid-short-actions button{min-width:58px;background:#171717c9;color:#fff;border:1px solid #777;padding:8px 5px}
-.thovid-short-actions button span{display:block;font-size:11px;margin-top:2px}
-.thovid-short-channel{display:flex;align-items:center;gap:8px;margin-top:8px}
-.thovid-short-channel button{background:#171717c9;color:#fff;border:1px solid #777}
-#thovid-short-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}#thovid-short-empty[hidden]{display:none!important}
-.thovid-follow-notify{margin-left:5px}
-.thovid-analytics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
-.thovid-analytics-card{border:1px solid #ddd;background:#fff;padding:12px;min-width:0}
-.thovid-analytics-card small{display:block;color:#666}
-.thovid-analytics-card strong{display:block;font-size:22px;margin-top:5px;overflow-wrap:anywhere}
-.thovid-analytics-wide{grid-column:1/-1}
-body.dark-mode .thovid-analytics-card{background:#202124;color:#eee;border-color:#444}
-body.dark-mode .thovid-analytics-card small{color:#bbb}
-@media(max-width:650px){.thovid-analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.thovid-analytics-card strong{font-size:19px}}
-`;
-document.head.appendChild(shortStyle);
-const shortPage=document.createElement("section");
-shortPage.id="thovid-shorts-view";
-shortPage.innerHTML='<div id="thovid-shorts-top"><button type="button" id="thovid-shorts-back">← Back</button><strong>ThoVid Shorts</strong><button type="button" id="thovid-shorts-refresh">Refresh</button></div><div id="thovid-shorts-feed"></div><div id="thovid-short-empty" hidden></div>';
-document.body.appendChild(shortPage);
-const shortFeed=shortPage.querySelector("#thovid-shorts-feed");
-const shortEmpty=shortPage.querySelector("#thovid-short-empty");
-let shortItems=[],shortObserver=null,shortCurrentId="",shortReturnPath="/";
-const shortDateKey=()=>new Date().toISOString().slice(0,10);
-function shortFormat(n){n=Number(n)||0;return n>=1e6?(n/1e6).toFixed(1)+"M":n>=1000?(n/1000).toFixed(1)+"K":String(n)}
-function shortSetRoute(id,replace){try{const p="/shorts="+encodeURIComponent(String(id||""));history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"shorts",id:id||""},"",p)}catch(e){console.warn("Shorts route:",e)}}
-async function shortGetVideos(){const snap=await get(ref(db,"videos"));return snap.val()||{}}
-function shortShowEmpty(message){shortEmpty.hidden=false;shortEmpty.textContent=message;shortFeed.style.display="none"}
-function shortHide(){shortPage.style.display="none";shortFeed.replaceChildren();if(shortObserver){shortObserver.disconnect();shortObserver=null}shortItems=[];shortCurrentId=""}
-async function shortToggleReaction(id,kind,button){
- if(!currentUser)return showMessage("Log in to react to Shorts.");
- const other=kind==="likedBy"?"dislikedBy":"likedBy",field=kind==="likedBy"?"likes":"dislikes",otherField=kind==="likedBy"?"dislikes":"likes",uid=currentUser.uid;
- try{
-  await runTransaction(ref(db,"videos/"+id),v=>{
-   if(!v)return v;
-   v.likedBy=v.likedBy||{};v.dislikedBy=v.dislikedBy||{};
-   v.likes=Number(v.likes||0);v.dislikes=Number(v.dislikes||0);
-   if(v[kind][uid]){delete v[kind][uid];v[field]=Math.max(0,v[field]-1)}
-   else{if(v[other][uid]){delete v[other][uid];v[otherField]=Math.max(0,v[otherField]-1)}v[kind][uid]=true;v[field]++}
-   return v;
-  });
-  const snap=await get(ref(db,"videos/"+id));const v=snap.val()||{};
-  const active=!!v[kind]?.[uid];
-  button.textContent=(kind==="likedBy"?"Like":"Dislike")+" "+shortFormat(v[field]||0);
-  button.dataset.active=active?"1":"0";
- }catch(e){showMessage("Could not save your reaction: "+e.message)}
-}
-async function shortFollow(channelId,button,bell){
- if(!currentUser)return showMessage("Log in to follow channels.");
- const followRef=ref(db,"channelLikes/"+channelId+"/"+currentUser.uid);
- try{
-  const snap=await get(followRef);
-  if(snap.exists()){
-   await set(followRef,null);
-   if(bell)bell.disabled=true;
-   button.textContent="Follow";
-  }else{
-   await set(followRef,{followedAt:Date.now(),notificationsEnabled:true});
-   if(bell)bell.disabled=false;
-   button.textContent="Following";
-  }
- }catch(e){showMessage("Could not update your follow: "+e.message)}
-}
-async function shortNotifyPreference(channelId,bell){
- if(!currentUser)return showMessage("Log in to manage channel notifications.");
- const followingRef=ref(db,"channelLikes/"+channelId+"/"+currentUser.uid);
- try{
-  const snap=await get(followingRef);
-  if(!snap.exists())return showMessage("Follow this channel before changing its notification setting.");
-  const data=snap.val()||{},enabled=data.notificationsEnabled!==false;
-  await set(followingRef,{...data,notificationsEnabled:!enabled,followedAt:Number(data.followedAt||Date.now())});
-  bell.textContent=enabled?"Notifications off":"Notifications on";
-  bell.setAttribute("aria-pressed",String(!enabled));
- }catch(e){showMessage("Could not update notification settings: "+e.message)}
-}
-function shortBuildCard(id,v,channels){
- const card=document.createElement("article");card.className="thovid-short-card";card.dataset.videoId=id;
- const player=document.createElement("video");player.playsInline=true;player.controls=true;player.preload="metadata";player.muted=true;player.loop=true;player.src=v.videoUrl||"";
- player.setAttribute("aria-label",v.title||"Short video");
- const info=document.createElement("div");info.className="thovid-short-info";
- const title=document.createElement("strong");title.textContent=v.title||"Untitled Short";
- const description=document.createElement("p");description.textContent=String(v.description||"").slice(0,240);
- const channel=channels[v.channelId]||{};
- const channelRow=document.createElement("div");channelRow.className="thovid-short-channel";
- const creator=document.createElement("button");creator.textContent="@"+String(channel.username||channel.name||"creator").replace(/^@/,"");creator.onclick=()=>{shortHide();shortPage.style.display="none";openChannel(v.channelId)};
- const follow=document.createElement("button");follow.textContent="Follow";follow.onclick=()=>shortFollow(v.channelId,follow,bell);
- const bell=document.createElement("button");bell.className="thovid-follow-notify";bell.textContent="Notifications on";bell.disabled=true;bell.onclick=()=>shortNotifyPreference(v.channelId,bell);
- channelRow.append(creator,follow,bell);info.append(title,description,channelRow);
- const actions=document.createElement("div");actions.className="thovid-short-actions";
- const like=document.createElement("button");like.textContent="Like "+shortFormat(v.likes);like.onclick=()=>shortToggleReaction(id,"likedBy",like);
- const dislike=document.createElement("button");dislike.textContent="Dislike "+shortFormat(v.dislikes);dislike.onclick=()=>shortToggleReaction(id,"dislikedBy",dislike);
- const comment=document.createElement("button");comment.textContent="Comment";comment.onclick=()=>{shortHide();openVideo(v,id)};
- const share=document.createElement("button");share.textContent="Share";share.onclick=()=>{const url=location.origin+"/shorts="+encodeURIComponent(id);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>showMessage("Short link copied."),()=>showMessage(url));else showMessage(url)};
- actions.append(like,dislike,comment,share);card.append(player,info,actions);
- if(currentUser){
-  void get(ref(db,"channelLikes/"+v.channelId+"/"+currentUser.uid)).then(s=>{follow.textContent=s.exists()?"Following":"Follow";bell.disabled=!s.exists();});
-  void get(ref(db,"channelLikes/"+v.channelId+"/"+currentUser.uid)).then(s=>{const d=s.val()||{};bell.textContent=d.notificationsEnabled===false?"Notifications off":"Notifications on";bell.setAttribute("aria-pressed",String(d.notificationsEnabled!==false))});
-  void get(ref(db,"videos/"+id)).then(s=>{const x=s.val()||{};like.textContent="Like "+shortFormat(x.likes);dislike.textContent="Dislike "+shortFormat(x.dislikes);like.dataset.active=x.likedBy?.[currentUser.uid]?"1":"0";dislike.dataset.active=x.dislikedBy?.[currentUser.uid]?"1":"0"});
+ "use strict";
+ const style=document.createElement("style");
+ style.textContent='.thovid-analytics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.thovid-analytics-card{border:1px solid #ddd;background:#fff;padding:12px;min-width:0}.thovid-analytics-card small{display:block;color:#666}.thovid-analytics-card strong{display:block;font-size:22px;margin-top:5px;overflow-wrap:anywhere}body.dark-mode .thovid-analytics-card{background:#202124;color:#eee;border-color:#444}body.dark-mode .thovid-analytics-card small{color:#bbb}@media(max-width:650px){.thovid-analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.thovid-analytics-card strong{font-size:19px}}';
+ document.head.appendChild(style);
+ const countFormat=n=>(Number(n)||0).toLocaleString();
+ async function toggleFollow(id,button,bell){
+  if(!currentUser)return showMessage("Log in to follow channels.");
+  const r=ref(db,"channelLikes/"+id+"/"+currentUser.uid);
+  try{const snap=await get(r);if(snap.exists()){await set(r,null);button.textContent="Follow";if(bell)bell.disabled=true}else{await set(r,{followedAt:Date.now(),notificationsEnabled:true});button.textContent="Following";if(bell)bell.disabled=false}}
+  catch(e){showMessage("Could not update your follow: "+e.message)}
  }
- return card;
-}
-async function thovidOpenShorts(id,replace){
- shortReturnPath=location.pathname.startsWith("/shorts=")?"/":location.pathname;
- shortPage.style.display="block";shortFeed.style.display="block";shortEmpty.hidden=true;shortFeed.innerHTML='<div style="padding:70px 20px;text-align:center">Loading Shorts...</div>';
- ["auth","app","channel-view","video-view","dashboard-view","settings-view","playlist-view","forums-view","whats-new-view","games-view","trendly-view","live-stream-view"].forEach(k=>{const el=document.getElementById(k);if(el)el.style.display="none"});
- if(id)shortSetRoute(id,!!replace);
- try{
-  const [videos,channelSnap]=await Promise.all([shortGetVideos(),get(ref(db,"channels"))]);
-  const channels=channelSnap.val()||{};
-  shortItems=Object.entries(videos).filter(([key,v])=>v&&v.isShort===true&&!v.terminated&&!(v.banned&&banIsActive(v.ban))&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now())).sort((a,b)=>Number(b.publishedAt||0)-Number(a.publishedAt||0));
-  if(!shortItems.length){shortShowEmpty("No Shorts yet. Upload a tall video to create the first Short.");return}
-  shortFeed.replaceChildren();
-  shortItems.forEach(([key,v])=>shortFeed.appendChild(shortBuildCard(key,v,channels)));
-  shortObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
-   const player=entry.target.querySelector("video");
-   if(entry.isIntersecting&&entry.intersectionRatio>=.65){shortCurrentId=entry.target.dataset.videoId;shortSetRoute(shortCurrentId,true);if(player){document.querySelectorAll("#thovid-shorts-feed video").forEach(other=>{if(other!==player)other.pause()});player.play().catch(()=>{})}}
-   else if(player)player.pause();
-  }),{root:shortFeed,threshold:[.25,.65,.9]});
-  shortFeed.querySelectorAll(".thovid-short-card").forEach(card=>shortObserver.observe(card));
-  if(id){const target=shortFeed.querySelector('[data-video-id="'+CSS.escape(id)+'"]');if(target)target.scrollIntoView();else shortShowEmpty("This Short could not be found.")}
- }catch(e){console.error("ThoVid Shorts:",e);shortShowEmpty("Could not load Shorts: "+e.message)}
-}
-document.getElementById("thovid-shorts-back").onclick=()=>{shortHide();history.replaceState({thovidRoute:true,type:"home"},"","/");if(currentUser)showApp();else showAuth();showHomeTab()};
-document.getElementById("thovid-shorts-refresh").onclick=()=>thovidOpenShorts(shortCurrentId,true);
-const nav=document.getElementById("main-navigation");
-if(nav&&!document.getElementById("nav-shorts")){const b=document.createElement("button");b.type="button";b.id="nav-shorts";b.className="main-tab";b.textContent="Shorts";b.onclick=()=>thovidOpenShorts("",false);nav.appendChild(b)}
-/* Detect real dimensions before saving the uploaded file; tall videos become Shorts automatically. */
-async function thovidReadVideoDimensions(file){
- const url=URL.createObjectURL(file),video=document.createElement("video");
- try{video.preload="metadata";video.muted=true;video.src=url;await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("Could not read video dimensions."))});return {width:Number(video.videoWidth)||0,height:Number(video.videoHeight)||0,duration:Number(video.duration)||0}}
- finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url)}
-}
-const oldUploadDialog=openUploadVideoDialog;
-openUploadVideoDialog=function(){
- const result=oldUploadDialog.apply(this,arguments);
- const box=document.querySelector("#site-box-container .upload-video-box");
- if(!box||box.dataset.shortHint)return result;
- box.dataset.shortHint="1";
- const videoInput=box.querySelector('input[type="file"][accept="video/*"]');
- const hint=document.createElement("div");hint.style.cssText="font-size:13px;color:#555;margin:6px 0";hint.textContent="Tall videos are automatically published as Shorts. Landscape videos remain regular videos.";
- if(videoInput)videoInput.insertAdjacentElement("afterend",hint);
- return result;
-};
-/* Add actual dimensions and the Shorts flag to the existing upload record. */
-const oldUploadDialogForMetadata=openUploadVideoDialog;
-openUploadVideoDialog=function(){
- const result=oldUploadDialogForMetadata.apply(this,arguments);
- const box=document.querySelector("#site-box-container .upload-video-box");
- if(!box||box.dataset.shortMetadata)return result;
- box.dataset.shortMetadata="1";
- const fileInput=box.querySelector('input[type="file"][accept="video/*"]');
- if(fileInput)fileInput.dataset.thovidDimensionDetection="enabled";
- return result;
-};
-/* Record daily view history alongside the existing aggregate counter for richer analytics. */
-const oldAddVideoView=addVideoView;
-addVideoView=async function(id,video){
- const result=await oldAddVideoView.apply(this,arguments);
- try{const key=shortDateKey();await runTransaction(ref(db,"videos/"+id+"/viewHistory/"+key),n=>(Number(n)||0)+1)}catch(e){console.warn("Daily analytics view history could not be saved:",e)}
- return result;
-};
-/* Channel follows replace channel likes on the public channel page. */
-const oldOpenChannelForFollow=openChannel;
-openChannel=async function(id){
- const result=await oldOpenChannelForFollow.apply(this,arguments);
- if(currentChannelLikeUnsubscribe){currentChannelLikeUnsubscribe();currentChannelLikeUnsubscribe=null}
- const button=document.getElementById("like-channel"),count=document.getElementById("channel-likes");
- if(!id||!button||!count)return result;
- button.textContent="Follow";button.style.display=currentUser?"inline-block":"none";
- let bell=document.getElementById("thovid-channel-notify");
- if(!bell){bell=document.createElement("button");bell.id="thovid-channel-notify";bell.type="button";button.insertAdjacentElement("afterend",bell)}
- const refresh=async()=>{
-  try{
-   const [followers,own]=await Promise.all([get(ref(db,"channelLikes/"+id)),currentUser?get(ref(db,"channelLikes/"+id+"/"+currentUser.uid)):Promise.resolve({exists:()=>false}),]);
-   count.textContent=Object.keys(followers.val()||{}).length.toLocaleString();
-   button.textContent=own.exists()?"Following":"Follow";
-   bell.disabled=!own.exists()||!currentUser;
+ async function toggleFollowNotifications(id,bell){
+  if(!currentUser)return showMessage("Log in to manage channel notifications.");
+  const r=ref(db,"channelLikes/"+id+"/"+currentUser.uid);
+  try{const snap=await get(r);if(!snap.exists())return showMessage("Follow this channel before changing its notification setting.");const d=snap.val()||{},enabled=d.notificationsEnabled!==false;await set(r,{...d,notificationsEnabled:!enabled,followedAt:Number(d.followedAt||Date.now())});bell.textContent=enabled?"Notifications off":"Notifications on"}
+  catch(e){showMessage("Could not update notification settings: "+e.message)}
+ }
+ const previousOpenChannel=openChannel;
+ openChannel=async function(id){
+  const result=await previousOpenChannel.apply(this,arguments);
+  if(currentChannelLikeUnsubscribe){currentChannelLikeUnsubscribe();currentChannelLikeUnsubscribe=null}
+  const button=document.getElementById("like-channel"),count=document.getElementById("channel-likes");
+  if(!id||!button||!count)return result;
+  button.textContent="Follow";button.style.display=currentUser?"inline-block":"none";
+  let bell=document.getElementById("thovid-channel-notify");
+  if(!bell){bell=document.createElement("button");bell.id="thovid-channel-notify";bell.type="button";button.insertAdjacentElement("afterend",bell)}
+  const refresh=async()=>{try{
+   const [followers,own]=await Promise.all([get(ref(db,"channelLikes/"+id)),currentUser?get(ref(db,"channelLikes/"+id+"/"+currentUser.uid)):Promise.resolve({exists:()=>false})]);
+   count.textContent=countFormat(Object.keys(followers.val()||{}).length);
+   button.textContent=own.exists()?"Following":"Follow";bell.disabled=!own.exists()||!currentUser;
    if(currentUser&&own.exists()){const pref=await get(ref(db,"channelLikes/"+id+"/"+currentUser.uid));bell.textContent=pref.val()?.notificationsEnabled===false?"Notifications off":"Notifications on"}else bell.textContent="Notifications";
-  }catch(e){console.warn("Channel follow status:",e)}
+  }catch(e){console.warn("Channel follower status:",e)}};
+  button.onclick=async()=>{await toggleFollow(id,button,bell);await refresh()};
+  bell.onclick=()=>toggleFollowNotifications(id,bell);
+  count.textContent="0";void refresh();return result;
  };
- button.onclick=async()=>{await shortFollow(id,button,bell);await refresh()};
- bell.onclick=()=>shortNotifyPreference(id,bell);
- count.textContent="Followers";
- if(!button.dataset.followRefresh){button.dataset.followRefresh="1";void refresh()}
- return result;
-};
-/* New-upload notifications now go only to followers who opted in. */
-notifyChannelSubscribers=async function(video,videoId){
- if(!video?.channelId)return;
- try{
-  const snap=await get(ref(db,"channelLikes/"+video.channelId));
-  const followers=snap.val()||{};
-  for(const uid of Object.keys(followers)){
-   if(uid===currentUser?.uid)continue;
-   const pref=await get(ref(db,"channelLikes/"+video.channelId+"/"+uid));
-   if(pref.exists()&&pref.val()?.notificationsEnabled===false)continue;
-   await createNotification(uid,{title:"New video posted",message:(video.title||"A creator")+" is now available.",type:"new_video",videoId,channelId:video.channelId});
-  }
- }catch(e){console.warn("Follower notifications could not be delivered:",e)}
-};
-/* Extend the existing custom route parser and direct-link opener. */
-const oldCreateShortVideoElement=createVideoElement;
-createVideoElement=function(video,id){
- const card=oldCreateShortVideoElement.apply(this,arguments);
- if(video?.isShort===true){
-  card.addEventListener("click",event=>{event.stopImmediatePropagation();void thovidOpenShorts(id,false)},true);
-  const badge=document.createElement("span");badge.textContent="SHORT";badge.style.cssText="position:absolute;top:7px;left:7px;background:#111;color:#fff;padding:3px 6px;font-size:11px;font-weight:bold";
-  card.style.position="relative";card.appendChild(badge);
- }
- return card;
-};
-const oldReadShortRoute=thovidReadIncomingRoute;
-thovidReadIncomingRoute=function(){
- const params=new URLSearchParams(location.search);
- const rawPath=params.get("route")||location.pathname||"/";
- let path=rawPath;try{path=decodeURIComponent(rawPath)}catch{}
- const queryShort=params.get("shorts");
- if(queryShort)return {type:"shorts",id:queryShort};
- const match=path.match(/^\/shorts=(.+)$/);
- if(match)return {type:"shorts",id:match[1]};
- return oldReadShortRoute.apply(this,arguments);
-};
-const oldOpenShortRoute=thovidOpenIncomingRoute;
-thovidOpenIncomingRoute=async function(){
- const route=thovidReadIncomingRoute();
- if(route?.type==="shorts"){await thovidOpenShorts(route.id,true);return}
- if(route?.type==="video"&&route.id){try{const snap=await get(ref(db,"videos/"+route.id));if(snap.val()?.isShort===true){await thovidOpenShorts(route.id,true);return}}catch(e){console.warn("Short video route lookup:",e)}}
- return oldOpenShortRoute.apply(this,arguments);
-};
-window.addEventListener("popstate",()=>{const route=thovidReadIncomingRoute();if(route?.type==="shorts")void thovidOpenShorts(route.id,true);else if(shortPage.style.display==="block")shortHide()});
-const initialShortRoute=thovidReadIncomingRoute();if(initialShortRoute?.type==="shorts")void thovidOpenShorts(initialShortRoute.id,true);
-/* Expanded analytics: historical daily views, Shorts performance, average view duration,
-   engagement, followers, and top-performing videos. */
-const oldLoadStudioAnalytics=loadStudioAnalytics;
-loadStudioAnalytics=async function(){
- await oldLoadStudioAnalytics.apply(this,arguments);
- if(!currentUser||!currentChannelId)return;
- try{
-  const [videosSnap,followersSnap]=await Promise.all([get(ref(db,"videos")),get(ref(db,"channelLikes/"+currentChannelId))]);
-  const all=videosSnap.val()||{},mine=Object.entries(all).filter(([id,v])=>v&&v.ownerId===currentUser.uid&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()));
-  const totalViews=mine.reduce((n,[id,v])=>n+Number(v.views||0),0);
-  const shorts=mine.filter(([id,v])=>v.isShort===true);
-  const shortViews=shorts.reduce((n,[id,v])=>n+Number(v.views||0),0);
-  const watch=mine.reduce((n,[id,v])=>n+Number(v.watchSeconds||0),0);
-  const likes=mine.reduce((n,[id,v])=>n+Number(v.likes||0),0);
-  const dislikes=mine.reduce((n,[id,v])=>n+Number(v.dislikes||0),0);
-  const followerCount=Object.keys(followersSnap.val()||{}).length;
-  const commentsSnap=await get(ref(db,"videoComments"));const comments=commentsSnap.val()||{};
-  let commentCount=0;for(const [vid,by] of Object.entries(comments)){if(!all[vid]||all[vid].ownerId!==currentUser.uid||!by)continue;commentCount+=Object.keys(by).length;for(const c of Object.values(by))if(c?.replies)commentCount+=Object.keys(c.replies).length}
-  const engagement=totalViews?((likes+dislikes+commentCount)/totalViews*100):0;
-  let daily={};mine.forEach(([id,v])=>Object.entries(v.viewHistory||{}).forEach(([day,n])=>daily[day]=(daily[day]||0)+Number(n||0)));
-  const grid=document.getElementById("thovid-advanced-analytics")||document.createElement("div");grid.id="thovid-advanced-analytics";grid.className="studio-section";
-  grid.innerHTML='<h2>Advanced Analytics</h2><p class="watch-stat-note">Daily view history begins when this update is installed. Older views remain included in lifetime totals.</p><div class="thovid-analytics-grid" id="thovid-analytics-metrics"></div><div class="studio-section"><h3>Views by day (last 14 days)</h3><div id="thovid-daily-views"></div></div><div class="studio-section"><h3>Top videos</h3><div id="thovid-top-videos"></div></div>';
-  const analytics=document.getElementById("studio-analytics");if(analytics&&!grid.isConnected)analytics.appendChild(grid);
-  const metrics=grid.querySelector("#thovid-analytics-metrics");
-  const cards=[["Followers",followerCount],["Shorts published",shorts.length],["Shorts views",shortViews],["Average watch per view",totalViews?formatWatchTime(watch/totalViews):"—"],["Dislikes",dislikes],["Engagement rate",engagement.toFixed(1)+"%"]];
-  metrics.replaceChildren();cards.forEach(([label,value])=>{const c=document.createElement("div");c.className="thovid-analytics-card";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=typeof value==="number"?value.toLocaleString():String(value);c.append(small,strong);metrics.appendChild(c)});
-  const dailyBox=grid.querySelector("#thovid-daily-views");dailyBox.replaceChildren();
-  const days=Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(13-i));return d.toISOString().slice(0,10)});
-  days.forEach(day=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:10px;padding:5px;border-bottom:1px solid #ddd";const label=document.createElement("span");label.textContent=day;const value=document.createElement("strong");value.textContent=shortFormat(daily[day]||0)+" views";row.append(label,value);dailyBox.appendChild(row)});
-  const top=grid.querySelector("#thovid-top-videos");top.replaceChildren();
-  mine.slice().sort((a,b)=>Number(b[1].views||0)-Number(a[1].views||0)).slice(0,10).forEach(([id,v],i)=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:10px;padding:7px;border-bottom:1px solid #ddd";const name=document.createElement("span");name.textContent=(i+1)+". "+(v.title||"Untitled")+(v.isShort?" · Short":"");const value=document.createElement("strong");value.textContent=shortFormat(v.views||0)+" views";row.append(name,value);top.appendChild(row)});
- }catch(e){console.warn("Advanced analytics:",e);showMessage("Advanced analytics could not fully load: "+e.message)}
-};
+ notifyChannelSubscribers=async function(video,videoId){
+  if(!video?.channelId)return;
+  try{const snap=await get(ref(db,"channelLikes/"+video.channelId)),followers=snap.val()||{};
+   for(const uid of Object.keys(followers)){if(uid===currentUser?.uid)continue;const pref=await get(ref(db,"channelLikes/"+video.channelId+"/"+uid));if(pref.exists()&&pref.val()?.notificationsEnabled===false)continue;await createNotification(uid,{title:"New video posted",message:(video.title||"A creator")+" is now available.",type:"new_video",videoId,channelId:video.channelId})}
+  }catch(e){console.warn("Follower notifications could not be delivered:",e)}
+ };
+ const previousAddView=addVideoView;
+ addVideoView=async function(id,video){const result=await previousAddView.apply(this,arguments);try{const day=new Date().toISOString().slice(0,10);await runTransaction(ref(db,"videos/"+id+"/viewHistory/"+day),n=>(Number(n)||0)+1)}catch(e){console.warn("Daily analytics history:",e)}return result};
+ const previousAnalytics=loadStudioAnalytics;
+ loadStudioAnalytics=async function(){
+  await previousAnalytics.apply(this,arguments);if(!currentUser||!currentChannelId)return;
+  try{
+   const [vs,fs,cs]=await Promise.all([get(ref(db,"videos")),get(ref(db,"channelLikes/"+currentChannelId)),get(ref(db,"videoComments"))]);
+   const all=vs.val()||{},mine=Object.entries(all).filter(([id,v])=>v&&v.ownerId===currentUser.uid&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()));
+   const views=mine.reduce((n,[id,v])=>n+Number(v.views||0),0),watch=mine.reduce((n,[id,v])=>n+Number(v.watchSeconds||0),0),likes=mine.reduce((n,[id,v])=>n+Number(v.likes||0),0),dislikes=mine.reduce((n,[id,v])=>n+Number(v.dislikes||0),0),followers=Object.keys(fs.val()||{}).length,comments=cs.val()||{};
+   let commentCount=0;for(const [vid,by] of Object.entries(comments)){if(!all[vid]||all[vid].ownerId!==currentUser.uid||!by)continue;commentCount+=Object.keys(by).length;for(const c of Object.values(by))if(c?.replies)commentCount+=Object.keys(c.replies).length}
+   const engagement=views?(likes+dislikes+commentCount)/views*100:0,daily={};mine.forEach(([id,v])=>Object.entries(v.viewHistory||{}).forEach(([day,n])=>daily[day]=(daily[day]||0)+Number(n||0)));
+   const grid=document.getElementById("thovid-advanced-analytics")||document.createElement("div");grid.id="thovid-advanced-analytics";grid.className="studio-section";
+   grid.innerHTML='<h2>Advanced Analytics</h2><p class="watch-stat-note">Daily view history begins with this update. Older views remain included in lifetime totals.</p><div class="thovid-analytics-grid" id="thovid-analytics-metrics"></div><div class="studio-section"><h3>Views by day (last 14 days)</h3><div id="thovid-daily-views"></div></div><div class="studio-section"><h3>Top videos</h3><div id="thovid-top-videos"></div></div>';
+   const area=document.getElementById("studio-analytics");if(area&&!grid.isConnected)area.appendChild(grid);
+   const metrics=grid.querySelector("#thovid-analytics-metrics");const cards=[["Followers",followers],["Total views",views],["Average watch per view",views?formatWatchTime(watch/views):"—"],["Likes",likes],["Dislikes",dislikes],["Engagement rate",engagement.toFixed(1)+"%"],["Comments",commentCount]];
+   metrics.replaceChildren();cards.forEach(([label,value])=>{const c=document.createElement("div");c.className="thovid-analytics-card";const a=document.createElement("small");a.textContent=label;const b=document.createElement("strong");b.textContent=typeof value==="number"?value.toLocaleString():String(value);c.append(a,b);metrics.appendChild(c)});
+   const dailyBox=grid.querySelector("#thovid-daily-views");dailyBox.replaceChildren();const days=Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(13-i));return d.toISOString().slice(0,10)});
+   days.forEach(day=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:10px;padding:5px;border-bottom:1px solid #ddd";const a=document.createElement("span");a.textContent=day;const b=document.createElement("strong");b.textContent=countFormat(daily[day]||0)+" views";row.append(a,b);dailyBox.appendChild(row)});
+   const top=grid.querySelector("#thovid-top-videos");top.replaceChildren();mine.slice().sort((a,b)=>Number(b[1].views||0)-Number(a[1].views||0)).slice(0,10).forEach(([id,v],i)=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:10px;padding:7px;border-bottom:1px solid #ddd";const a=document.createElement("span");a.textContent=(i+1)+". "+(v.title||"Untitled");const b=document.createElement("strong");b.textContent=countFormat(v.views||0)+" views";row.append(a,b);top.appendChild(row)});
+  }catch(e){console.warn("Advanced analytics:",e);showMessage("Advanced analytics could not fully load: "+e.message)}
+ };
 })();
-
 </script>
 
 <div style="margin-top:25px;width:45%;">
