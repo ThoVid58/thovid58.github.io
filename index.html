@@ -7569,15 +7569,9 @@ function loadThoVidImaSdk(){
     return thovidImaSdkPromise;
 }
 function shouldShowThoVidPreRoll(){
-    // Show a pre-roll on every second eligible video in this tab.
-    // This increases ad frequency slightly while keeping an ad-free video between ads.
-    try{
-        const key="thovidVideoAdViewsSinceLastAd";
-        const count=Math.max(0,Number(sessionStorage.getItem(key)||0));
-        if(count<1){sessionStorage.setItem(key,String(count+1));return false;}
-        sessionStorage.setItem(key,"0");
-        return true;
-    }catch(error){return false;}
+    // Show a pre-roll on every eligible video.
+    // Premium viewers remain excluded by setupThoVidPreRoll.
+    return true;
 }
 async function setupThoVidPreRoll(player,token,adsAllowed){
     if(!player)return;
