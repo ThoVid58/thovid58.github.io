@@ -4041,7 +4041,7 @@ async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
     let lastError=null;
-    const premiumServers=path==="/premium/remove"&&UPLOAD_SERVERS.length>=4
+    const premiumServers=(path==="/premium/remove"||path==="/premium/admin-remove")&&UPLOAD_SERVERS.length>=4
         ?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,index)=>index!==3)]
         :UPLOAD_SERVERS;
     for(const server of premiumServers){
@@ -7632,7 +7632,13 @@ async function setupThoVidPreRoll(player,token,adsAllowed){
                 manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR,adErrorHandler);
                 manager.addEventListener(ima.AdEvent.Type.CONTENT_RESUME_REQUESTED,resumeContent);
                 manager.addEventListener(ima.AdEvent.Type.ALL_ADS_COMPLETED,resumeContent);
-                manager.addEventListener(ima.AdEvent.Type.STARTED,()=>{started=true;clearAdTimeout();});
+                manager.addEventListener(ima.AdEvent.Type.STARTED,()=>{
+                    started=true;
+                    clearAdTimeout();
+                    // IMA overlays the ad on the content element; explicitly pause
+                    // the underlying video/audio so it cannot run beneath the ad.
+                    try{player.pause();}catch{}
+                });
                 adContainer.style.display="block";
                 manager.init(Math.max(1,player.clientWidth),Math.max(1,player.clientHeight),ima.ViewMode.NORMAL);
                 manager.start();
@@ -7665,13 +7671,25 @@ async function setupThoVidPreRoll(player,token,adsAllowed){
 
         player.__thovidAdCleanup=()=>{
             if(disposed)return;
+            // Invalidate callbacks before tearing down IMA. Never resume the
+            // content player after the viewer has navigated away.
             disposed=true;
+            resumed=true;
             clearAdTimeout();
             player.removeEventListener("play",requestAdOnPlay);
-            try{loader.contentComplete();}catch{}
+            try{player.pause();}catch{}
+            // IMA may create its own ad media element inside the overlay.
+            // Pause and detach every such element before destroying the manager.
+            try{
+                adContainer.querySelectorAll("video,audio").forEach(media=>{
+                    try{media.pause();media.removeAttribute("src");media.load();}catch{}
+                });
+            }catch{}
+            try{manager?.stop();}catch{}
             try{manager?.destroy();}catch{}
             manager=null;
-            try{adContainer.remove();}catch{}
+            try{loader.destroy();}catch{}
+            try{adContainer.replaceChildren();adContainer.remove();}catch{}
         };
     }catch(error){
         // The video is never dependent on the ad SDK being available.
