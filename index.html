@@ -2936,8 +2936,6 @@ function cleanupVideo(){
 const adVideo=document.getElementById("video-player");
 if(adVideo?.__thovidAdCleanup){try{adVideo.__thovidAdCleanup();}catch(error){console.warn("ThoVid ad cleanup:",error);}}
 stopVideoPlayback();
-if(thovidVideoJsPlayer){try{thovidVideoJsPlayer.dispose();}catch(e){console.warn("Video.js cleanup:",e)}thovidVideoJsPlayer=null;}
-
 if(currentWatchTrackerCleanup){
 try{currentWatchTrackerCleanup()}catch(e){console.warn("Watch tracker cleanup:",e)}
 currentWatchTrackerCleanup=null;
