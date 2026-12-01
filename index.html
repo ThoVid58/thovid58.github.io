@@ -4026,6 +4026,10 @@ async function applyChannelPremiumRing(element,channel){
 function updatePremiumPresentation(){
     const ad=$("home-sidebar-ad");
     if(ad)ad.style.display=isPremium?"none":"";
+    // Hide every homepage Adcash display placement for active Premium members.
+    document.querySelectorAll(".home-ad-rail").forEach(rail=>{
+        rail.style.display=isPremium?"none":"";
+    });
     applyPremiumRing($("profile-button"));
     applyPremiumRing($("settings-profile-pic"));
 }
@@ -4286,6 +4290,7 @@ $("ban-view").style.display="none";
 $("dashboard-view").style.display="none";
 $("playlist-view").style.display="none";
 $("settings-view").style.display="block";
+thovidSetSimpleUrl("/settings",true,{thovidRoute:true,type:"settings"});
 
 
 }catch(e){
@@ -4300,7 +4305,7 @@ showMessage(
 }
 
 async function closeSettings(){
-
+thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
 const settingsView=$("settings-view");
 if(settingsView){
     settingsView.style.display="none";
@@ -10974,7 +10979,7 @@ thovidReadIncomingRoute=function(){
  m=path.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
  m=path.match(/^\/live(?:=([^/]+))?\/?$/);if(m){let id=m[1]||null;try{id=id&&decodeURIComponent(id)}catch{}return {type:"live",id};}
  const normalized=path.replace(/\/$/,"");
- const simple={"/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
+ const simple={"/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/settings":"settings","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
  if(simple[normalized])return {type:simple[normalized]};
  m=normalized.match(/^\/studios\/(overview|videos|analytics|playlists|drafts|scheduled)$/);
  if(m)return {type:"studios",tab:m[1]};
@@ -11020,6 +11025,7 @@ thovidOpenIncomingRoute=async function(){
   if(route.type==="categories"){showApp();thovidOldShowCategories();return;}
   if(route.type==="studios"){if(!currentUser){openAuthDialog("login");return;}await openDashboard();if(route.tab)openStudioPage(route.tab);return;}
   if(route.type==="trendly"){if(!currentUser){openAuthDialog("login");return;}await openTrendly();return;}
+  if(route.type==="settings"){if(!currentUser){showApp();openAuthDialog("login");return;}await openSettings();return;}
   if(route.type==="login"||route.type==="signup"){showApp();openAuthDialog(route.type);return;}
  }catch(e){console.error("ThoVid direct route failed:",e);showMessage("Could not open this ThoVid link: "+(e.message||e));}
 };
