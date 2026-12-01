@@ -495,6 +495,25 @@ overflow-x:auto
 
 
 
+
+/* ThoVid: four compact, outlined Adcash display boxes flanking the video player. */
+.thovid-video-ad-layout{display:grid;grid-template-columns:130px minmax(0,600px) 130px;gap:12px;align-items:center;justify-content:center;width:100%;max-width:900px;margin:0 auto 14px}
+.thovid-video-ad-rail{display:grid;grid-template-columns:1fr;gap:12px;min-width:0}
+.thovid-video-ad-slot{width:130px;height:110px;box-sizing:border-box;border:1px solid #999;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:2px}
+.thovid-video-ad-slot-label{font-size:9px;line-height:1;color:#777;position:absolute;top:2px;right:4px;z-index:1;background:#fff;padding:1px 2px}
+.thovid-video-ad-slot-inner{width:300px;height:250px;flex:0 0 300px;transform:scale(.42);transform-origin:center center;display:block}
+.thovid-video-ad-slot-inner>div{width:300px;height:250px}
+body.dark-mode .thovid-video-ad-slot{background:#202124;border-color:#666}
+@media(max-width:760px){
+ .thovid-video-ad-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+ .thovid-video-ad-rail{grid-template-columns:repeat(2,minmax(0,130px));justify-content:center;gap:8px}
+ .thovid-video-ad-slot{width:130px;height:110px}
+ .thovid-video-ad-layout>.thovid-ad-player-wrap{grid-row:2;width:100%;max-width:100%}
+ .thovid-video-ad-layout>.thovid-video-ad-rail-left{grid-row:1}
+ .thovid-video-ad-layout>.thovid-video-ad-rail-right{grid-row:3}
+}
+@media(max-width:340px){.thovid-video-ad-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.thovid-video-ad-slot{width:100%;}}
+
 #video-content .thovid-ad-player-wrap {
     position: relative;
     display: block;
@@ -8222,8 +8241,40 @@ if (showSupportAd) {
     };
 }
 
-// Insert the player with native controls (including fullscreen) enabled.
-$("video-content").appendChild(playerWrap);
+// Build four separate Display placements around the player. The Adcash
+// library is already loaded once in <head>; do not add duplicate library tags.
+const videoAdLayout=document.createElement("div");
+videoAdLayout.className="thovid-video-ad-layout";
+const makeVideoAdRail=(className,zoneIds)=>{
+    const rail=document.createElement("div");
+    rail.className="thovid-video-ad-rail "+className;
+    zoneIds.forEach((zoneId,index)=>{
+        const slot=document.createElement("div");
+        slot.className="thovid-video-ad-slot";
+        slot.setAttribute("aria-label","Advertisement");
+        const label=document.createElement("span");
+        label.className="thovid-video-ad-slot-label";
+        label.textContent="Ad";
+        const inner=document.createElement("div");
+        inner.className="thovid-video-ad-slot-inner";
+        const mount=document.createElement("div");
+        inner.appendChild(mount);
+        slot.append(label,inner);
+        rail.appendChild(slot);
+        const adScript=document.createElement("script");
+        adScript.type="text/javascript";
+        adScript.text="aclib.runBanner({zoneId:'"+zoneId+"'});";
+        // The script's parent is the dedicated mount, so the banner renders
+        // inside this outlined box rather than as a floating page overlay.
+        mount.appendChild(adScript);
+    });
+    return rail;
+};
+const leftAdRail=makeVideoAdRail("thovid-video-ad-rail-left",["12511530","12511538"]);
+const rightAdRail=makeVideoAdRail("thovid-video-ad-rail-right",["12511546","12511554"]);
+videoAdLayout.append(leftAdRail,playerWrap,rightAdRail);
+// Insert the player and its four compact ad boxes together.
+$("video-content").appendChild(videoAdLayout);
 
 player.pause();
 player.controls = true;
