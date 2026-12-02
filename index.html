@@ -12584,11 +12584,11 @@ function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
  thovid$("live-desktop-audio-toggle").textContent=desktopTrack?.enabled===false?"Unmute desktop audio":"Mute desktop audio";
  thovid$("live-desktop-volume").disabled=!desktopTrack;thovid$("live-mic-volume").disabled=!micTrack;
  thovid$("live-desktop-volume-label").textContent=thovid$("live-desktop-volume").value+"%";thovid$("live-mic-volume-label").textContent=thovid$("live-mic-volume").value+"%";
- thovid$("live-camera-start").disabled=!!thovidCameraSource||busy;
+ thovid$("live-camera-start").disabled=!!thovidCameraSource;
  thovid$("live-camera-off").disabled=!thovidCameraSource;
  thovid$("live-camera-flip").disabled=!thovidCameraSource;
- thovid$("live-screen-start").disabled=!!thovidScreenSource||busy;
- thovid$("live-microphone-start").disabled=!!thovidMicSource||busy;
+ thovid$("live-screen-start").disabled=false;thovid$("live-screen-start").textContent=thovidScreenSource?"Switch screen / audio":"Share screen + desktop audio";
+ thovid$("live-microphone-start").disabled=!!thovidMicSource;
  thovid$("live-microphone-off").disabled=!thovidMicSource;
  thovid$("live-camera-off").textContent=thovidCameraSource?.getVideoTracks().every(t=>!t.enabled)?"Turn camera on":"Turn camera off";
  thovid$("live-microphone-off").textContent=thovidMicSource?.getAudioTracks().every(t=>!t.enabled)?"Unmute microphone":"Mute microphone";}
@@ -12601,57 +12601,65 @@ function thovidPrepareAudioContext(){
 }
 function thovidRebuildAudioMix(){
  const desktopTrack=thovidScreenSource?.getAudioTracks()[0],micTrack=thovidMicSource?.getAudioTracks()[0];
- if(!desktopTrack&&!micTrack){try{thovidDesktopSourceNode?.disconnect();thovidMicSourceNode?.disconnect();}catch{}thovidDesktopSourceNode=thovidMicSourceNode=null;thovidUpdateControls();return null;}
+ // Keep one audio track for the whole broadcast so new sources can be enabled live.
  if(!thovidPrepareAudioContext())return null;
  try{thovidDesktopSourceNode?.disconnect();thovidMicSourceNode?.disconnect();}catch{}
  thovidDesktopSourceNode=thovidMicSourceNode=null;
  thovidDesktopGainNode.gain.setTargetAtTime(Number(thovid$("live-desktop-volume").value)/100,thovidAudioContext.currentTime,.025);
  thovidMicGainNode.gain.setTargetAtTime(Number(thovid$("live-mic-volume").value)/100,thovidAudioContext.currentTime,.025);
- if(desktopTrack){thovidDesktopSourceNode=thovidAudioContext.createMediaStreamSource(new MediaStream([desktopTrack]));thovidDesktopSourceNode.connect(thovidDesktopGainNode);}
- if(micTrack){thovidMicSourceNode=thovidAudioContext.createMediaStreamSource(new MediaStream([micTrack]));thovidMicSourceNode.connect(thovidMicGainNode);}
+ if(desktopTrack&&desktopTrack.readyState==="live"){thovidDesktopSourceNode=thovidAudioContext.createMediaStreamSource(new MediaStream([desktopTrack]));thovidDesktopSourceNode.connect(thovidDesktopGainNode);}
+ if(micTrack&&micTrack.readyState==="live"){thovidMicSourceNode=thovidAudioContext.createMediaStreamSource(new MediaStream([micTrack]));thovidMicSourceNode.connect(thovidMicGainNode);}
  thovidAudioContext.resume().catch(error=>console.warn("Audio mixer resume:",error));thovidUpdateControls();return thovidAudioDestination.stream.getAudioTracks()[0]||null;
 }
 function thovidToggleDesktopAudio(){const track=thovidScreenSource?.getAudioTracks()[0];if(!track)return showMessage("No desktop audio track was shared. Share your screen again and enable Share system audio in the browser dialog.");track.enabled=!track.enabled;thovidUpdateControls();}
 function thovidSetAudioGain(kind,value){const gain=kind==="desktop"?thovidDesktopGainNode:thovidMicGainNode;if(gain&&thovidAudioContext)gain.gain.setTargetAtTime(Number(value)/100,thovidAudioContext.currentTime,.025);thovid$(kind==="desktop"?"live-desktop-volume-label":"live-mic-volume-label").textContent=value+"%";}
 function thovidRenderPreview(){
  const screenTrack=thovidScreenSource?.getVideoTracks()[0],camTrack=thovidCameraSource?.getVideoTracks()[0];
- if(!screenTrack&&!camTrack){thovidLiveStream=null;thovid$("live-preview").srcObject=null;thovid$("live-preview").style.display="none";thovid$("live-offline-placeholder").style.display="grid";thovidUpdateControls();return;}
- if(thovidDrawFrame)cancelAnimationFrame(thovidDrawFrame);
- if(thovidLiveStream)thovidLiveStream.getTracks().filter(t=>t.kind==="video").forEach(t=>t.stop());
+ if(!screenTrack&&!camTrack&&!thovidRecorder){thovidLiveStream=null;thovid$("live-preview").srcObject=null;thovid$("live-preview").style.display="none";thovid$("live-offline-placeholder").style.display="grid";thovidUpdateControls();return;}
+ const firstComposition=!thovidCanvas||!thovidLiveStream;
  const screenEl=thovid$("live-screen-source")||document.createElement("video");screenEl.id="live-screen-source";screenEl.muted=true;screenEl.playsInline=true;screenEl.autoplay=true;screenEl.style.display="none";if(!screenEl.isConnected)document.body.append(screenEl);
  const camEl=thovid$("live-camera-source")||document.createElement("video");camEl.id="live-camera-source";camEl.muted=true;camEl.playsInline=true;camEl.autoplay=true;camEl.style.display="none";if(!camEl.isConnected)document.body.append(camEl);
- screenEl.srcObject=thovidScreenSource;camEl.srcObject=thovidCameraSource;if(screenTrack)screenEl.play().catch(()=>{});if(camTrack)camEl.play().catch(()=>{});
- thovidCanvas=document.createElement("canvas");thovidCanvas.width=1280;thovidCanvas.height=720;thovidCanvasContext=thovidCanvas.getContext("2d");
- const paint=()=>{if(!thovidCanvasContext)return;const ctx=thovidCanvasContext;ctx.fillStyle="#000";ctx.fillRect(0,0,1280,720);
-  const activeScreen=thovidScreenSource?.getVideoTracks()[0],activeCamera=thovidCameraSource?.getVideoTracks()[0],primary=activeScreen?screenEl:camEl;
-  if(primary.readyState>=2&&primary.videoWidth){const scale=Math.min(1280/primary.videoWidth,720/primary.videoHeight),w=primary.videoWidth*scale,h=primary.videoHeight*scale;ctx.drawImage(primary,(1280-w)/2,(720-h)/2,w,h);}
-  if(activeScreen&&activeCamera&&activeCamera.enabled&&camEl.readyState>=2&&camEl.videoWidth){ctx.fillStyle="#111";ctx.fillRect(956,526,308,178);ctx.drawImage(camEl,960,530,300,170);}
-  thovidDrawFrame=requestAnimationFrame(paint);};
- paint();const composed=thovidCanvas.captureStream(24);const mixedAudioTrack=thovidRebuildAudioMix();if(mixedAudioTrack)composed.addTrack(mixedAudioTrack);thovidLiveStream=composed;
- thovid$("live-preview").srcObject=composed;thovid$("live-preview").style.display="block";thovid$("live-offline-placeholder").style.display="none";thovid$("live-preview").play().catch(()=>{});thovidUpdateControls();
+ if(screenEl.srcObject!==thovidScreenSource){screenEl.srcObject=thovidScreenSource;if(screenTrack)screenEl.play().catch(()=>{});}
+ if(camEl.srcObject!==thovidCameraSource){camEl.srcObject=thovidCameraSource;if(camTrack)camEl.play().catch(()=>{});}
+ if(firstComposition){
+  thovidCanvas=document.createElement("canvas");thovidCanvas.width=1280;thovidCanvas.height=720;thovidCanvasContext=thovidCanvas.getContext("2d");
+  const paint=()=>{if(!thovidCanvasContext)return;const ctx=thovidCanvasContext;ctx.fillStyle="#000";ctx.fillRect(0,0,1280,720);
+   const activeScreen=thovidScreenSource?.getVideoTracks()[0],activeCamera=thovidCameraSource?.getVideoTracks()[0],primary=activeScreen?screenEl:camEl;
+   if(primary.readyState>=2&&primary.videoWidth){const scale=Math.min(1280/primary.videoWidth,720/primary.videoHeight),w=primary.videoWidth*scale,h=primary.videoHeight*scale;ctx.drawImage(primary,(1280-w)/2,(720-h)/2,w,h);}
+   if(activeScreen&&activeCamera&&activeCamera.enabled&&camEl.readyState>=2&&camEl.videoWidth){ctx.fillStyle="#111";ctx.fillRect(956,526,308,178);ctx.drawImage(camEl,960,530,300,170);}
+   thovidDrawFrame=requestAnimationFrame(paint);};
+  paint();const composed=thovidCanvas.captureStream(24);const mixedAudioTrack=thovidRebuildAudioMix();if(mixedAudioTrack)composed.addTrack(mixedAudioTrack);thovidLiveStream=composed;
+ }else{thovidRebuildAudioMix();}
+ thovid$("live-preview").srcObject=thovidLiveStream;thovid$("live-preview").style.display="block";thovid$("live-offline-placeholder").style.display="none";thovid$("live-preview").play().catch(()=>{});thovidUpdateControls();
 }
-async function thovidEnableScreen(){if(thovidRecorder)return showMessage("Screen source cannot be changed while live.");if(!navigator.mediaDevices?.getDisplayMedia)return showMessage("Screen sharing needs HTTPS and a supported browser.");
+async function thovidEnableScreen(){
+ if(!navigator.mediaDevices?.getDisplayMedia)return showMessage("Screen sharing needs HTTPS and a supported browser.");
  try{
-  // Start/resume Web Audio directly from the Share Screen click, before the browser picker consumes the user gesture.
   const audioMixerReady=thovidPrepareAudioContext();
-  const audioResume=thovidAudioContext?.resume?.().catch(error=>{console.warn("Audio mixer resume before screen picker:",error);});
+  const audioResume=thovidAudioContext?.resume?.().catch(error=>console.warn("Audio mixer resume before screen picker:",error));
   const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:25},audio:true,systemAudio:"include",windowAudio:"system"});
   if(audioMixerReady&&audioResume)await audioResume;
   if(thovidAudioContext?.state==="suspended")await thovidAudioContext.resume().catch(error=>console.warn("Audio mixer resume after screen picker:",error));
-  thovidScreenSource=stream;const desktopAudio=stream.getAudioTracks().length>0;
-  console.info("ThoVid screen capture:",{audioTracks:stream.getAudioTracks().length,videoTracks:stream.getVideoTracks().length,displaySurface:stream.getVideoTracks()[0]?.getSettings?.().displaySurface,audioContextState:thovidAudioContext?.state});
-  stream.getVideoTracks()[0]?.addEventListener("ended",()=>{if(thovidRecorder)thovidEndStream();else{thovidScreenSource=null;thovidRenderPreview();}},{once:true});stream.getAudioTracks().forEach(track=>track.addEventListener("ended",()=>{thovidUpdateControls();thovidStatus("Desktop audio sharing ended. Video sharing is still active.",!!thovidRecorder);}));thovidLiveMode="screen";thovidRenderPreview();
-  thovidStatus(desktopAudio?"Screen and desktop audio ready. Adjust desktop and microphone volumes separately.":"Screen ready, but the browser supplied no audio track. In Chrome, choose Entire Screen and enable Share system audio, or choose a Chrome Tab and enable Share tab audio.");
- }
- catch(e){if(e.name!=="NotAllowedError")showMessage("Screen capture unavailable: "+e.message);}}
+  const screenTrack=stream.getVideoTracks()[0];
+  if(!screenTrack){stream.getTracks().forEach(track=>track.stop());throw new Error("The browser did not provide a screen video track.");}
+  const previousScreen=thovidScreenSource;thovidScreenSource=stream;
+  const desktopAudio=stream.getAudioTracks().length>0;
+  console.info("ThoVid screen capture:",{audioTracks:stream.getAudioTracks().length,videoTracks:stream.getVideoTracks().length,displaySurface:screenTrack.getSettings?.().displaySurface,audioContextState:thovidAudioContext?.state});
+  screenTrack.addEventListener("ended",()=>{if(thovidScreenSource!==stream)return;thovidScreenSource=null;thovidRenderPreview();if(!thovidCameraSource&&thovidRecorder)thovidEndStream();},{once:true});
+  stream.getAudioTracks().forEach(track=>track.addEventListener("ended",()=>{if(thovidScreenSource!==stream)return;thovidRenderPreview();thovidStatus("Desktop audio sharing ended. Screen video is still active.",!!thovidRecorder);}));
+  previousScreen?.getTracks().forEach(track=>{try{track.stop()}catch{}});
+  thovidLiveMode=thovidCameraSource?"screen-camera":"screen";thovidRenderPreview();
+  thovidStatus(desktopAudio?"Screen and desktop audio ready. Adjust desktop and microphone volumes separately.":"Screen ready, but the browser supplied no audio track. Choose Entire Screen and enable Share system audio, or choose a Chrome Tab and enable Share tab audio.",!!thovidRecorder);
+ }catch(e){if(e.name!=="NotAllowedError")showMessage("Screen capture unavailable: "+e.message);}
+}
 async function thovidEnableCamera(){if(!navigator.mediaDevices?.getUserMedia)return showMessage("Camera needs HTTPS and a supported browser.");
  try{thovidCameraSource=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:thovidCameraFacing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});thovidLiveMode=thovidScreenSource?"screen-camera":"camera";thovidRenderPreview();thovidStatus("Camera ready. You can flip it or turn it off anytime.");}
  catch(e){if(e.name!=="NotAllowedError")showMessage("Camera unavailable: "+e.message);}}
 async function thovidFlipCamera(){if(!thovidCameraSource||!navigator.mediaDevices?.getUserMedia)return;const next=thovidCameraFacing==="user"?"environment":"user";
  try{const replacement=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:next},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});const previous=thovidCameraSource;thovidCameraSource=replacement;thovidCameraFacing=next;const camEl=thovid$("live-camera-source");if(camEl){camEl.srcObject=replacement;await camEl.play().catch(()=>{});}previous?.getTracks().forEach(t=>{try{t.stop()}catch{}});thovidUpdateControls();thovidStatus(next==="environment"?"Rear camera selected.":"Front camera selected.",!!thovidRecorder);}
  catch(error){showMessage("Could not switch camera: "+(error.message||"Camera unavailable."));}}
-async function thovidEnableMic(){if(thovidRecorder)return showMessage("Enable microphone before going live, then mute/unmute anytime.");if(!navigator.mediaDevices?.getUserMedia)return showMessage("Microphone requires HTTPS.");
- try{thovidMicSource=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});thovidRenderPreview();thovidUpdateControls();thovidStatus("Microphone enabled. You can mute it anytime.");}
+async function thovidEnableMic(){if(!navigator.mediaDevices?.getUserMedia)return showMessage("Microphone requires HTTPS.");
+ try{thovidMicSource=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});thovidRenderPreview();thovidUpdateControls();thovidStatus(thovidRecorder?"Microphone enabled while live.":"Microphone enabled. You can mute it anytime.",!!thovidRecorder);}
  catch(e){if(e.name!=="NotAllowedError")showMessage("Microphone unavailable: "+e.message);}}
 function thovidToggleCamera(){const t=thovidCameraSource?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
 function thovidToggleMic(){const t=thovidMicSource?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
@@ -12829,7 +12837,7 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
  // the expensive server-side WebM-to-MP4 transcode on compatible browsers.
  const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
  thovidRecordedChunks=[];
- const recorderOptions={videoBitsPerSecond:1200000,audioBitsPerSecond:96000};if(mime)recorderOptions.mimeType=mime;
+ const recorderOptions={videoBitsPerSecond:1000000,audioBitsPerSecond:96000};if(mime)recorderOptions.mimeType=mime;
  thovidRecorder=new MediaRecorder(thovidLiveStream,recorderOptions);
  thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};
  thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);
