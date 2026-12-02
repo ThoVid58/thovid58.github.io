@@ -2198,14 +2198,17 @@ async function uploadToAvailableServer(form, onProgress) {
             lastError = error;
             console.error("ThoVid: upload server failed:", server, error.message);
             const permanentClientError = error.status >= 400 && error.status < 500 && ![408, 425, 429].includes(error.status);
-            // A 404 is a missing route: skip the old 90-second status wait and fail over.
+            // Once the whole recording has reached a server, keep checking that
+            // same upload. Sending the same large recording to another host while
+            // the first host is still encoding it wastes bandwidth and CPU.
             if (requestBodySent && !permanentClientError) {
                 if (onProgress) onProgress(100, server, "checking");
-                const confirmed = await checkCompletedUpload(server, 45000);
+                const confirmed = await checkCompletedUpload(server, 15 * 60 * 1000);
                 if (confirmed) {
                     console.log("ThoVid: recovered completed upload from status endpoint:", server);
                     return { data: confirmed, server };
                 }
+                console.warn("ThoVid: the first server did not confirm the upload; moving to the next host.");
             }
         }
     }
@@ -12826,7 +12829,7 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
  // the expensive server-side WebM-to-MP4 transcode on compatible browsers.
  const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
  thovidRecordedChunks=[];
- const recorderOptions={videoBitsPerSecond:1400000,audioBitsPerSecond:96000};if(mime)recorderOptions.mimeType=mime;
+ const recorderOptions={videoBitsPerSecond:1200000,audioBitsPerSecond:96000};if(mime)recorderOptions.mimeType=mime;
  thovidRecorder=new MediaRecorder(thovidLiveStream,recorderOptions);
  thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};
  thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);
@@ -12851,8 +12854,8 @@ async function thovidSaveRecording(){const recorder=thovidRecorder;thovidRecorde
  const result=await uploadToAvailableServer(form,(percent,server,stage)=>{thovid$("live-upload-progress-bar").style.width=Math.round(percent)+"%";const host=server?new URL(server).hostname:"server";thovid$("live-upload-text").textContent=stage==="processing"?"Recording sent to "+host+"; converting and saving on server...":stage==="checking"?"Checking whether "+host+" finished saving the recording...":stage==="complete"?"Recording saved successfully.":"Uploading recording to "+host+": "+Math.round(percent)+"%";});const data=result.data,serverBase=result.server.replace(/\/$/,""),fileId=data.fileId||"";if(!fileId&&!data.downloadUrl)throw new Error("No playable video URL returned.");
  const videoRef=push(ref(db,"videos"));await set(videoRef,{title:thovidLiveTitle||"Live stream",description:thovidLiveDescription||"Recorded live stream",thumbnail:thovidThumbnail||data.thumbnailPreviewUrl||"",thumbnailFileId:thovidThumbnail?"":data.thumbnailFileId||"",videoUrl:fileId?serverBase+"/stream/"+encodeURIComponent(fileId):data.downloadUrl,serverBase,driveFileId:fileId,driveUrl:data.driveUrl||"",previewUrl:data.previewUrl||"",premiumOnly:false,views:0,likes:0,dislikes:0,likedBy:{},dislikedBy:{},channelId:currentChannelId,ownerId:currentUser.uid,ownerEmail:currentUser.email||"",uploaded:new Date().toISOString(),publishedAt:Date.now(),scheduledAt:null,liveStream:true,liveStartedAt:thovidLiveStartedAt,endedAt:Date.now(),liveDurationMs:Math.max(0,Date.now()-thovidLiveStartedAt),sourceMode:thovidLiveMode});
  void thovidAiWakeAfterUpload();
- thovidStatus("Stream ended. Recording saved as a video.");thovid$("live-upload-progress-bar").style.width="100%";thovid$("live-upload-text").textContent="Recording uploaded successfully.";
- }catch(e){console.error(e);const link=document.createElement("a");link.href=url;link.download="ThoVid-"+(thovidLiveTitle||"Live").replace(/[^a-z0-9_-]/gi,"-")+".webm";document.body.append(link);link.click();link.remove();thovidStatus("Stream ended. Upload failed; backup recording downloaded. "+e.message);}
+ thovidStatus("Stream ended. Your recording is ready on ThoVid.");thovid$("live-upload-progress-bar").style.width="100%";thovid$("live-upload-text").textContent="Recording uploaded successfully.";
+ }catch(e){console.error(e);const link=document.createElement("a");link.href=url;link.download="ThoVid-"+(thovidLiveTitle||"Live").replace(/[^a-z0-9_-]/gi,"-")+( /mp4/i.test(blob.type)?".mp4":".webm");document.body.append(link);link.click();link.remove();thovidStatus("The recording could not be saved to ThoVid. A backup copy was downloaded. "+e.message);}
  finally{setTimeout(()=>URL.revokeObjectURL(url),60000);thovidLiveBusy=false;thovidUpdateControls();thovidLiveId=null;}}
 thovidDirectory();
 const thovidIncomingLive=new URLSearchParams(location.search).get("live");if(thovidIncomingLive){let attempts=0;const timer=setInterval(()=>{if(currentUser){clearInterval(timer);thovidOpenLive(thovidIncomingLive);}else if(++attempts>60)clearInterval(timer);},500);}
