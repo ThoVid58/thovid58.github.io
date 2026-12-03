@@ -7,7 +7,7 @@
 
 <title>ThoVid — Video Platform</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif;background:#fafafa;color:#111}body{max-width:900px;margin:auto;padding:10px}h1{margin:8px 0;text-align:center}h2{margin:12px 0 6px}h3{margin:6px 0}button{margin:3px;padding:7px 12px;cursor:pointer;border:1px solid #bbb;border-radius:0;background:#fff}button:hover{background:#f1f1f1}button:disabled{opacity:.55;cursor:not-allowed}input,textarea,select{margin:3px 0;padding:8px;border:1px solid #bbb;border-radius:0;font:inherit}textarea{resize:vertical}#auth,#app,#channel-view,#video-view,#mod-view,#ban-view,#user-area,#dashboard-view,#settings-view{display:none}header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}#user-area{align-items:center;justify-content:flex-end;flex-wrap:wrap}#site-message{display:none;padding:9px 11px;margin:7px 0;background:#f1f1f1;border:1px solid #ccc;border-radius:0}#site-box-container{position:fixed;inset:0;display:none;justify-content:center;align-items:center;background:#0005;z-index:70000;padding:12px}.site-box{background:#fff;width:420px;max-width:100%;padding:16px;border-radius:0;border:1px solid #ccc;box-shadow:0 5px 25px #0004}.site-box.upload-video-box{
+*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif;background:#fafafa;color:#111}body{width:100%;max-width:none;margin:0;padding:10px}h1{margin:8px 0;text-align:center}h2{margin:12px 0 6px}h3{margin:6px 0}button{margin:3px;padding:7px 12px;cursor:pointer;border:1px solid #bbb;border-radius:0;background:#fff}button:hover{background:#f1f1f1}button:disabled{opacity:.55;cursor:not-allowed}input,textarea,select{margin:3px 0;padding:8px;border:1px solid #bbb;border-radius:0;font:inherit}textarea{resize:vertical}#auth,#app,#channel-view,#video-view,#mod-view,#ban-view,#user-area,#dashboard-view,#settings-view{display:none}header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}#user-area{align-items:center;justify-content:flex-end;flex-wrap:wrap}#site-message{display:none;padding:9px 11px;margin:7px 0;background:#f1f1f1;border:1px solid #ccc;border-radius:0}#site-box-container{position:fixed;inset:0;display:none;justify-content:center;align-items:center;background:#0005;z-index:70000;padding:12px}.site-box{background:#fff;width:420px;max-width:100%;padding:16px;border-radius:0;border:1px solid #ccc;box-shadow:0 5px 25px #0004}.site-box.upload-video-box{
     transform:none;
     max-height:calc(100vh - 24px);
     max-height:calc(100dvh - 24px);
@@ -1264,6 +1264,17 @@ body.dark-mode .thovid-category-sidebar a.active{background:#34363a!important}
  .thovid-category-sidebar nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .thovid-category-sidebar a{border-right:1px solid #eee!important}
 }
+
+/* Full-width ThoVid layout with the brand above the left category guide */
+#thovid-brand{display:none!important}
+.home-page-layout{width:100%!important;grid-template-columns:220px minmax(0,1fr) 190px!important;gap:18px!important}
+.thovid-category-sidebar{width:220px!important;max-width:100%;position:sticky!important;top:10px!important}
+.thovid-sidebar-brand{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:14px 12px;border-bottom:1px solid #d5d5d5;font-size:23px;font-weight:700;line-height:1.1}
+.thovid-sidebar-brand img{width:48px;height:48px;object-fit:contain;flex:0 0 48px}
+.thovid-category-sidebar h3{padding:12px!important}
+body.dark-mode .thovid-sidebar-brand{border-color:#444}
+@media(max-width:900px){.home-page-layout{grid-template-columns:200px minmax(0,1fr)!important;gap:12px!important}.thovid-category-sidebar{width:200px!important}}
+@media(max-width:620px){.home-page-layout{grid-template-columns:1fr!important}.thovid-category-sidebar{width:100%!important;position:static!important}.thovid-sidebar-brand{justify-content:flex-start}}
 </style></head>
 <body>
 
@@ -1454,24 +1465,25 @@ body.dark-mode .thovid-category-sidebar a.active{background:#34363a!important}
 <section id="app" style="display:none">
 <div class="home-page-layout">
 <aside class="thovid-category-sidebar" aria-label="Best of ThoVid categories">
+<div class="thovid-sidebar-brand"><img src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png" alt="ThoVid logo"><span>ThoVid</span></div>
 <h3>Best of ThoVid</h3>
 <nav aria-label="Video categories">
-<a class="thovid-category-link" data-video-category="all" href="/catogrie=all">All</a>
-<a class="thovid-category-link" data-video-category="Entertainment" href="/catogrie=entertainment">Entertainment</a>
-<a class="thovid-category-link" data-video-category="Science" href="/catogrie=science">Science</a>
-<a class="thovid-category-link" data-video-category="Documentary" href="/catogrie=documentary">Documentary</a>
-<a class="thovid-category-link" data-video-category="Horror" href="/catogrie=horror">Horror</a>
-<a class="thovid-category-link" data-video-category="Gaming" href="/catogrie=gaming">Gaming</a>
-<a class="thovid-category-link" data-video-category="Education" href="/catogrie=education">Education</a>
-<a class="thovid-category-link" data-video-category="Music" href="/catogrie=music">Music</a>
-<a class="thovid-category-link" data-video-category="Sports" href="/catogrie=sports">Sports</a>
-<a class="thovid-category-link" data-video-category="News" href="/catogrie=news">News</a>
-<a class="thovid-category-link" data-video-category="Technology" href="/catogrie=technology">Technology</a>
-<a class="thovid-category-link" data-video-category="Comedy" href="/catogrie=comedy">Comedy</a>
-<a class="thovid-category-link" data-video-category="Animation" href="/catogrie=animation">Animation</a>
-<a class="thovid-category-link" data-video-category="Vlogs" href="/catogrie=vlogs">Vlogs</a>
-<a class="thovid-category-link" data-video-category="Tutorials" href="/catogrie=tutorials">Tutorials</a>
-<a class="thovid-category-link" data-video-category="Other" href="/catogrie=other">Other</a>
+<a class="thovid-category-link" data-video-category="all" href="/categories=all">All</a>
+<a class="thovid-category-link" data-video-category="Entertainment" href="/categories=entertainment">Entertainment</a>
+<a class="thovid-category-link" data-video-category="Science" href="/categories=science">Science</a>
+<a class="thovid-category-link" data-video-category="Documentary" href="/categories=documentary">Documentary</a>
+<a class="thovid-category-link" data-video-category="Horror" href="/categories=horror">Horror</a>
+<a class="thovid-category-link" data-video-category="Gaming" href="/categories=gaming">Gaming</a>
+<a class="thovid-category-link" data-video-category="Education" href="/categories=education">Education</a>
+<a class="thovid-category-link" data-video-category="Music" href="/categories=music">Music</a>
+<a class="thovid-category-link" data-video-category="Sports" href="/categories=sports">Sports</a>
+<a class="thovid-category-link" data-video-category="News" href="/categories=news">News</a>
+<a class="thovid-category-link" data-video-category="Technology" href="/categories=technology">Technology</a>
+<a class="thovid-category-link" data-video-category="Comedy" href="/categories=comedy">Comedy</a>
+<a class="thovid-category-link" data-video-category="Animation" href="/categories=animation">Animation</a>
+<a class="thovid-category-link" data-video-category="Vlogs" href="/categories=vlog">Vlogs</a>
+<a class="thovid-category-link" data-video-category="Tutorials" href="/categories=tutorials">Tutorials</a>
+<a class="thovid-category-link" data-video-category="Other" href="/categories=other">Other</a>
 </nav>
 </aside>
 <div class="home-main-column">
@@ -10232,13 +10244,13 @@ document.querySelector(".thovid-category-sidebar")?.addEventListener("click",eve
  const link=event.target.closest("a[data-video-category]");if(!link)return;
  event.preventDefault();
  const category=link.dataset.videoCategory||"all";
- const slug=category==="all"?"all":category.toLowerCase().replace(/[^a-z0-9]+/g,"-");
- thovidSetSimpleUrl("/catogrie="+slug,false,{thovidRoute:true,type:"category",category});
+ const slug=category==="all"?"all":(category==="Vlogs"?"vlog":category.toLowerCase().replace(/[^a-z0-9]+/g,"-"));
+ thovidSetSimpleUrl("/categories="+slug,false,{thovidRoute:true,type:"category",category});
  showCategoriesTab(category);
 });
 $("nav-home").onclick=showHomeTab;
 $("nav-channels").onclick=showChannelsTab;
-$("nav-categories").onclick=showCategoriesTab;
+$("nav-categories").onclick=()=>{thovidSetSimpleUrl("/categories=all",false,{thovidRoute:true,type:"category",category:"all"});showCategoriesTab("all");};
 $("channel-directory-search-btn").onclick=searchChannelDirectory;
 $("channel-directory-search").addEventListener("keydown",e=>{if(e.key==="Enter")searchChannelDirectory()});
 $("search-mode").addEventListener("change",()=>{
@@ -11276,8 +11288,8 @@ thovidReadIncomingRoute=function(){
  const rawPath=params.get("route")||location.pathname||"/";
  let path=rawPath;
  try{path=decodeURIComponent(rawPath)}catch(routeDecodeError){console.warn("ThoVid route decode:",routeDecodeError);}
- const categoryMatch=path.match(/^\/(?:catogrie|category)=([^/]+)\/?$/);
- if(categoryMatch){let slug=categoryMatch[1].toLowerCase();const aliases={"doucmenty":"documentary","documentry":"documentary"};slug=aliases[slug]||slug;const category=slug==="all"?"all":slug.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());return {type:"category",category};}
+ const categoryMatch=path.match(/^\/(?:categories|catogrie|category)=([^/]+)\/?$/);
+ if(categoryMatch){let slug=categoryMatch[1].toLowerCase();const aliases={"doucmenty":"documentary","documentry":"documentary","vlog":"vlogs"};slug=aliases[slug]||slug;const category=slug==="all"?"all":slug==="vlogs"?"Vlogs":slug.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());return {type:"category",category};}
  let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
  if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
  m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
