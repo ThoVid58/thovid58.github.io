@@ -1266,7 +1266,7 @@ body.dark-mode .thovid-category-sidebar a.active{background:#34363a!important}
 }
 
 /* Full-width ThoVid layout with the brand above the left category guide */
-#thovid-brand{display:none!important}
+#thovid-brand{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;margin:0 auto 0 0!important;padding:0!important;font-size:25px!important;white-space:nowrap}
 .home-page-layout{width:100%!important;grid-template-columns:220px minmax(0,1fr) 190px!important;gap:18px!important}
 .thovid-category-sidebar{width:220px!important;max-width:100%;position:sticky!important;top:10px!important}
 .thovid-sidebar-brand{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:14px 12px;border-bottom:1px solid #d5d5d5;font-size:23px;font-weight:700;line-height:1.1}
@@ -1275,6 +1275,27 @@ body.dark-mode .thovid-category-sidebar a.active{background:#34363a!important}
 body.dark-mode .thovid-sidebar-brand{border-color:#444}
 @media(max-width:900px){.home-page-layout{grid-template-columns:200px minmax(0,1fr)!important;gap:12px!important}.thovid-category-sidebar{width:200px!important}}
 @media(max-width:620px){.home-page-layout{grid-template-columns:1fr!important}.thovid-category-sidebar{width:100%!important;position:static!important}.thovid-sidebar-brand{justify-content:flex-start}}
+
+/* Header alignment: ThoVid brand left, account controls right */
+header{width:100%;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important}
+#thovid-brand{order:0!important;flex:0 0 auto!important}
+#user-area{order:1!important;margin-left:auto!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;flex:1 1 auto!important}
+#moderation-btn,#admin-open-btn,#my-channel-btn,#profile-menu-wrap,#settings-shortcut,#logout{flex:0 0 auto}
+#thovid-logo{width:46px!important;height:46px!important}
+#nav-categories{display:none!important}
+/* Slightly more compact video cards and thumbnails */
+#recommendations{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important}
+#recommendations .video{padding:5px!important}
+#recommendations .video-title{font-size:.94em!important;line-height:1.2!important}
+#recommendations .video-meta{font-size:.76em!important;gap:6px!important;margin-top:5px!important}
+#recommendations .thumbnail{margin:0!important}
+@media(max-width:900px){#recommendations{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media(max-width:650px){
+ header{align-items:flex-start!important;flex-wrap:wrap!important}
+ #thovid-brand{margin-right:auto!important}
+ #user-area{width:100%;justify-content:flex-end!important}
+ #recommendations{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
 </style></head>
 <body>
 
@@ -1318,7 +1339,6 @@ body.dark-mode .thovid-sidebar-brand{border-color:#444}
 <nav id="main-navigation" aria-label="Main navigation">
 <button type="button" class="main-tab active" id="nav-home">Home</button>
 <button type="button" class="main-tab" id="nav-channels" style="display:none" aria-hidden="true" tabindex="-1">Channels</button>
-<button type="button" class="main-tab" id="nav-categories">Categories</button>
 <button type="button" class="main-tab" id="games-link" style="display:none" aria-hidden="true" tabindex="-1">Games</button>
 <button type="button" class="main-tab" id="nav-forums">Forums</button>
 <button type="button" class="main-tab" id="nav-whats-new">What's New</button>
@@ -1465,7 +1485,6 @@ body.dark-mode .thovid-sidebar-brand{border-color:#444}
 <section id="app" style="display:none">
 <div class="home-page-layout">
 <aside class="thovid-category-sidebar" aria-label="Best of ThoVid categories">
-<div class="thovid-sidebar-brand"><img src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png" alt="ThoVid logo"><span>ThoVid</span></div>
 <h3>Best of ThoVid</h3>
 <nav aria-label="Video categories">
 <a class="thovid-category-link" data-video-category="all" href="/categories=all">All</a>
