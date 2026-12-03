@@ -12843,12 +12843,17 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
    if(thovidThumbnail){const preview=thovid$("live-thumbnail-preview");preview.src=thovidThumbnail;preview.style.display="block";}
   }
   await thovidConnectPublisher();
- // Prefer native H.264/AAC MP4 when this browser can record it. This avoids
- // the expensive server-side WebM-to-MP4 transcode on compatible browsers.
- const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+ // Save VIDEO ONLY. The live WebRTC broadcast keeps its audio, but the
+ // archived ThoVid recording must never contain microphone or desktop audio.
+ // Use a separate MediaStream containing only the live video track(s).
+ const recordingVideoTracks=thovidLiveStream?.getVideoTracks().filter(track=>track.readyState==="live")||[];
+ if(!recordingVideoTracks.length)throw new Error("The livestream has no active video track to record.");
+ const thovidRecordingStream=new MediaStream(recordingVideoTracks);
+ // Video-only MIME types prevent an audio stream from being added to the file.
+ const mime=["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
  thovidRecordedChunks=[];
- const recorderOptions={videoBitsPerSecond:1000000,audioBitsPerSecond:96000};if(mime)recorderOptions.mimeType=mime;
- thovidRecorder=new MediaRecorder(thovidLiveStream,recorderOptions);
+ const recorderOptions={videoBitsPerSecond:1000000};if(mime)recorderOptions.mimeType=mime;
+ thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
  thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};
  thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);
  thovidRecorder.start(1000);thovidLiveStartedAt=Date.now();
