@@ -577,7 +577,7 @@ body:has(#channel-view[style*="display: block"]) #profile-menu{display:none!impo
 @media(max-width:650px){#site-legal-links,#site-legal-links-footer{gap:12px;font-size:12px}}
 
 /* Homepage right sidebar */
-.home-page-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:18px;align-items:start}
+.home-page-layout{display:grid;grid-template-columns:180px minmax(0,1fr) 170px;gap:14px;align-items:start}
 .home-main-column{min-width:0}
 .home-sidebar{min-width:0;display:flex;flex-direction:column;gap:14px}
 .home-sidebar-ad{min-height:170px;border:1px solid #ccc;background:#f1f1f1;padding:10px;display:flex;flex-direction:column}
@@ -11171,8 +11171,8 @@ thovidReadIncomingRoute=function(){
  const rawPath=params.get("route")||location.pathname||"/";
  let path=rawPath;
  try{path=decodeURIComponent(rawPath)}catch(routeDecodeError){console.warn("ThoVid route decode:",routeDecodeError);}
- let m=path.match(/^\/(?:catogrie|category)=([^/]+)\/?$/);
- if(m){let slug=m[1].toLowerCase();const aliases={"doucmenty":"documentary","documentry":"documentary"};slug=aliases[slug]||slug;const category=slug==="all"?"all":slug.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());return {type:"category",category};}
+ const categoryMatch=path.match(/^\/(?:catogrie|category)=([^/]+)\/?$/);
+ if(categoryMatch){let slug=categoryMatch[1].toLowerCase();const aliases={"doucmenty":"documentary","documentry":"documentary"};slug=aliases[slug]||slug;const category=slug==="all"?"all":slug.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());return {type:"category",category};}
  let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
  if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
  m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
