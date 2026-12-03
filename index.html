@@ -580,9 +580,9 @@ body:has(#channel-view[style*="display: block"]) #profile-menu{display:none!impo
 .home-page-layout{display:grid;grid-template-columns:180px minmax(0,1fr) 170px;gap:14px;align-items:start}
 .home-main-column{min-width:0}
 .home-sidebar{min-width:0;display:flex;flex-direction:column;gap:14px}
-.home-sidebar-ad{min-height:170px;border:1px solid #ccc;background:#f1f1f1;padding:10px;display:flex;flex-direction:column}
-.home-sidebar-ad-label{font-size:11px;color:#777;text-align:right;text-transform:uppercase;letter-spacing:.5px}
-.home-sidebar-ad-content{flex:1;display:grid;place-items:center;color:#777;font-size:13px}
+
+
+
 .home-sidebar-links{border:1px solid #ddd;background:#fff;padding:10px}
 .home-sidebar-links h3{margin:0 0 8px;font-size:15px}
 .home-sidebar-links a{display:block;color:#065fd4;text-decoration:none;padding:7px 0;border-top:1px solid #eee;font-size:14px}
@@ -591,10 +591,10 @@ body:has(#channel-view[style*="display: block"]) #profile-menu{display:none!impo
 #popular-month-section h2{font-size:17px;margin:0 0 7px}
 #popular-month-section .video{display:block}
 #popular-month-section .thumbnail{width:100%;height:auto;aspect-ratio:16/9}
-body.dark-mode .home-sidebar-ad{background:#202124;border-color:#444;color:#eee}
+body.dark-mode 
 body.dark-mode .home-sidebar-links,body.dark-mode #popular-month-section{background:#202124;border-color:#444;color:#eee}
 body.dark-mode .home-sidebar-links a{border-color:#444}
-@media(max-width:760px){.home-page-layout{grid-template-columns:1fr}.home-sidebar{display:grid;grid-template-columns:1fr 1fr;align-items:start}.home-sidebar-ad{min-height:140px}#popular-month-section{grid-column:1/-1}}
+@media(max-width:760px){.home-page-layout{grid-template-columns:1fr}.home-sidebar{display:grid;grid-template-columns:1fr 1fr;align-items:start}#popular-month-section{grid-column:1/-1}}
 @media(max-width:480px){.home-sidebar{grid-template-columns:1fr}}
 
 
@@ -2433,20 +2433,6 @@ try{
 }
 const db=getDatabase(firebaseApp);
 
-// Live-editable sidebar ad text. Update siteContent/homeSidebarAd in Firebase
-// Realtime Database and every open ThoVid page will receive the change.
-const sidebarAdLabel=document.getElementById("home-sidebar-ad-label");
-const sidebarAdContent=document.getElementById("home-sidebar-ad-content");
-if(sidebarAdLabel&&sidebarAdContent){
-    onValue(ref(db,"siteContent/homeSidebarAd"),snapshot=>{
-        const ad=snapshot.val();
-        if(!ad||typeof ad!=="object")return;
-        if(typeof ad.label==="string")sidebarAdLabel.textContent=ad.label;
-        if(typeof ad.content==="string")sidebarAdContent.textContent=ad.content;
-    },error=>{
-        console.error("Could not load live sidebar ad text:",error);
-    });
-}
 // Realtime global timer. Firebase onValue broadcasts admin changes to every
 // connected client without a page refresh. The banner is only visible on Home.
 let globalTimerInterval=null;
@@ -4199,8 +4185,6 @@ function updatePremiumPresentation(){
     // Fail closed while a signed-in account's Premium status is still being checked.
     // This prevents active Premium members from briefly seeing ads during login.
     const hideAds=!!currentUser&&(!premiumStatusKnown||isPremium);
-    const ad=$("home-sidebar-ad");
-    if(ad)ad.style.display=hideAds?"none":"";
     document.querySelectorAll(".home-ad-rail").forEach(rail=>{
         rail.style.display=hideAds?"none":"";
     });
@@ -10249,7 +10233,7 @@ $("games-view").style.display="block";
 
 function restoreCurrentMainTab(){
  const active=document.querySelector("#main-navigation .main-tab.active")?.id;
- if(active==="nav-categories")showCategoriesTab();
+ if(document.body.classList.contains("category-page-active"))showCategoriesTab(activeVideoCategory||"all");
  else if(active==="nav-channels")showChannelsTab();
  else showHomeTab();
 }
@@ -10322,7 +10306,7 @@ document.querySelector(".thovid-category-sidebar")?.addEventListener("click",eve
 });
 $("nav-home").onclick=showHomeTab;
 $("nav-channels").onclick=showChannelsTab;
-$("nav-categories").onclick=()=>{thovidSetSimpleUrl("/categories=all",false,{thovidRoute:true,type:"category",category:"all"});showCategoriesTab("all");};
+
 $("channel-directory-search-btn").onclick=searchChannelDirectory;
 $("channel-directory-search").addEventListener("keydown",e=>{if(e.key==="Enter")searchChannelDirectory()});
 $("search-mode").addEventListener("change",()=>{
@@ -10592,7 +10576,7 @@ async function showCategoryVideos(category){
                 videoPublishedTimestamp(b[1]) - videoPublishedTimestamp(a[1])
             );
 
-        if(categoryRequest!==categoryRequestToken || !$("nav-categories").classList.contains("active"))return;
+        if(categoryRequest!==categoryRequestToken || !document.body.classList.contains("category-page-active"))return;
         const output = $("recommendations");
         output.innerHTML = "";
         if(!matching.length){
