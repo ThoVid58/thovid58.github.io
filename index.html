@@ -1255,15 +1255,17 @@ body.dark-mode .thovid-category-sidebar a.active{background:#34363a!important}
 }
 #recommendations{min-width:0}
 @media(max-width:900px){
- .home-page-layout{grid-template-columns:185px minmax(0,1fr)!important;gap:12px!important}
- .home-page-layout>.home-sidebar{display:none!important}
+ .home-page-layout{grid-template-columns:185px minmax(0,1fr) 170px!important;gap:12px!important}
+ .home-page-layout>.home-sidebar{display:block!important}
 }
-@media(max-width:620px){
- .home-page-layout{grid-template-columns:1fr!important}
+@media(max-width:760px){
+ .home-page-layout{grid-template-columns:185px minmax(0,1fr)!important;gap:12px!important}
+ .home-page-layout>.home-sidebar{display:block!important;grid-column:2!important}
  .thovid-category-sidebar{position:static!important;top:auto!important}
  .thovid-category-sidebar nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .thovid-category-sidebar a{border-right:1px solid #eee!important}
 }
+@media(max-width:620px){.home-page-layout{grid-template-columns:1fr!important}.home-page-layout>.home-sidebar{grid-column:1!important}}
 
 /* Full-width ThoVid layout with the brand above the left category guide */
 #thovid-brand{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;margin:0 auto 0 0!important;padding:0!important;font-size:25px!important;white-space:nowrap}
@@ -1284,7 +1286,7 @@ header{width:100%;display:flex!important;align-items:center!important;justify-co
 #thovid-logo{width:46px!important;height:46px!important}
 #nav-categories{display:none!important}
 /* Slightly more compact video cards and thumbnails */
-#recommendations{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important}
+#recommendations{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
 #recommendations .video{padding:5px!important}
 #recommendations .video-title{font-size:.94em!important;line-height:1.2!important}
 #recommendations .video-meta{font-size:.76em!important;gap:6px!important;margin-top:5px!important}
@@ -1296,6 +1298,21 @@ header{width:100%;display:flex!important;align-items:center!important;justify-co
  #user-area{width:100%;justify-content:flex-end!important}
  #recommendations{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+/* Four-column recommendations, visible right rail and Popular Music section */
+#recommendations{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#popular-music-section{display:block;margin:18px 0 0;padding:12px;border:1px solid #ddd;background:#fff}
+#popular-music-section h2{margin:0 0 6px;font-size:20px}
+#popular-music-section .popular-section-description{margin:0 0 10px;color:#666;font-size:13px}
+#popular-music-videos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#popular-music-videos .video{display:block;min-width:0;margin:0;padding:5px}
+#popular-music-videos .thumbnail{width:100%;height:auto;aspect-ratio:16/9}
+#popular-music-videos .video-title{font-size:.94em;line-height:1.2;white-space:normal}
+.home-sidebar{display:block!important;min-width:0}
+#popular-month-section{display:block!important;visibility:visible!important}
+body.dark-mode #popular-music-section{background:#202124;border-color:#444;color:#eee}
+@media(max-width:900px){#recommendations,#popular-music-videos{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:650px){#recommendations,#popular-music-videos{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 </style></head>
 <body>
 
@@ -1544,6 +1561,7 @@ header{width:100%;display:flex!important;align-items:center!important;justify-co
 </section>
 <h2 id="recommended-heading">Recommended Videos</h2>
 <div id="recommendations"></div>
+<section id="popular-music-section" class="popular-home-section"><h2>Popular Music</h2><p class="popular-section-description">Popular music videos on ThoVid.</p><div id="popular-music-videos" class="popular-music-grid"></div></section>
 </div>
 <aside class="home-sidebar" aria-label="ThoVid sidebar">
 
@@ -6500,10 +6518,12 @@ function loadVideos(){
                 }
             }
             loadPopularThisMonth(videos,channels,safeSearch);
+            loadPopularMusic(videos,channels,safeSearch);
         },
         error=>{
             $("recommendations").innerHTML='<p class="empty">Could not load videos.</p>';
             $("popular-month-videos").innerHTML='<p class="empty">Popular videos could not be loaded.</p>';
+            $("popular-music-videos").innerHTML='<p class="empty">Popular music could not be loaded.</p>';
             console.error("ThoVid recommendations:",error);
         }
     );
@@ -6573,6 +6593,39 @@ function loadPopularThisMonth(videos,channels,safeSearch=false){
         console.error("Popular This Month error:",error);
         container.innerHTML='<p class="empty">Popular videos could not be loaded. Please try again later.</p>';
     }
+}
+
+function loadPopularMusic(videos,channels,safeSearch=false){
+    const container=document.getElementById("popular-music-videos");
+    if(!container)return;
+    container.replaceChildren();
+    try{
+        const channelData=channels&&typeof channels==="object"?channels:{};
+        const entries=videos&&typeof videos==="object"&&!Array.isArray(videos)?Object.entries(videos):[];
+        const rows=entries.filter(([id,v])=>{
+            if(!id||!v||typeof v!=="object"||Array.isArray(v))return false;
+            try{
+                const category=String(v.videoType||v.category||"").trim().toLowerCase();
+                if(category!=="music")return false;
+                if(v.terminated)return false;
+                if(safeSearch&&videoHasModerationWarning(v))return false;
+                if(v.banned&&banIsActive(v.ban))return false;
+                const scheduledAt=Number(v.scheduledAt||0);
+                if(scheduledAt>0&&scheduledAt>Date.now())return false;
+                if(channelIsUnavailable(channelData[v.channelId]))return false;
+                return true;
+            }catch(error){console.warn("Skipping invalid Popular Music video:",id,error);return false;}
+        }).sort((a,b)=>{
+            const score=v=>(Number(v?.views)||0)+(Number(v?.likes)||0)*3;
+            return score(b[1])-score(a[1]);
+        }).slice(0,8);
+        if(!rows.length){container.innerHTML='<p class="empty">No music videos available yet.</p>';return;}
+        rows.forEach(([id,v])=>{
+            try{const element=createVideoElement(v,id);if(element)container.appendChild(element);}
+            catch(error){console.warn("Could not display Popular Music video:",id,error);}
+        });
+        if(!container.children.length)container.innerHTML='<p class="empty">Popular music could not be displayed.</p>';
+    }catch(error){console.error("Popular Music error:",error);container.innerHTML='<p class="empty">Popular music could not be loaded.</p>';}
 }
 
 function thovidRelativeTime(timestamp){
