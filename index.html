@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
-<script id="aclib" type="text/javascript" src="//acscdn.com/script/aclib.js"></script>
 
 <title>ThoVid — Video Platform</title>
 <style>
@@ -576,17 +575,6 @@ body.dark-mode #channel-directory-results .directory-description{color:#bbb}
 body:has(#video-view[style*="display: block"]) #profile-menu,
 body:has(#channel-view[style*="display: block"]) #profile-menu{display:none!important}
 @media(max-width:650px){#site-legal-links,#site-legal-links-footer{gap:12px;font-size:12px}}
-
-/* Four outlined Adcash display boxes in the empty left/right margins of the home page. */
-#app{position:relative}
-.home-ad-rail{position:absolute;top:10px;display:flex;flex-direction:column;gap:12px;width:302px;z-index:5;pointer-events:auto}
-.home-ad-rail-left{left:calc((900px - 100vw)/2 + 8px)}
-.home-ad-rail-right{right:calc((900px - 100vw)/2 + 8px)}
-.home-display-ad-box{position:relative;width:302px;height:252px;flex:0 0 252px;box-sizing:border-box;border:1px solid #999;background:#fff;overflow:hidden;padding:0}
-.home-display-ad-label{position:absolute;top:3px;right:5px;z-index:2;background:#fff;color:#777;font-size:10px;line-height:1;padding:2px 3px}
-.home-display-ad-content{width:300px;height:250px;display:block;overflow:hidden}
-body.dark-mode .home-display-ad-box{background:#202124;border-color:#777}
-@media(max-width:1100px){.home-ad-rail{display:none}}
 
 /* Homepage right sidebar */
 .home-page-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:18px;align-items:start}
@@ -1362,15 +1350,28 @@ body.dark-mode #thovid-continue-watching,body.dark-mode .thovid-continue-card{ba
 </section>
 
 <section id="app" style="display:none">
-<div class="home-ad-rail home-ad-rail-left" aria-label="Advertisements">
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511530" class="home-display-ad-content" data-thovid-ad-zone="12511530"></div></div>
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511538" class="home-display-ad-content" data-thovid-ad-zone="12511538"></div></div>
-</div>
-<div class="home-ad-rail home-ad-rail-right" aria-label="Advertisements">
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511546" class="home-display-ad-content" data-thovid-ad-zone="12511546"></div></div>
-<div class="home-display-ad-box"><span class="home-display-ad-label">Ad</span><div id="thovid-display-ad-12511554" class="home-display-ad-content" data-thovid-ad-zone="12511554"></div></div>
-</div>
 <div class="home-page-layout">
+<aside class="thovid-category-sidebar" aria-label="Best of ThoVid categories">
+<h3>Best of ThoVid</h3>
+<nav aria-label="Video categories">
+<a class="thovid-category-link" data-video-category="all" href="/catogrie=all">All</a>
+<a class="thovid-category-link" data-video-category="Entertainment" href="/catogrie=entertainment">Entertainment</a>
+<a class="thovid-category-link" data-video-category="Science" href="/catogrie=science">Science</a>
+<a class="thovid-category-link" data-video-category="Documentary" href="/catogrie=documentary">Documentary</a>
+<a class="thovid-category-link" data-video-category="Horror" href="/catogrie=horror">Horror</a>
+<a class="thovid-category-link" data-video-category="Gaming" href="/catogrie=gaming">Gaming</a>
+<a class="thovid-category-link" data-video-category="Education" href="/catogrie=education">Education</a>
+<a class="thovid-category-link" data-video-category="Music" href="/catogrie=music">Music</a>
+<a class="thovid-category-link" data-video-category="Sports" href="/catogrie=sports">Sports</a>
+<a class="thovid-category-link" data-video-category="News" href="/catogrie=news">News</a>
+<a class="thovid-category-link" data-video-category="Technology" href="/catogrie=technology">Technology</a>
+<a class="thovid-category-link" data-video-category="Comedy" href="/catogrie=comedy">Comedy</a>
+<a class="thovid-category-link" data-video-category="Animation" href="/catogrie=animation">Animation</a>
+<a class="thovid-category-link" data-video-category="Vlogs" href="/catogrie=vlogs">Vlogs</a>
+<a class="thovid-category-link" data-video-category="Tutorials" href="/catogrie=tutorials">Tutorials</a>
+<a class="thovid-category-link" data-video-category="Other" href="/catogrie=other">Other</a>
+</nav>
+</aside>
 <div class="home-main-column">
 <div id="channel-info">Loading channel...</div>
 <div id="creator-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button id="live-stream-btn" type="button">Live stream</button></div>
@@ -3005,45 +3006,7 @@ const menu=$("profile-menu");
 if(menu)menu.style.display="none"
 }
 
-let thoVidDisplayAdRetryTimer=null;
-let thoVidDisplayAdRetryCount=0;
-function initThoVidDisplayAds(){
-    const app=document.getElementById("app");
-    if(!app||getComputedStyle(app).display==="none")return;
-    if(typeof currentUser!=="undefined"&&currentUser&&(!premiumStatusKnown||isPremium))return;
-    const sdk=window.aclib;
-    if(!sdk||typeof sdk.runBanner!=="function"){
-        // The Adcash library can arrive after the app becomes visible. Retry
-        // instead of silently abandoning every empty ad slot on first load.
-        if(!thoVidDisplayAdRetryTimer&&thoVidDisplayAdRetryCount<60){
-            thoVidDisplayAdRetryTimer=setTimeout(()=>{
-                thoVidDisplayAdRetryTimer=null;
-                thoVidDisplayAdRetryCount++;
-                initThoVidDisplayAds();
-            },500);
-        }else if(thoVidDisplayAdRetryCount===60){
-            console.warn("ThoVid display ads: Adcash library did not load. Check acscdn.com, ad blockers, and the browser Network tab.");
-            thoVidDisplayAdRetryCount++;
-        }
-        return;
-    }
-    if(thoVidDisplayAdRetryTimer){clearTimeout(thoVidDisplayAdRetryTimer);thoVidDisplayAdRetryTimer=null;}
-    thoVidDisplayAdRetryCount=0;
-    document.querySelectorAll(".home-display-ad-content[data-thovid-ad-zone]").forEach(slot=>{
-        if(slot.dataset.thovidAdStarted==="1")return;
-        const zone=String(slot.dataset.thovidAdZone||"");
-        if(!/^\d+$/.test(zone)||!slot.id)return;
-        slot.dataset.thovidAdStarted="1";
-        try{
-            // Adcash requires renderIn to be a CSS querySelector when targeting
-            // a specific banner container.
-            sdk.runBanner({zoneId:zone,renderIn:"#"+slot.id});
-        }catch(error){
-            delete slot.dataset.thovidAdStarted;
-            console.warn("ThoVid display ad failed to initialize for zone "+zone,error);
-        }
-    });
-}
+function initThoVidDisplayAds(){}
 function showApp(){
 const forumView=$("forums-view");if(forumView)forumView.style.display="none";
 if(typeof thovidForumUnsub!=="undefined"&&thovidForumUnsub){try{thovidForumUnsub();}catch(e){}thovidForumUnsub=null;}
@@ -10164,6 +10127,14 @@ $("category-view-controls").style.display="flex";
 const selected = activeVideoCategory || "all";
 showCategoryVideos(selected);
 }
+document.querySelector(".thovid-category-sidebar")?.addEventListener("click",event=>{
+ const link=event.target.closest("a[data-video-category]");if(!link)return;
+ event.preventDefault();
+ const category=link.dataset.videoCategory||"all";
+ const slug=category==="all"?"all":category.toLowerCase().replace(/[^a-z0-9]+/g,"-");
+ thovidSetSimpleUrl("/catogrie="+slug,false,{thovidRoute:true,type:"category",category});
+ showCategoriesTab();showCategoryVideos(category);
+});
 $("nav-home").onclick=showHomeTab;
 $("nav-channels").onclick=showChannelsTab;
 $("nav-categories").onclick=showCategoriesTab;
@@ -11200,6 +11171,8 @@ thovidReadIncomingRoute=function(){
  const rawPath=params.get("route")||location.pathname||"/";
  let path=rawPath;
  try{path=decodeURIComponent(rawPath)}catch(routeDecodeError){console.warn("ThoVid route decode:",routeDecodeError);}
+ let m=path.match(/^\/(?:catogrie|category)=([^/]+)\/?$/);
+ if(m){let slug=m[1].toLowerCase();const aliases={"doucmenty":"documentary","documentry":"documentary"};slug=aliases[slug]||slug;const category=slug==="all"?"all":slug.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());return {type:"category",category};}
  let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
  if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
  m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
@@ -11250,6 +11223,7 @@ thovidOpenIncomingRoute=async function(){
   if(route.type==="live"){if(!currentUser){openAuthDialog("login");return;}thovidOpenLive(route.id||null);return;}
   if(route.type==="games"){if(!currentUser){openAuthDialog("login");return;}await thovidOldOpenGames();return;}
   if(route.type==="premium"){if(!currentUser){openAuthDialog("login");return;}await thovidOldOpenPremium();return;}
+  if(route.type==="category"){showApp();showCategoriesTab();showCategoryVideos(route.category||"all");return;}
   if(route.type==="channels"){showApp();thovidOldShowChannels();return;}
   if(route.type==="categories"){showApp();thovidOldShowCategories();return;}
   if(route.type==="studios"){if(!currentUser){openAuthDialog("login");return;}await openDashboard();if(route.tab)openStudioPage(route.tab);return;}
@@ -13222,6 +13196,14 @@ addContinueSection();paintContinue();searchSuggest();
   }catch(e){console.warn("Advanced analytics:",e);showMessage("Advanced analytics could not fully load: "+e.message)}
  };
 })();
+
+// ThoVid is currently ad-free: never request or display video pre-roll ads.
+setupThoVidPreRoll=async function(player){
+ if(!player)return;
+ player.playsInline=true;
+ player.controls=true;
+ player.setAttribute("controls","");
+};
 </script>
 
 <div style="margin-top:25px;width:45%;">
