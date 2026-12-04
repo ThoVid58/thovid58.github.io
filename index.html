@@ -10197,7 +10197,8 @@ async function loadGames(){
     const list=$("games-list");if(!list)return;
     list.innerHTML='<p class="empty">Loading games...</p>';
     try{
-        const snap=await get(ref(db,"games")), games=snap.val()||{};
+        const [gamesSnap,channelsSnap]=await Promise.all([get(ref(db,"games")),get(ref(db,"channels"))]);
+        const games=gamesSnap.val()||{},channels=channelsSnap.val()||{};
         const entries=Object.entries(games).filter(([,g])=>g&&g.status!=="hidden"&&g.status!=="removed");
         list.replaceChildren();
         if(!entries.length){list.innerHTML='<p class="empty">No games have been published yet.</p>';return;}
@@ -10205,10 +10206,17 @@ async function loadGames(){
             const card=document.createElement("div");card.className="game-card";card.style.cssText="border:1px solid #ddd;background:#fff;padding:10px;min-width:0";
             const img=document.createElement("img");img.src=game.thumbnail||NO_PROFILE;img.alt=(game.title||game.name||"Game")+" thumbnail";img.style.cssText="width:100%;aspect-ratio:16/9;object-fit:cover;display:block";img.onerror=()=>{img.src=NO_PROFILE;};
             const title=document.createElement("h3");title.textContent=game.title||game.name||"Untitled game";
-            const description=document.createElement("p");description.textContent=game.description||"";description.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";
-            const meta=document.createElement("p");meta.style.color="#666";meta.textContent=(game.creatorName||"ThoVid creator")+" · "+(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
+            const description=document.createElement("p");description.textContent=game.description||"";description.title=game.description||"";description.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;text-overflow:ellipsis;min-height:3.9em;line-height:1.3em";
+            const channelEntry=Object.entries(channels).find(([channelId,c])=>channelId===String(game.channelId||"")||(c&&c.ownerId===game.ownerId));
+            const channelId=String(game.channelId||(channelEntry&&channelEntry[0])||"");
+            const channel=channelId?channels[channelId]:null;
+            const channelName=String(game.channelName||channel?.name||"ThoVid creator").trim()||"ThoVid creator";
+            const creator=document.createElement("p");creator.style.cssText="margin:5px 0;color:#555;font-size:13px";
+            if(channelId){const link=document.createElement("a");link.href="/channel="+encodeURIComponent(channelId);link.textContent=channelName;link.style.cssText="color:#065fd4;text-decoration:none;font-weight:bold";link.onclick=e=>{e.preventDefault();openChannel(channelId)};creator.append("By ",link);}
+            else creator.textContent="By "+channelName;
+            const meta=document.createElement("p");meta.style.cssText="margin:4px 0 8px;color:#666;font-size:12px";meta.textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
             const play=document.createElement("button");play.type="button";play.textContent="Play";play.onclick=()=>openGame(id,game);
-            card.append(img,title,description,meta,play);
+            card.append(img,title,description,creator,meta,play);
             if(isGameAdmin()){const del=document.createElement("button");del.textContent="Hide";del.style.marginLeft="6px";del.onclick=async()=>{try{await update(ref(db,"games/"+id),{status:"hidden"});await loadGames();}catch(e){showMessage("Could not hide game: "+e.message);}};card.appendChild(del);}
             list.appendChild(card);
         });
