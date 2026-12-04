@@ -10440,7 +10440,7 @@ async function refreshCurrentGameStats(){if(!currentThoVidGameId)return;const sn
 async function loadGameComments(id){
     const list=$("game-comment-list");list.innerHTML='<p class="empty">Loading comments...</p>';
     try{
-        const snap=await get(ref(db,"gameComments/"+id)), comments=snap.val()||{};list.replaceChildren();
+        const result=await gameApi("/games/"+encodeURIComponent(id)+"/comments",{method:"GET"}), comments=result.data.comments||{};list.replaceChildren();
         const rows=Object.entries(comments).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
         if(!rows.length){list.innerHTML='<p class="empty">No comments yet.</p>';return;}
         rows.forEach(([,comment])=>{const item=document.createElement("div");item.style.cssText="border-bottom:1px solid #ddd;padding:8px 0";const author=document.createElement("strong");author.textContent=comment.author||"ThoVid user";const body=document.createElement("p");body.textContent=comment.text||"";body.style.whiteSpace="pre-wrap";item.append(author,body);list.appendChild(item);});
