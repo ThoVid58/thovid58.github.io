@@ -669,13 +669,13 @@ body.dark-mode .home-sidebar-ad .home-sidebar-ad-content {
     color: #000 !important;
 }
 
-/* Responsive discovery grids: three columns on desktop, compact on phones. */
-#recommendations{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Search results use the same four-across layout as home recommendations. */
+#recommendations{grid-template-columns:repeat(4,minmax(0,1fr))}
 .video-results-grid,
 .channel-results-grid,
 .channel-directory-grid{
     display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-columns:repeat(4,minmax(0,1fr));
     gap:10px;
     align-items:stretch;
 }
@@ -1311,8 +1311,26 @@ header{width:100%;display:flex!important;align-items:center!important;justify-co
 .home-sidebar{display:block!important;min-width:0}
 #popular-month-section{display:block!important;visibility:visible!important}
 body.dark-mode #popular-music-section{background:#202124;border-color:#444;color:#eee}
-@media(max-width:900px){#recommendations,#popular-music-videos{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
-@media(max-width:650px){#recommendations,#popular-music-videos{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* Four-column video discovery and a horizontal music shelf. */
+.video-results-grid,#recommendations{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.popular-music-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.popular-music-heading h2{margin:0}
+.popular-music-heading .popular-section-description{margin:3px 0 0}
+.popular-music-shelf{display:flex;align-items:center;gap:7px;min-width:0}
+#popular-music-videos{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 24px)/4);grid-template-columns:none;gap:8px;min-width:0;overflow-x:auto;scroll-behavior:smooth;scroll-snap-type:x mandatory;padding:2px;flex:1}
+#popular-music-videos .video{scroll-snap-align:start}
+.popular-music-arrow{flex:0 0 34px;width:34px;height:48px;padding:0;font-size:28px;line-height:1}
+#search-sort{flex:0 0 130px;min-width:110px;height:38px;margin:0;border-left:0}
+body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
+@media(max-width:900px){
+ #recommendations,.video-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #popular-music-videos{grid-auto-columns:calc((100% - 8px)/2)}
+}
+@media(max-width:650px){
+ #recommendations,.video-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #search-sort{flex-basis:105px;min-width:95px;font-size:12px;padding:6px}
+ .popular-music-arrow{flex-basis:28px;width:28px}
+}
 </style></head>
 <body>
 
@@ -1394,6 +1412,9 @@ body.dark-mode #popular-music-section{background:#202124;border-color:#444;color
       <option value="channels">Channels</option>
     </select>
     <input id="search-box" class="search-term" type="search" maxlength="128" placeholder="Search videos" aria-label="Search videos">
+    <select id="search-sort" aria-label="Sort search results" title="Sort search results">
+      <option value="relevance">Relevance</option><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="views">Most viewed</option><option value="likes">Most liked</option>
+    </select>
     <button class="masthead-search-button" id="search-btn" type="button">Search</button>
   </form>
   <div class="masthead-upload-wrap" id="masthead-upload-wrap">
@@ -1489,13 +1510,7 @@ body.dark-mode #popular-music-section{background:#202124;border-color:#444;color
 <section id="search-area" style="display:none">
 <button id="search-back-btn" type="button" aria-label="Back to home" style="display:none"></button>
 <div id="search-results"></div>
-<select id="search-sort">
-    <option value="relevance">Relevance</option>
-    <option value="newest">Newest</option>
-    <option value="oldest">Oldest</option>
-    <option value="views">Most viewed</option>
-    <option value="likes">Most liked</option>
-</select>
+
 
 </section>
 
@@ -1524,6 +1539,10 @@ body.dark-mode #popular-music-section{background:#202124;border-color:#444;color
 </aside>
 <div class="home-main-column">
 <div id="channel-info">Loading channel...</div>
+<section id="popular-music-section" class="popular-home-section">
+ <div class="popular-music-heading"><div><h2>Popular music</h2><p class="popular-section-description">Popular music videos on ThoVid.</p></div><button id="popular-music-play-all" type="button">Play all</button></div>
+ <div class="popular-music-shelf"><button id="popular-music-prev" type="button" class="popular-music-arrow" aria-label="Previous music videos">‹</button><div id="popular-music-videos" class="popular-music-grid" aria-label="Popular music videos"></div><button id="popular-music-next" type="button" class="popular-music-arrow" aria-label="Next music videos">›</button></div>
+</section>
 <div id="creator-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button id="live-stream-btn" type="button">Live stream</button></div>
 <h2 class="live-now-heading">Live now (BETA)</h2>
 <div id="live-directory" class="live-directory" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px"><p class="empty">Loading live streams...</p></div><div id="category-view-controls" style="display:none;align-items:center;gap:8px;margin:12px 0">
@@ -1561,7 +1580,7 @@ body.dark-mode #popular-music-section{background:#202124;border-color:#444;color
 </section>
 <h2 id="recommended-heading">Recommended Videos</h2>
 <div id="recommendations"></div>
-<section id="popular-music-section" class="popular-home-section"><h2>Popular Music</h2><p class="popular-section-description">Popular music videos on ThoVid.</p><div id="popular-music-videos" class="popular-music-grid"></div></section>
+
 </div>
 <aside class="home-sidebar" aria-label="ThoVid sidebar">
 
@@ -1597,6 +1616,14 @@ body.dark-mode #popular-music-section{background:#202124;border-color:#444;color
       <input id="premium-admin-target" type="text" maxlength="200" placeholder="Email or channel ID / @username" style="width:100%">
       <label for="premium-admin-duration">Premium duration</label><select id="premium-admin-duration" style="width:100%"><option value="7">7 days — $1.25 CAD</option><option value="30" selected>30 days — $5.00 CAD</option></select><button id="premium-admin-grant" type="button">Grant Premium</button>
       <p id="premium-admin-message" role="status"></p>
+      <h3>Manage Premium account expiry</h3>
+      <p>Select an existing Premium account, choose its new expiry date, and save. You can set a specific calendar day instead of only 7 or 30 days.</p>
+      <label for="premium-admin-account-select">Premium account</label>
+      <select id="premium-admin-account-select" style="width:100%"><option value="">Load accounts first</option></select>
+      <label for="premium-admin-expiry-date">New expiry date</label>
+      <input id="premium-admin-expiry-date" type="date" style="width:100%">
+      <button id="premium-admin-update-expiry" type="button">Update expiry date</button>
+      <p id="premium-admin-expiry-message" role="status"></p>
       <h3>Premium Accounts</h3>
       <button id="premium-admin-refresh" type="button">Refresh Premium List</button>
       <div id="premium-admin-list"><p class="empty">Load the current Premium account list.</p></div>
@@ -4198,7 +4225,7 @@ async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
     let lastError=null;
-    const premiumServers=(path==="/premium/remove"||path==="/premium/admin-remove")&&UPLOAD_SERVERS.length>=4
+    const premiumServers=(path==="/premium/remove"||path==="/premium/admin-remove"||path==="/premium/admin-update-expiry")&&UPLOAD_SERVERS.length>=4
         ?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,index)=>index!==3)]
         :UPLOAD_SERVERS;
     for(const server of premiumServers){
@@ -4340,44 +4367,50 @@ async function closePremium(){
 // Payments are made outside ThoVid. Premium is offered monthly only.
 
 async function loadPremiumAdminList(){
-    const list=$("premium-admin-list");
+    const list=$("premium-admin-list"),selector=$("premium-admin-account-select");
     if(!list)return;
     list.innerHTML='<p class="empty">Loading Premium accounts...</p>';
+    if(selector)selector.innerHTML='<option value="">Loading accounts...</option>';
     try{
         const data=await premiumApi("/premium/admin-list");
+        const entries=Array.isArray(data.entries)?data.entries:[];
+        if(selector){
+            const previous=selector.value;selector.replaceChildren();
+            const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=entries.length?"Choose a Premium account":"No Premium accounts found";selector.appendChild(placeholder);
+            entries.forEach(entry=>{const option=document.createElement("option");option.value=entry.uid;option.textContent=(entry.email||entry.channel||entry.uid)+" — "+(entry.status||(entry.active?"ACTIVE":"INACTIVE"));selector.appendChild(option);});
+            if(entries.some(entry=>entry.uid===previous))selector.value=previous;
+        }
         list.innerHTML="";
-        if(!data.entries?.length){list.innerHTML='<p class="empty">No Premium accounts yet.</p>';return;}
-        data.entries.forEach(entry=>{
-            const row=document.createElement("div");
-            row.className="mod-row";
-            const info=document.createElement("span");
-            const until=entry.expiresAt?new Date(entry.expiresAt).toLocaleString():"No expiry date";
-            info.textContent=(entry.email||entry.channel||entry.uid)+" — "+(entry.channel||"No channel")+" — "+(entry.status|| (entry.active?"ACTIVE":"INACTIVE"))+" — "+entry.source+" — "+until;
-            row.appendChild(info);
+        if(!entries.length){list.innerHTML='<p class="empty">No Premium accounts yet.</p>';return;}
+        entries.forEach(entry=>{
+            const row=document.createElement("div");row.className="mod-row";
+            const info=document.createElement("span"),until=entry.expiresAt?new Date(entry.expiresAt).toLocaleString():"No expiry date";
+            info.textContent=(entry.email||entry.channel||entry.uid)+" — "+(entry.channel||"No channel")+" — "+(entry.status||(entry.active?"ACTIVE":"INACTIVE"))+" — "+entry.source+" — "+until;row.appendChild(info);
+            const choose=document.createElement("button");choose.type="button";choose.textContent="Select";
+            choose.onclick=()=>{if(selector)selector.value=entry.uid;const date=$("premium-admin-expiry-date");if(date&&entry.expiresAt){const d=new Date(Number(entry.expiresAt));date.value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}$("premium-admin-expiry-message").textContent="Selected "+(entry.email||entry.channel||entry.uid)+".";selector?.scrollIntoView({behavior:"smooth",block:"center"});};
+            row.appendChild(choose);
             if(entry.active){
-                const remove=document.createElement("button");
-                remove.type="button";
-                remove.textContent="Remove Premium";
-                remove.className="site-box-danger";
-                remove.onclick=async()=>{
-                    if(!await askSiteConfirmation("Remove Premium","Remove Premium access from "+(entry.email||entry.channel||entry.uid)+"? This takes effect immediately.", "Remove", true))return;
-                    remove.disabled=true;
-                    try{
-                        await premiumApi("/premium/admin-remove",{uid:entry.uid});
-                        await loadPremiumAdminList();
-                        $("premium-admin-message").textContent="Premium access removed.";
-                    }catch(error){
-                        remove.disabled=false;
-                        $("premium-admin-message").textContent="Could not remove Premium: "+error.message;
-                    }
-                };
+                const remove=document.createElement("button");remove.type="button";remove.textContent="Remove Premium";remove.className="site-box-danger";
+                remove.onclick=async()=>{if(!await askSiteConfirmation("Remove Premium","Remove Premium access from "+(entry.email||entry.channel||entry.uid)+"? This takes effect immediately.","Remove",true))return;remove.disabled=true;try{await premiumApi("/premium/admin-remove",{uid:entry.uid});await loadPremiumAdminList();$("premium-admin-message").textContent="Premium access removed.";}catch(error){remove.disabled=false;$("premium-admin-message").textContent="Could not remove Premium: "+error.message;}};
                 row.appendChild(remove);
             }
             list.appendChild(row);
         });
-    }catch(error){list.textContent="Could not load Premium list: "+error.message;}
+    }catch(error){list.textContent="Could not load Premium list: "+error.message;if(selector)selector.innerHTML='<option value="">Could not load accounts</option>';}
 }
 $("premium-admin-refresh").onclick=loadPremiumAdminList;
+$("premium-admin-update-expiry")?.addEventListener("click",async()=>{
+    const uid=$("premium-admin-account-select")?.value,dateValue=$("premium-admin-expiry-date")?.value;
+    const message=$("premium-admin-expiry-message"),button=$("premium-admin-update-expiry");
+    if(!uid){message.textContent="Select a Premium account first.";return;}
+    if(!dateValue){message.textContent="Choose an expiry date.";return;}
+    const parts=dateValue.split("-").map(Number),expiresAt=new Date(parts[0],parts[1]-1,parts[2],23,59,59,999).getTime();
+    if(!Number.isFinite(expiresAt)||expiresAt<=Date.now()){message.textContent="Choose a future expiry date.";return;}
+    button.disabled=true;message.textContent="Updating expiry date...";
+    try{const result=await premiumApi("/premium/admin-update-expiry",{uid,expiresAt});message.textContent="Expiry updated to "+new Date(result.premium.expiresAt).toLocaleString()+".";await loadPremiumAdminList();if($("premium-admin-account-select"))$("premium-admin-account-select").value=uid;}
+    catch(error){message.textContent="Could not update expiry: "+error.message;}
+    finally{button.disabled=false;}
+});
 
 $("premium-admin-grant").onclick=async()=>{
     const button=$("premium-admin-grant");
@@ -6611,6 +6644,10 @@ function loadPopularMusic(videos,channels,safeSearch=false){
         if(!container.children.length)container.innerHTML='<p class="empty">Popular music could not be displayed.</p>';
     }catch(error){console.error("Popular Music error:",error);container.innerHTML='<p class="empty">Popular music could not be loaded.</p>';}
 }
+
+document.getElementById("popular-music-prev")?.addEventListener("click",()=>{const track=document.getElementById("popular-music-videos");if(track)track.scrollBy({left:-track.clientWidth,behavior:"smooth"});});
+document.getElementById("popular-music-next")?.addEventListener("click",()=>{const track=document.getElementById("popular-music-videos");if(track)track.scrollBy({left:track.clientWidth,behavior:"smooth"});});
+document.getElementById("popular-music-play-all")?.addEventListener("click",()=>{const first=document.querySelector("#popular-music-videos .video");if(first)first.click();else showMessage("There are no music videos to play yet.");});
 
 function thovidRelativeTime(timestamp){
  const t=Number(timestamp)||Date.parse(timestamp)||0;
@@ -12990,16 +13027,17 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
    if(thovidThumbnail){const preview=thovid$("live-thumbnail-preview");preview.src=thovidThumbnail;preview.style.display="block";}
   }
   await thovidConnectPublisher();
- // Save VIDEO ONLY. The live WebRTC broadcast keeps its audio, but the
- // archived ThoVid recording must never contain microphone or desktop audio.
- // Use a separate MediaStream containing only the live video track(s).
+ // Record the same mixed audio track used by the live broadcast.
+ // This contains microphone + desktop audio after their separate volume controls.
  const recordingVideoTracks=thovidLiveStream?.getVideoTracks().filter(track=>track.readyState==="live")||[];
+ const recordingAudioTracks=thovidLiveStream?.getAudioTracks().filter(track=>track.readyState==="live")||[];
  if(!recordingVideoTracks.length)throw new Error("The livestream has no active video track to record.");
- const thovidRecordingStream=new MediaStream(recordingVideoTracks);
- // Video-only MIME types prevent an audio stream from being added to the file.
- const mime=["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+ if(!recordingAudioTracks.length)console.warn("ThoVid recording: no mixed audio track is available; the recording will be silent.");
+ const thovidRecordingStream=new MediaStream([...recordingVideoTracks,...recordingAudioTracks]);
+ // Prefer WebM with Opus so microphone and desktop audio are encoded with the video.
+ const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
  thovidRecordedChunks=[];
- const recorderOptions={videoBitsPerSecond:1000000};if(mime)recorderOptions.mimeType=mime;
+ const recorderOptions={videoBitsPerSecond:1800000,audioBitsPerSecond:128000};if(mime)recorderOptions.mimeType=mime;
  thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
  thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};
  thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);
