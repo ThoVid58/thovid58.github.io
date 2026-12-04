@@ -2083,7 +2083,10 @@ style="padding:9px 14px"
 ← Back
 </button>
 
-<h2>ThoVid Games</h2>\n<p style="color:#666">Discover and play games created by ThoVid members.</p>
+<h2>ThoVid Games</h2>
+<p style="color:#666">Discover and play games created by ThoVid members.</p>
+<label for="games-search" style="display:block;font-weight:bold;margin:12px 0 4px">Search games</label>
+<input id="games-search" type="search" placeholder="Search by game title, description, or creator..." autocomplete="off" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin:4px 0 12px">\n<p style="color:#666">Discover and play games created by ThoVid members.</p>
 
 <div id="game-upload-box" style="display:none;border:1px solid #ddd;background:#fff;padding:15px;margin-top:15px">
 <h3>Upload a game — Premium</h3>
@@ -10200,9 +10203,17 @@ async function loadGames(){
         const [gamesSnap,channelsSnap,moderatorSnap]=await Promise.all([get(ref(db,"games")),get(ref(db,"channels")),currentUser?.uid?get(ref(db,"moderators/"+currentUser.uid)).catch(()=>null):Promise.resolve(null)]);
         const games=gamesSnap.val()||{},channels=channelsSnap.val()||{};
         const canModerateGames=isGameAdmin()||moderatorSnap?.val()===true;
-        const entries=Object.entries(games).filter(([,g])=>g&&g.status!=="hidden"&&g.status!=="removed");
+        const searchTerm=String($("games-search")?.value||"").trim().toLocaleLowerCase();
+        const entries=Object.entries(games).filter(([,g])=>{
+            if(!g||g.status==="hidden"||g.status==="removed")return false;
+            if(!searchTerm)return true;
+            const channelEntry=Object.entries(channels).find(([channelId,c])=>channelId===String(g.channelId||"")||(c&&c.ownerId===g.ownerId));
+            const channel=channelEntry?channels[channelEntry[0]]:null;
+            const creator=String(g.channelName||channel?.name||g.creatorName||"");
+            return [g.title,g.name,g.description,creator].some(value=>String(value||"").toLocaleLowerCase().includes(searchTerm));
+        });
         list.replaceChildren();
-        if(!entries.length){list.innerHTML='<p class="empty">No games have been published yet.</p>';return;}
+        if(!entries.length){list.innerHTML='<p class="empty">'+(searchTerm?'No games match your search.':'No games have been published yet.')+'</p>';return;}
         entries.sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0)).forEach(([id,game])=>{
             const card=document.createElement("div");card.className="game-card";card.style.cssText="border:1px solid #ddd;background:#fff;padding:10px;min-width:0";
             const img=document.createElement("img");img.src=game.thumbnail||NO_PROFILE;img.alt=(game.title||game.name||"Game")+" thumbnail";img.style.cssText="width:100%;aspect-ratio:16/9;object-fit:cover;display:block";img.onerror=()=>{img.src=NO_PROFILE;};
@@ -13162,6 +13173,27 @@ addContinueSection();paintContinue();searchSuggest();
    const top=grid.querySelector("#thovid-top-videos");top.replaceChildren();mine.slice().sort((a,b)=>Number(b[1].views||0)-Number(a[1].views||0)).slice(0,10).forEach(([id,v],i)=>{const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:10px;padding:7px;border-bottom:1px solid #ddd";const a=document.createElement("span");a.textContent=(i+1)+". "+(v.title||"Untitled");const b=document.createElement("strong");b.textContent=countFormat(v.views||0)+" views";row.append(a,b);top.appendChild(row)});
   }catch(e){console.warn("Advanced analytics:",e);showMessage("Advanced analytics could not fully load: "+e.message)}
  };
+})();
+
+/* THOVID_GAMES_CHANNEL_RETURN_AND_SEARCH_V1 */
+(function(){
+ const search=document.getElementById("games-search");
+ if(search&&!search.dataset.bound){search.dataset.bound="1";search.addEventListener("input",()=>{void loadGames()})}
+ let returnToGamesAfterChannel=false;
+ const previousOpenChannelForGames=openChannel;
+ openChannel=async function(channelId,...args){
+  if(document.getElementById("games-view")?.style.display==="block")returnToGamesAfterChannel=true;
+  return previousOpenChannelForGames.apply(this,[channelId,...args]);
+ };
+ document.addEventListener("click",async event=>{
+  const back=event.target.closest("#back-channel");
+  if(!back||!returnToGamesAfterChannel)return;
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+  returnToGamesAfterChannel=false;
+  try{history.replaceState({thovidRoute:true,type:"games"},"","/games")}catch(e){console.warn("ThoVid Games return URL:",e)}
+  cleanupChannel();
+  await thovidOldOpenGames();
+ },true);
 })();
 
 // ThoVid is currently ad-free: never request or display video pre-roll ads.
