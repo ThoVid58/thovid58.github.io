@@ -1355,6 +1355,35 @@ body.dark-mode .thovid-sidebar-menu-toggle:hover,body.dark-mode .thovid-sidebar-
 body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories{border-color:#444}
 @media(max-width:760px){#thovid-left-sidebar{position:static;max-height:none;overflow:visible}.home-page-layout{grid-template-columns:185px minmax(0,1fr)!important}}
 
+
+/* Keep the entire left navigation visible; no nested sidebar scrolling. */
+#thovid-left-sidebar{
+ max-height:none!important;
+ height:auto!important;
+ overflow:visible!important;
+ overflow-y:visible!important;
+ position:static!important;
+ align-self:start!important;
+}
+#thovid-left-sidebar nav,
+#thovid-left-sidebar .thovid-sidebar-primary,
+#thovid-left-sidebar .thovid-sidebar-account,
+#thovid-left-sidebar .thovid-sidebar-categories{
+ max-height:none!important;
+ height:auto!important;
+ overflow:visible!important;
+ overflow-y:visible!important;
+}
+#thovid-right-sidebar-gif{
+ display:block;
+ width:100%;
+ max-width:150px;
+ height:auto;
+ object-fit:contain;
+ margin:0 auto 0;
+}
+.home-sidebar{overflow:visible!important;max-height:none!important}
+
 </style></head>
 <body>
 
@@ -1469,7 +1498,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <span id="discovery-buttons" style="display:none"><button id="trendly-open" type="button" style="margin-right:8px">ThoVid Trendly</button></span>
 <hr style="margin:8px 0 5px 0">
 
-<img src="https://media1.tenor.com/m/a8om4VhR0bcAAAAd/merry-xmas.gif" width="100" height="100">
+
 
 <div id="notifications-panel"
      style="display:none;border:1px solid #ddd;background:#fff;padding:10px;margin:8px 0">
@@ -1623,6 +1652,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 </div>
 <aside class="home-sidebar" aria-label="ThoVid sidebar">
 
+<img id="thovid-right-sidebar-gif" src="https://media1.tenor.com/m/a8om4VhR0bcAAAAd/merry-xmas.gif" width="100" height="100" alt="ThoVid holiday GIF">
 <div class="home-sidebar-links">
 <h3>Links</h3>
 <a href="https://sites.google.com/view/thovid/chat" target="_blank" rel="noopener noreferrer">ThoVid Chat</a>
