@@ -1331,6 +1331,30 @@ body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
  #search-sort{flex-basis:105px;min-width:95px;font-size:12px;padding:6px}
  .popular-music-arrow{flex-basis:28px;width:28px}
 }
+
+/* Left navigation sidebar: menu, Home, Account, then existing categories */
+#thovid-left-sidebar{display:flex!important;flex-direction:column;gap:10px;min-width:0;align-self:start;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto}
+.thovid-sidebar-menu-toggle{display:flex;align-items:center;justify-content:flex-start;width:44px;height:42px;margin:0;padding:9px;border:0;background:transparent;color:inherit;cursor:pointer}
+.thovid-sidebar-menu-toggle:hover,.thovid-sidebar-link:hover{background:#eee}
+.thovid-sidebar-primary,.thovid-sidebar-account,.thovid-sidebar-categories{display:flex;flex-direction:column;gap:2px}
+.thovid-sidebar-account,.thovid-sidebar-categories{border-top:1px solid #ddd;padding-top:9px}
+.thovid-sidebar-account h3,.thovid-sidebar-categories h3{font-size:14px;margin:0 0 5px;padding:0 10px}
+.thovid-sidebar-link{display:flex;align-items:center;gap:13px;width:100%;min-height:40px;margin:0;padding:7px 11px;text-align:left;border:0;background:transparent;color:inherit;font-size:14px;cursor:pointer}
+.thovid-sidebar-symbol{width:24px;flex:0 0 24px;text-align:center;font-size:19px;line-height:1}
+#thovid-left-sidebar .thovid-category-link{display:block;padding:8px 11px;color:inherit;text-decoration:none;border-radius:2px;font-size:14px}
+#thovid-left-sidebar .thovid-category-link:hover,#thovid-left-sidebar .thovid-category-link.active{background:#eee}
+#thovid-left-sidebar.sidebar-collapsed{width:64px!important;min-width:64px!important}
+#thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-link{justify-content:center;padding:8px 4px}
+#thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-link>span:last-child,
+#thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-account h3,
+#thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-categories h3,
+#thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-categories nav{display:none!important}
+#thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-account,
+#thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-categories{border:0;padding-top:0}
+body.dark-mode .thovid-sidebar-menu-toggle:hover,body.dark-mode .thovid-sidebar-link:hover,body.dark-mode #thovid-left-sidebar .thovid-category-link:hover,body.dark-mode #thovid-left-sidebar .thovid-category-link.active{background:#34363a}
+body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories{border-color:#444}
+@media(max-width:760px){#thovid-left-sidebar{position:static;max-height:none;overflow:visible}.home-page-layout{grid-template-columns:185px minmax(0,1fr)!important}}
+
 </style></head>
 <body>
 
@@ -1516,8 +1540,22 @@ body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
 
 <section id="app" style="display:none">
 <div class="home-page-layout">
-<aside class="thovid-category-sidebar" aria-label="Best of ThoVid categories">
-<h3>Thovid Categories</h3>
+<aside class="thovid-category-sidebar" id="thovid-left-sidebar" aria-label="ThoVid navigation">
+<button type="button" class="thovid-sidebar-menu-toggle" id="thovid-sidebar-menu-toggle" aria-label="Toggle sidebar" aria-expanded="true">
+<span class="yt-icon-shape style-scope yt-icon ytSpecIconShapeHost"><div style="width:100%;height:100%;display:block;fill:currentColor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%"><path d="M20 5H4a1 1 0 000 2h16a1 1 0 100-2Zm0 6H4a1 1 0 000 2h16a1 1 0 100-2Zm0 6H4a1 1 0 000 2h16a1 1 0 100-2Z"></path></svg></div></span>
+</button>
+<nav class="thovid-sidebar-primary" aria-label="Primary navigation">
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-home"><span class="thovid-sidebar-symbol">⌂</span><span>Home</span></button>
+</nav>
+<section class="thovid-sidebar-account" aria-label="Account">
+<h3>Account</h3>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-my-channel"><span class="thovid-sidebar-symbol">◉</span><span>My Channel</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-studio"><span class="thovid-sidebar-symbol">▤</span><span>ThoVid Studio</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-playlists"><span class="thovid-sidebar-symbol">▣</span><span>Playlists</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-settings"><span class="thovid-sidebar-symbol">⚙</span><span>Settings</span></button>
+</section>
+<section class="thovid-sidebar-categories" aria-label="Categories">
+<h3>Categories</h3>
 <nav aria-label="Video categories">
 <a class="thovid-category-link" data-video-category="all" href="/categories/all">All</a>
 <a class="thovid-category-link" data-video-category="Entertainment" href="/categories/entertainment">Entertainment</a>
@@ -1536,6 +1574,7 @@ body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
 <a class="thovid-category-link" data-video-category="Tutorials" href="/categories/tutorials">Tutorials</a>
 <a class="thovid-category-link" data-video-category="Other" href="/categories/other">Other</a>
 </nav>
+</section>
 </aside>
 <div class="home-main-column">
 <div id="channel-info">Loading channel...</div>
@@ -13351,6 +13390,25 @@ Ko-fi
   <p class="forum-meta">Forum posts and replies are stored in ThoVid's Firebase database.</p>
  </div>
 </section>
+
+
+<script>
+(function initThoVidLeftSidebar(){
+ const sidebar=document.getElementById("thovid-left-sidebar");
+ if(!sidebar || sidebar.dataset.wired==="true") return;
+ sidebar.dataset.wired="true";
+ const clickExisting=(id)=>document.getElementById(id)?.click();
+ document.getElementById("thovid-sidebar-menu-toggle")?.addEventListener("click",()=>{
+  const collapsed=sidebar.classList.toggle("sidebar-collapsed");
+  document.getElementById("thovid-sidebar-menu-toggle")?.setAttribute("aria-expanded",String(!collapsed));
+ });
+ document.getElementById("thovid-sidebar-home")?.addEventListener("click",()=>clickExisting("nav-home"));
+ document.getElementById("thovid-sidebar-my-channel")?.addEventListener("click",()=>clickExisting("my-channel-btn"));
+ document.getElementById("thovid-sidebar-studio")?.addEventListener("click",()=>clickExisting("dashboard-menu-btn"));
+ document.getElementById("thovid-sidebar-playlists")?.addEventListener("click",()=>clickExisting("playlist-menu-btn"));
+ document.getElementById("thovid-sidebar-settings")?.addEventListener("click",()=>clickExisting("settings-shortcut"));
+})();
+</script>
 
 </body>
 </html>
