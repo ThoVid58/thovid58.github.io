@@ -10197,8 +10197,9 @@ async function loadGames(){
     const list=$("games-list");if(!list)return;
     list.innerHTML='<p class="empty">Loading games...</p>';
     try{
-        const [gamesSnap,channelsSnap]=await Promise.all([get(ref(db,"games")),get(ref(db,"channels"))]);
+        const [gamesSnap,channelsSnap,moderatorSnap]=await Promise.all([get(ref(db,"games")),get(ref(db,"channels")),currentUser?.uid?get(ref(db,"moderators/"+currentUser.uid)).catch(()=>null):Promise.resolve(null)]);
         const games=gamesSnap.val()||{},channels=channelsSnap.val()||{};
+        const canModerateGames=isGameAdmin()||moderatorSnap?.val()===true;
         const entries=Object.entries(games).filter(([,g])=>g&&g.status!=="hidden"&&g.status!=="removed");
         list.replaceChildren();
         if(!entries.length){list.innerHTML='<p class="empty">No games have been published yet.</p>';return;}
@@ -10217,7 +10218,7 @@ async function loadGames(){
             const meta=document.createElement("p");meta.style.cssText="margin:4px 0 8px;color:#666;font-size:12px";meta.textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
             const play=document.createElement("button");play.type="button";play.textContent="Play";play.onclick=()=>openGame(id,game);
             card.append(img,title,description,creator,meta,play);
-            if(isGameAdmin()){const del=document.createElement("button");del.textContent="Hide";del.style.marginLeft="6px";del.onclick=async()=>{try{await update(ref(db,"games/"+id),{status:"hidden"});await loadGames();}catch(e){showMessage("Could not hide game: "+e.message);}};card.appendChild(del);}
+            if(canModerateGames){const del=document.createElement("button");del.textContent="Ban & Delete";del.style.cssText="margin-left:6px;background:#b3261e;color:#fff;border:0;padding:8px 12px;cursor:pointer";del.title="Permanently ban this game and delete its Google Drive file and Firebase data";del.onclick=async()=>{if(!confirm("Ban and permanently delete this game? Its Google Drive HTML file, game record, views, votes and comments will be deleted. This cannot be undone."))return;del.disabled=true;del.textContent="Deleting...";try{await gameApi("/games/"+encodeURIComponent(id)+"/ban-delete",{body:{}});showMessage("Game banned and permanently deleted.");await loadGames();}catch(e){del.disabled=false;del.textContent="Ban & Delete";showMessage("Could not ban and delete game: "+e.message);}};card.appendChild(del);}
             list.appendChild(card);
         });
     }catch(e){console.error("Games:",e);list.innerHTML='<p class="empty">Could not load games.</p>';showMessage("Could not load games: "+e.message);}
