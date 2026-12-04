@@ -1519,22 +1519,22 @@ body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
 <aside class="thovid-category-sidebar" aria-label="Best of ThoVid categories">
 <h3>Thovid Categories</h3>
 <nav aria-label="Video categories">
-<a class="thovid-category-link" data-video-category="all" href="/categories=all">All</a>
-<a class="thovid-category-link" data-video-category="Entertainment" href="/categories=entertainment">Entertainment</a>
-<a class="thovid-category-link" data-video-category="Science" href="/categories=science">Science</a>
-<a class="thovid-category-link" data-video-category="Documentary" href="/categories=documentary">Documentary</a>
-<a class="thovid-category-link" data-video-category="Horror" href="/categories=horror">Horror</a>
-<a class="thovid-category-link" data-video-category="Gaming" href="/categories=gaming">Gaming</a>
-<a class="thovid-category-link" data-video-category="Education" href="/categories=education">Education</a>
-<a class="thovid-category-link" data-video-category="Music" href="/categories=music">Music</a>
-<a class="thovid-category-link" data-video-category="Sports" href="/categories=sports">Sports</a>
-<a class="thovid-category-link" data-video-category="News" href="/categories=news">News</a>
-<a class="thovid-category-link" data-video-category="Technology" href="/categories=technology">Technology</a>
-<a class="thovid-category-link" data-video-category="Comedy" href="/categories=comedy">Comedy</a>
-<a class="thovid-category-link" data-video-category="Animation" href="/categories=animation">Animation</a>
-<a class="thovid-category-link" data-video-category="Vlogs" href="/categories=vlog">Vlogs</a>
-<a class="thovid-category-link" data-video-category="Tutorials" href="/categories=tutorials">Tutorials</a>
-<a class="thovid-category-link" data-video-category="Other" href="/categories=other">Other</a>
+<a class="thovid-category-link" data-video-category="all" href="/categories/all">All</a>
+<a class="thovid-category-link" data-video-category="Entertainment" href="/categories/entertainment">Entertainment</a>
+<a class="thovid-category-link" data-video-category="Science" href="/categories/science">Science</a>
+<a class="thovid-category-link" data-video-category="Documentary" href="/categories/documentary">Documentary</a>
+<a class="thovid-category-link" data-video-category="Horror" href="/categories/horror">Horror</a>
+<a class="thovid-category-link" data-video-category="Gaming" href="/categories/gaming">Gaming</a>
+<a class="thovid-category-link" data-video-category="Education" href="/categories/education">Education</a>
+<a class="thovid-category-link" data-video-category="Music" href="/categories/music">Music</a>
+<a class="thovid-category-link" data-video-category="Sports" href="/categories/sports">Sports</a>
+<a class="thovid-category-link" data-video-category="News" href="/categories/news">News</a>
+<a class="thovid-category-link" data-video-category="Technology" href="/categories/technology">Technology</a>
+<a class="thovid-category-link" data-video-category="Comedy" href="/categories/comedy">Comedy</a>
+<a class="thovid-category-link" data-video-category="Animation" href="/categories/animation">Animation</a>
+<a class="thovid-category-link" data-video-category="Vlogs" href="/categories/vlog">Vlogs</a>
+<a class="thovid-category-link" data-video-category="Tutorials" href="/categories/tutorials">Tutorials</a>
+<a class="thovid-category-link" data-video-category="Other" href="/categories/other">Other</a>
 </nav>
 </aside>
 <div class="home-main-column">
@@ -10105,7 +10105,7 @@ document.querySelector(".thovid-category-sidebar")?.addEventListener("click",eve
  event.preventDefault();
  const category=link.dataset.videoCategory||"all";
  const slug=category==="all"?"all":(category==="Vlogs"?"vlog":category.toLowerCase().replace(/[^a-z0-9]+/g,"-"));
- thovidSetSimpleUrl("/categories="+slug,false,{thovidRoute:true,type:"category",category});
+ thovidSetSimpleUrl("/categories/"+slug,false,{thovidRoute:true,type:"category",category});
  showCategoriesTab(category);
 });
 $("nav-home").onclick=showHomeTab;
@@ -10187,7 +10187,6 @@ async function gameApi(path, options={}) {
     throw lastError||new Error("ThoVid Games service is unavailable.");
 }
 async function openGames(){
-    if(!currentUser)return showAuth();
     await refreshPremiumStatus();
     setMainTab("games-link");
     cleanupDashboard();cleanupVideo();cleanupChannel();cleanupVideos();
@@ -13203,6 +13202,83 @@ setupThoVidPreRoll=async function(player){
  player.controls=true;
  player.setAttribute("controls","");
 };
+
+/* THOVID_CLEAN_GAME_AND_CATEGORY_ROUTES_V1
+   Supports /games/<firebaseGameId> and /categories/<slug>.
+   Legacy /categories=<slug> and the requested /catgories/documenty spelling remain supported. */
+(function(){
+ const originalReadRoute=thovidReadIncomingRoute;
+ const categoryNames={
+  all:"all",entertainment:"Entertainment",science:"Science",
+  documentary:"Documentary",documenty:"Documentary",horror:"Horror",
+  gaming:"Gaming",education:"Education",music:"Music",sports:"Sports",
+  news:"News",technology:"Technology",comedy:"Comedy",animation:"Animation",
+  vlog:"Vlogs",vlogs:"Vlogs",tutorials:"Tutorials",other:"Other"
+ };
+ thovidReadIncomingRoute=function(){
+  const path=decodeURIComponent(location.pathname||"/").replace(/\\/+$/,"");
+  let match=path.match(/^\\/games\\/([^/]+)$/i);
+  if(match)return {type:"game",id:match[1]};
+  match=path.match(/^\\/(?:categories|catgories)\\/([^/]+)$/i);
+  if(match){
+   const slug=match[1].toLowerCase();
+   return {type:"category",category:categoryNames[slug]||slug.replace(/[-_]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase())};
+  }
+  return originalReadRoute.apply(this,arguments);
+ };
+ const originalOpenGame=openGame;
+ let openingGameFromRoute=false;
+ openGame=async function(id,game){
+  if(!openingGameFromRoute)thovidSetSimpleUrl("/games/"+encodeURIComponent(id),false,{thovidRoute:true,type:"game",id});
+  return originalOpenGame.apply(this,arguments);
+ };
+ const originalCloseGame=closeGame;
+ closeGame=function(){
+  thovidSetSimpleUrl("/games",true,{thovidRoute:true,type:"games"});
+  return originalCloseGame.apply(this,arguments);
+ };
+ const originalOpenIncoming=thovidOpenIncomingRoute;
+ thovidOpenIncomingRoute=async function(){
+  if(thovidIncomingRouteHandled)return;
+  const route=thovidReadIncomingRoute();
+  if(!route)return originalOpenIncoming.apply(this,arguments);
+  if(route.type!=="game"&&route.type!=="category")return originalOpenIncoming.apply(this,arguments);
+  if(route.type==="category"){
+   thovidIncomingRouteHandled=true;
+   $("auth").style.display="none";
+   $("user-area").style.display=currentUser?"flex":"none";
+   showCategoriesTab(route.category||"all");
+   return;
+  }
+  if(!currentUser){
+   // Game browsing is public; keep the route pending until the database is ready.
+   $("auth").style.display="none";
+  }
+  thovidIncomingRouteHandled=true;
+  try{
+   await openGames();
+   const snap=await get(ref(db,"games/"+route.id));
+   if(!snap.exists()){
+    showMessage("This ThoVid game could not be found.");
+    thovidSetSimpleUrl("/games",true,{thovidRoute:true,type:"games"});
+    return;
+   }
+   openingGameFromRoute=true;
+   try{await openGame(route.id,snap.val()||{});}finally{openingGameFromRoute=false;}
+  }catch(error){
+   console.error("ThoVid game link failed to load:",error);
+   showMessage("Could not open this game: "+(error.message||error));
+  }
+ };
+ window.addEventListener("popstate",()=>{
+  const route=thovidReadIncomingRoute();
+  if(route?.type==="game"||route?.type==="category"){
+   thovidIncomingRouteHandled=false;
+   void thovidOpenIncomingRoute();
+  }
+ });
+})();
+
 </script>
 
 <div style="margin-top:25px;width:45%;">
