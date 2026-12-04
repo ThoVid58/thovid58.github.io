@@ -13216,13 +13216,13 @@ setupThoVidPreRoll=async function(player){
   vlog:"Vlogs",vlogs:"Vlogs",tutorials:"Tutorials",other:"Other"
  };
  thovidReadIncomingRoute=function(){
-  const path=decodeURIComponent(location.pathname||"/").replace(/\\/+$/,"");
-  let match=path.match(/^\\/games\\/([^/]+)$/i);
+  const path=decodeURIComponent(location.pathname||"/").replace(/\/+$/,"");
+  let match=path.match(/^\/games\/([^/]+)$/i);
   if(match)return {type:"game",id:match[1]};
-  match=path.match(/^\\/(?:categories|catgories)\\/([^/]+)$/i);
+  match=path.match(/^\/(?:categories|catgories)\/([^/]+)$/i);
   if(match){
    const slug=match[1].toLowerCase();
-   return {type:"category",category:categoryNames[slug]||slug.replace(/[-_]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase())};
+   return {type:"category",category:categoryNames[slug]||slug.replace(/[-_]+/g," ").replace(/\b\w/g,c=>c.toUpperCase())};
   }
   return originalReadRoute.apply(this,arguments);
  };
