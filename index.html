@@ -9997,10 +9997,7 @@ throw new Error(
 
 const isGif=/\.gif$/i.test(u.pathname);
 if(isGif){await refreshPremiumStatus();if(!isPremium){return showMessage("Animated GIF profile pictures are a ThoVid Premium feature. Upgrade to Premium to use a GIF.");}}
-await update(
-ref(db,"channels/"+currentChannelId),
-{profilePic:url}
-);
+await gameApi("/profile/update-picture",{body:{channelId:currentChannelId,profilePic:url}});
 
 const settingsPic=$("settings-profile-pic");
 
