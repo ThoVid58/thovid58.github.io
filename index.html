@@ -13216,7 +13216,8 @@ setupThoVidPreRoll=async function(player){
   vlog:"Vlogs",vlogs:"Vlogs",tutorials:"Tutorials",other:"Other"
  };
  thovidReadIncomingRoute=function(){
-  const path=decodeURIComponent(location.pathname||"/").replace(/\/+$/,"");
+  const routeParam=new URLSearchParams(location.search).get("route");
+  const path=decodeURIComponent(routeParam||location.pathname||"/").replace(/\/+$/,"");
   let match=path.match(/^\/games\/([^/]+)$/i);
   if(match)return {type:"game",id:match[1]};
   match=path.match(/^\/(?:categories|catgories)\/([^/]+)$/i);
@@ -13245,6 +13246,8 @@ setupThoVidPreRoll=async function(player){
   if(route.type!=="game"&&route.type!=="category")return originalOpenIncoming.apply(this,arguments);
   if(route.type==="category"){
    thovidIncomingRouteHandled=true;
+   const categorySlug=String(route.category||"all").toLowerCase().replace(/[^a-z0-9]+/g,"-");
+   thovidSetSimpleUrl("/categories/"+categorySlug,true,{thovidRoute:true,type:"category",category:route.category||"all"});
    $("auth").style.display="none";
    $("user-area").style.display=currentUser?"flex":"none";
    showCategoriesTab(route.category||"all");
@@ -13255,6 +13258,7 @@ setupThoVidPreRoll=async function(player){
    $("auth").style.display="none";
   }
   thovidIncomingRouteHandled=true;
+  thovidSetSimpleUrl("/games/"+encodeURIComponent(route.id),true,{thovidRoute:true,type:"game",id:route.id});
   try{
    await openGames();
    const snap=await get(ref(db,"games/"+route.id));
