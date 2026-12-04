@@ -1658,7 +1658,7 @@ body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
         <button id="save-channel-username" type="button">Save Username</button>
         <h3>Profile picture</h3>
         <img id="settings-profile-pic" src="" alt="Profile picture" style="width:80px;height:80px;object-fit:cover;border-radius:50%;">
-        <br><input id="settings-profile-pic-url" type="url" placeholder="Profile picture URL">
+        <br><input id="settings-profile-pic-url" type="url" placeholder="Profile picture URL"><p style="font-size:12px;color:#666">Premium members can use animated .GIF profile pictures. Regular accounts can use static images.</p>
         <button id="save-profile-pic">Save Profile Picture</button>
         <h3>Channel description</h3>
         <textarea id="settings-channel-description" maxlength="5000" placeholder="Describe your channel..." rows="5" style="width:100%;max-width:600px;display:block"></textarea>
@@ -2083,54 +2083,21 @@ style="padding:9px 14px"
 ← Back
 </button>
 
-<h2>ThoVid Games</h2>
+<h2>ThoVid Games</h2>\n<p style="color:#666">Discover and play games created by ThoVid members.</p>
 
-<div
-id="games-admin"
-style="display:none;border:1px solid #ddd;background:#fff;padding:15px;margin-top:15px"
->
-
-<h3>Add Game</h3>
-
-<input
-id="game-name"
-type="text"
-placeholder="Game name"
-maxlength="100"
-style="width:70%;padding:8px;margin-bottom:8px"
->
-
-<br>
-
-<input
-id="game-thumbnail"
-type="url"
-placeholder="Thumbnail URL"
-style="width:70%;padding:8px;margin-bottom:8px"
->
-
-<br>
-
-<input
-id="game-url"
-type="url"
-placeholder="HTML game URL"
-style="width:70%;padding:8px;margin-bottom:8px"
->
-
-<br>
-
-<button
-id="add-game"
-style="padding:9px 14px"
->
-Add Game
-</button>
-
-<p style="font-size:13px;color:#666">
-Only the ThoVid administrator can add games.
-</p>
-
+<div id="game-upload-box" style="display:none;border:1px solid #ddd;background:#fff;padding:15px;margin-top:15px">
+<h3>Upload a game — Premium</h3>
+<p>Premium members can publish a self-contained HTML game. Maximum file size: 20 MB. Your game should include its code in one HTML file; external assets must be hosted at public HTTPS URLs.</p>
+<label for="game-name">Game title</label>
+<input id="game-name" type="text" maxlength="100" placeholder="Game title" style="display:block;width:100%;box-sizing:border-box;padding:9px;margin:5px 0 10px">
+<label for="game-description">Description</label>
+<textarea id="game-description" maxlength="3000" rows="3" placeholder="Describe your game" style="display:block;width:100%;box-sizing:border-box;padding:9px;margin:5px 0 10px"></textarea>
+<label for="game-thumbnail">Thumbnail URL (optional, HTTPS)</label>
+<input id="game-thumbnail" type="url" placeholder="https://..." style="display:block;width:100%;box-sizing:border-box;padding:9px;margin:5px 0 10px">
+<label for="game-file">HTML game file (.html or .htm)</label>
+<input id="game-file" type="file" accept=".html,.htm,text/html" style="display:block;margin:6px 0 12px">
+<button id="add-game" type="button" style="padding:9px 14px">Upload Game</button>
+<p id="game-upload-status" role="status" aria-live="polite" style="font-size:13px;color:#666"></p>
 </div>
 
 <div
@@ -2162,7 +2129,7 @@ style="padding:9px 14px"
 ← Back to Games
 </button>
 
-<h2 id="game-player-title">Game</h2>
+<h2 id="game-player-title">Game</h2>\n<p id="game-player-description" style="white-space:pre-wrap"></p>\n<p id="game-player-stats" style="color:#666"></p>\n<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button id="game-like" type="button">Like</button><button id="game-dislike" type="button">Dislike</button></div>
 
 <iframe
 id="game-frame"
@@ -10021,6 +9988,8 @@ throw new Error(
 )
 }
 
+const isGif=/\.gif$/i.test(u.pathname);
+if(isGif&&!isPremium){return showMessage("Animated GIF profile pictures are a ThoVid Premium feature. Upgrade to Premium to use a GIF.");}
 await update(
 ref(db,"channels/"+currentChannelId),
 {profilePic:url}
@@ -10400,123 +10369,104 @@ gameBack.onclick=closeGame;
 
 }
 
+let currentThoVidGameId=null;
+async function gameApi(path, options={}) {
+    if(!currentUser) throw new Error("Please sign in first.");
+    const token=await currentUser.getIdToken();
+    const hosts=UPLOAD_SERVERS.length>=4?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,i)=>i!==3)]:UPLOAD_SERVERS;
+    let lastError=null;
+    for(const host of hosts){
+        try{
+            const headers={Authorization:"Bearer "+token,...(options.body instanceof FormData?{}:{"Content-Type":"application/json"})};
+            const response=await fetch(host+path,{method:options.method||"POST",headers,body:options.body instanceof FormData?options.body:(options.body===undefined?undefined:JSON.stringify(options.body)),cache:"no-store"});
+            const data=await response.json().catch(()=>({}));
+            if(response.ok&&data.success!==false)return {data,host};
+            const error=new Error(data.error||"Game request failed (HTTP "+response.status+").");
+            if([404,405,501].includes(response.status)){lastError=error;continue;}
+            throw error;
+        }catch(error){lastError=error;if(/HTTP 4(?!04|05)/.test(error.message))throw error;}
+    }
+    throw lastError||new Error("ThoVid Games service is unavailable.");
+}
+async function openGames(){
+    if(!currentUser)return showAuth();
+    await refreshPremiumStatus();
+    setMainTab("games-link");
+    cleanupDashboard();cleanupVideo();cleanupChannel();cleanupVideos();
+    ["auth","app","user-area","channel-view","video-view","mod-view","ban-view","dashboard-view","settings-view","game-player-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
+    $("games-view").style.display="block";
+    $("game-upload-box").style.display=isPremium?"block":"none";
+    await loadGames();
+}
+async function loadGames(){
+    const list=$("games-list");if(!list)return;
+    list.innerHTML='<p class="empty">Loading games...</p>';
+    try{
+        const snap=await get(ref(db,"games")), games=snap.val()||{};
+        const entries=Object.entries(games).filter(([,g])=>g&&g.status!=="hidden"&&g.status!=="removed");
+        list.replaceChildren();
+        if(!entries.length){list.innerHTML='<p class="empty">No games have been published yet.</p>';return;}
+        entries.sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0)).forEach(([id,game])=>{
+            const card=document.createElement("div");card.className="game-card";card.style.cssText="border:1px solid #ddd;background:#fff;padding:10px;min-width:0";
+            const img=document.createElement("img");img.src=game.thumbnail||NO_PROFILE;img.alt=(game.title||game.name||"Game")+" thumbnail";img.style.cssText="width:100%;aspect-ratio:16/9;object-fit:cover;display:block";img.onerror=()=>{img.src=NO_PROFILE;};
+            const title=document.createElement("h3");title.textContent=game.title||game.name||"Untitled game";
+            const description=document.createElement("p");description.textContent=game.description||"";description.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";
+            const meta=document.createElement("p");meta.style.color="#666";meta.textContent=(game.creatorName||"ThoVid creator")+" · "+(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
+            const play=document.createElement("button");play.type="button";play.textContent="Play";play.onclick=()=>openGame(id,game);
+            card.append(img,title,description,meta,play);
+            if(isGameAdmin()){const del=document.createElement("button");del.textContent="Hide";del.style.marginLeft="6px";del.onclick=async()=>{try{await update(ref(db,"games/"+id),{status:"hidden"});await loadGames();}catch(e){showMessage("Could not hide game: "+e.message);}};card.appendChild(del);}
+            list.appendChild(card);
+        });
+    }catch(e){console.error("Games:",e);list.innerHTML='<p class="empty">Could not load games.</p>';showMessage("Could not load games: "+e.message);}
+}
+async function openGame(id,game){
+    if(!id||!game)return;
+    currentThoVidGameId=id;
+    $("games-view").style.display="none";$("game-player-view").style.display="block";
+    $("game-player-title").textContent=game.title||game.name||"ThoVid Game";
+    $("game-player-description").textContent=game.description||"";
+    $("game-player-stats").textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
+    const host=UPLOAD_SERVERS[3];
+    $("game-frame").src=host+"/games/"+encodeURIComponent(id)+"/play";
+    try{await gameApi("/games/"+encodeURIComponent(id)+"/view");}catch(e){console.warn("Game view tracking:",e.message);}
+    await loadGameComments(id);
+}
+async function loadGameComments(id){
+    const list=$("game-comment-list");list.innerHTML='<p class="empty">Loading comments...</p>';
+    try{
+        const snap=await get(ref(db,"gameComments/"+id)), comments=snap.val()||{};list.replaceChildren();
+        const rows=Object.entries(comments).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
+        if(!rows.length){list.innerHTML='<p class="empty">No comments yet.</p>';return;}
+        rows.forEach(([,comment])=>{const item=document.createElement("div");item.style.cssText="border-bottom:1px solid #ddd;padding:8px 0";const author=document.createElement("strong");author.textContent=comment.author||"ThoVid user";const body=document.createElement("p");body.textContent=comment.text||"";body.style.whiteSpace="pre-wrap";item.append(author,body);list.appendChild(item);});
+    }catch(e){list.textContent="Could not load comments: "+e.message;}
+}
 const addGameButton=$("add-game");
-
-if(addGameButton){
-
-addGameButton.onclick=async()=>{
-
-if(!isGameAdmin()){
-
-return showMessage(
-"Only the ThoVid administrator can add games."
-)
-
-}
-
-const name=$("game-name").value.trim();
-const thumbnail=$("game-thumbnail").value.trim();
-const url=$("game-url").value.trim();
-
-if(!name){
-
-return showMessage(
-"Enter a game name."
-)
-
-}
-
-if(!thumbnail){
-
-return showMessage(
-"Enter a thumbnail URL."
-)
-
-}
-
-if(!url){
-
-return showMessage(
-"Enter an HTML game URL."
-)
-
-}
-
-if(name.length>100){
-
-return showMessage(
-"Game name must be 100 characters or less."
-)
-
-}
-
-try{
-
-const thumbnailURL=new URL(thumbnail);
-const gameURL=new URL(url);
-
-if(
-!["http:","https:"].includes(
-thumbnailURL.protocol
-)
-){
-
-return showMessage(
-"Thumbnail must use HTTP or HTTPS."
-)
-
-}
-
-if(
-!["http:","https:"].includes(
-gameURL.protocol
-)
-){
-
-return showMessage(
-"Game URL must use HTTP or HTTPS."
-)
-
-}
-
-const r=push(
-ref(db,"games")
-);
-
-await set(r,{
-
-name:name,
-thumbnail:thumbnail,
-url:url,
-createdAt:Date.now(),
-createdBy:currentUser.uid,
-createdByEmail:currentUser.email||""
-
-});
-
-$("game-name").value="";
-$("game-thumbnail").value="";
-$("game-url").value="";
-
-await loadGames();
-
-showMessage("Game added!");
-
-}catch(e){
-
-console.error("Add game:",e);
-
-showMessage(
-"Could not add game: "+
-e.message
-)
-
-}
-
+if(addGameButton)addGameButton.onclick=async()=>{
+    if(!currentUser)return showAuth();
+    await refreshPremiumStatus();
+    if(!isPremium)return showMessage("An active ThoVid Premium membership is required to upload games.");
+    const title=$("game-name").value.trim(),description=$("game-description").value.trim(),thumbnail=$("game-thumbnail").value.trim(),file=$("game-file").files?.[0];
+    if(!title)return showMessage("Enter a game title.");
+    if(!file)return showMessage("Choose an HTML game file.");
+    if(!/\.html?$/i.test(file.name)||file.size>20*1024*1024)return showMessage("Choose one .html or .htm file up to 20 MB.");
+    const form=new FormData();form.append("title",title);form.append("description",description);form.append("thumbnail",thumbnail);form.append("gameFile",file,file.name);
+    const status=$("game-upload-status");addGameButton.disabled=true;status.textContent="Uploading game to Google Drive...";
+    try{
+        const result=await gameApi("/games/upload",{body:form});
+        $("game-name").value="";$("game-description").value="";$("game-thumbnail").value="";$("game-file").value="";
+        status.textContent="Game published successfully.";await loadGames();
+    }catch(e){status.textContent="Upload failed: "+e.message;showMessage("Could not upload game: "+e.message);}
+    finally{addGameButton.disabled=false;}
 };
-
-}
-
+$("game-like").onclick=async()=>{if(!currentThoVidGameId)return;try{await gameApi("/games/"+currentThoVidGameId+"/vote",{body:{vote:"like"}});showMessage("Like saved.");}catch(e){showMessage(e.message);}};
+$("game-dislike").onclick=async()=>{if(!currentThoVidGameId)return;try{await gameApi("/games/"+currentThoVidGameId+"/vote",{body:{vote:"dislike"}});showMessage("Dislike saved.");}catch(e){showMessage(e.message);}};
+$("game-comment-submit").onclick=async()=>{
+    const text=$("game-comment-input").value.trim();if(!currentThoVidGameId||!text)return showMessage("Write a comment first.");
+    const button=$("game-comment-submit");button.disabled=true;
+    try{await gameApi("/games/"+currentThoVidGameId+"/comments",{body:{text}});$("game-comment-input").value="";$("game-comment-status").textContent="Comment posted.";await loadGameComments(currentThoVidGameId);}
+    catch(e){$("game-comment-status").textContent=e.message;}
+    finally{button.disabled=false;}
+};
 
 $("masthead-search-form")?.addEventListener("submit",e=>{e.preventDefault();searchSite()});
 let searchRequestToken = 0;
