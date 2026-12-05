@@ -2141,11 +2141,19 @@ Warnings do not ban or remove a video.
 <option value="5">$0.25 CAD — 5 hours</option><option value="10">$0.50 CAD — 10 hours</option><option value="15">$0.75 CAD — 15 hours</option><option value="20">$1.00 CAD — 20 hours</option>
 </select>
 <div style="border:1px solid #ccc;padding:12px;margin:12px 0;max-width:520px">
-<strong>How to pay</strong>
-<p><strong>Mailing instructions have not been confirmed yet.</strong> Contact the ThoVid administrator to get the verified payment address before sending money. Do not mail payment to an address unless ThoVid has confirmed it directly.</p>
-<p>Once the verified instructions are provided, include your ThoVid account email or channel username and write “ThoVid Ads” with the number of hours you selected.</p>
+<strong>What to write on the paper inside your envelope</strong>
+<p>Write all of the following clearly so the administrator can match your payment to the correct promotion:</p>
+<ul>
+<li><strong>Video:</strong> the exact video title and its ThoVid video link or video ID</li>
+<li><strong>Promotion length:</strong> 5, 10, 15, or 20 hours (and the amount paid)</li>
+<li><strong>Date and time:</strong> when you mailed the payment, and the date/time you want the promotion to begin if you have a preferred start time</li>
+<li><strong>Email:</strong> the email address connected to your ThoVid account</li>
+<li><strong>ThoVid username:</strong> your channel username (include the @ if you use one)</li>
+<li><strong>Note:</strong> “ThoVid Ads”</li>
+</ul>
+<p><strong>Mailing instructions have not been confirmed yet.</strong> Contact the ThoVid administrator for the verified payment address before sending money. Do not mail payment to an address unless ThoVid has confirmed it directly.</p>
 </div>
-<label style="display:block;margin:8px 0"><input id="thovid-ad-payment-confirm" type="checkbox"> I understand that I must get the verified mailing address from the ThoVid administrator before sending payment, and my promotion starts only after payment is verified.</label>
+<label style="display:block;margin:8px 0"><input id="thovid-ad-payment-confirm" type="checkbox"> I understand that I must include the video, promotion length, date/time, account email, and ThoVid username on the paper inside the envelope, and get the verified mailing address before sending payment.</label>
 <button id="thovid-ad-submit" type="button">Submit ad request</button>
 <p id="thovid-ad-status" role="status"></p>
 <div id="thovid-ad-my-requests"></div>
@@ -6717,7 +6725,7 @@ async function getThoVidActiveAds(videos,channels,terms=[]){
     const entries=Object.entries(snap.val()||{}).filter(([,ad])=>{
         if(!ad||ad.active!==true||Number(ad.expiresAt||0)<=Date.now())return false;
         const v=videos[ad.videoId];if(!v||v.terminated||(v.banned&&banIsActive(v.ban)))return false;
-        if(channelIsUnavailable(channels[v.channelId]))return false;
+        const channel=channels[v.channelId];if(channel&&channelIsUnavailable(channel))return false;
         if(terms.length){const channel=channels[v.channelId]||{};const hay=[v.title,v.description,v.videoType,channel.name,channel.username].join(" ").toLocaleLowerCase();if(!terms.every(term=>hay.includes(term)))return false;}
         return true;
     });
@@ -6749,7 +6757,7 @@ function loadVideos(){
                             ad&&ad.active===true&&Number(ad.expiresAt||0)>Date.now()&&
                             videos[ad.videoId]&&!videos[ad.videoId].terminated&&
                             !(videos[ad.videoId].banned&&banIsActive(videos[ad.videoId].ban))&&
-                            !channelIsUnavailable(channels[videos[ad.videoId].channelId])
+                            (!channels[videos[ad.videoId].channelId]||!channelIsUnavailable(channels[videos[ad.videoId].channelId]))
                         );
                         const uniqueAds=[...new Map(activeAds.map(([id,ad])=>[String(ad.videoId),{adId:id,...ad}])).values()];
                         for(let i=uniqueAds.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[uniqueAds[i],uniqueAds[j]]=[uniqueAds[j],uniqueAds[i]];}
