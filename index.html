@@ -4443,7 +4443,7 @@ async function refreshPremiumStatus(){
     return isPremium;
 }
 async function openPremium(){
-    try{thovidSetSimpleUrl("/prenium",false,{thovidRoute:true,type:"premium"});}catch(routeError){console.warn("ThoVid Premium URL:",routeError);}
+    try{thovidSetSimpleUrl("/premium",false,{thovidRoute:true,type:"premium"});}catch(routeError){console.warn("ThoVid Premium URL:",routeError);}
     document.body.classList.remove("channels-tab-active");
     if(!currentUser){showAuth();return showMessage("Sign in to view ThoVid Premium.");}
     closeProfileMenu();
@@ -13379,7 +13379,7 @@ setupThoVidPreRoll=async function(player){
 
 /* THOVID_CLEAN_GAME_AND_CATEGORY_ROUTES_V1
    Supports /games/<firebaseGameId> and /categories/<slug>.
-   Legacy /categories=<slug> and the requested /catgories/documenty spelling remain supported. */
+   Legacy /categories=<slug> and the older misspelled category URL remain supported for compatibility. */
 (function(){
  const originalReadRoute=thovidReadIncomingRoute;
  const categoryNames={
