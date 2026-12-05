@@ -6703,7 +6703,7 @@ function loadVideos(){
             try{
                 const adSnap=await get(ref(db,"siteContent/thovidAds"));
                 const activeAds=Object.entries(adSnap.val()||{}).filter(([id,a])=>a&&a.active===true&&Number(a.expiresAt||0)>Date.now()&&videos[a.videoId]&&!videos[a.videoId].terminated);
-                if(activeAds.length){
+                if(activeAds.length&&(!currentUser||(premiumStatusKnown&&!isPremium))){
                     let lastId="";try{lastId=localStorage.getItem("thovid_last_home_ad")||"";}catch{}
                     const candidates=activeAds.filter(([id])=>id!==lastId);
                     const pool=candidates.length?candidates:activeAds;
