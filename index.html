@@ -11331,7 +11331,7 @@ thovidReadIncomingRoute=function(){
  m=path.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
  m=path.match(/^\/live(?:=([^/]+))?\/?$/);if(m){let id=m[1]||null;try{id=id&&decodeURIComponent(id)}catch{}return {type:"live",id};}
  const normalized=path.replace(/\/$/,"");
- const simple={"/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/prenium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/settings":"settings","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
+ const simple={"/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/settings":"settings","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
  if(simple[normalized])return {type:simple[normalized]};
  m=normalized.match(/^\/studios\/(overview|videos|analytics|playlists|drafts|scheduled)$/);
  if(m)return {type:"studios",tab:m[1]};
@@ -13379,12 +13379,12 @@ setupThoVidPreRoll=async function(player){
 
 /* THOVID_CLEAN_GAME_AND_CATEGORY_ROUTES_V1
    Supports /games/<firebaseGameId> and /categories/<slug>.
-   Legacy /categories=<slug> and the older misspelled category URL remain supported for compatibility. */
+   Category routes use the correctly spelled /categories/<slug> path. */
 (function(){
  const originalReadRoute=thovidReadIncomingRoute;
  const categoryNames={
   all:"all",entertainment:"Entertainment",science:"Science",
-  documentary:"Documentary",documenty:"Documentary",horror:"Horror",
+  documentary:"Documentary",horror:"Horror",
   gaming:"Gaming",education:"Education",music:"Music",sports:"Sports",
   news:"News",technology:"Technology",comedy:"Comedy",animation:"Animation",
   vlog:"Vlogs",vlogs:"Vlogs",tutorials:"Tutorials",other:"Other"
@@ -13394,7 +13394,7 @@ setupThoVidPreRoll=async function(player){
   const path=decodeURIComponent(routeParam||location.pathname||"/").replace(/\/+$/,"");
   let match=path.match(/^\/games\/([^/]+)$/i);
   if(match)return {type:"game",id:match[1]};
-  match=path.match(/^\/(?:categories|catgories)\/([^/]+)$/i);
+  match=path.match(/^\/categories\/([^/]+)$/i);
   if(match){
    const slug=match[1].toLowerCase();
    return {type:"category",category:categoryNames[slug]||slug.replace(/[-_]+/g," ").replace(/\b\w/g,c=>c.toUpperCase())};
