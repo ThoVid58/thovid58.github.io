@@ -3047,27 +3047,8 @@ function startNotifications(uid) {
             showMessage("Could not load notifications.");
         }
     );
-    announcementsUnsubscribe=onValue(ref(db,"siteContent/announcements"),async snap=>{
-        const allEntries=Object.entries(snap.val()||{}).filter(([,a])=>a&&typeof a==="object").sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0));
-        let dismissed={};
-        try{const dismissedSnap=await get(ref(db,"users/"+uid+"/dismissedAnnouncements"));dismissed=dismissedSnap.val()||{};}catch(error){console.warn("Announcement dismissals unavailable:",error);}
-        const entries=allEntries.filter(([id])=>!dismissed[id]).slice(0,30);
-        thovidAnnouncementCount=entries.length;
-        count.textContent=String(thovidPersonalUnreadCount+thovidAnnouncementCount);
-        const host=document.getElementById("notifications-announcements");if(!host)return;
-        host.replaceChildren();
-        if(!entries.length)return;
-        const heading=document.createElement("strong");heading.textContent="ThoVid Announcements";host.appendChild(heading);
-        for(const [id,a] of entries){
-            const row=document.createElement("div");row.style.cssText="padding:9px;border-top:1px solid #eee;background:#fff8d8";
-            const title=document.createElement("strong");title.textContent=String(a.title||"ThoVid announcement");
-            const message=document.createElement("p");message.style.cssText="margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere";message.textContent=String(a.message||"");
-            const date=document.createElement("small");date.style.color="#666";date.textContent=a.createdAt?new Date(Number(a.createdAt)).toLocaleString():"";
-            const dismiss=document.createElement("button");dismiss.type="button";dismiss.textContent="Delete";dismiss.title="Remove this announcement from your notifications";
-            dismiss.onclick=async()=>{if(!currentUser||currentUser.uid!==uid)return;dismiss.disabled=true;try{await set(ref(db,"users/"+uid+"/dismissedAnnouncements/"+id),true);row.remove();thovidAnnouncementCount=Math.max(0,thovidAnnouncementCount-1);count.textContent=String(thovidPersonalUnreadCount+thovidAnnouncementCount);}catch(error){dismiss.disabled=false;showMessage("Could not remove announcement: "+error.message);}};
-            row.append(title,message,date,dismiss);host.appendChild(row);
-        }
-    },error=>console.warn("ThoVid announcements could not load:",error));
+    thovidAnnouncementCount=0;
+
 }
 
 // Open or close the notification panel.
