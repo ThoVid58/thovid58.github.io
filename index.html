@@ -722,7 +722,17 @@ body.dark-mode .home-sidebar-ad .home-sidebar-ad-content {
 }
 
 
-#admin-panel input,#admin-panel textarea,#admin-panel select{display:block;margin:6px 0}#admin-panel button{margin:5px 2px}
+#admin-panel input,#admin-panel textarea,#admin-panel select{display:block;margin:6px 0}
+#site-announcement-banner{position:sticky;top:0;z-index:49000;margin:8px 0;padding:12px 44px 12px 14px;border:1px solid #d6b34b;background:#fff4c2;color:#222;box-shadow:0 2px 7px #0002;white-space:pre-wrap;overflow-wrap:anywhere}
+#site-announcement-banner strong{display:block;margin-bottom:4px;font-size:16px}
+#site-announcement-banner .site-announcement-close{position:absolute;right:8px;top:6px;margin:0;padding:4px 9px}
+body.dark-mode #site-announcement-banner{background:#443b20;color:#fff1bd;border-color:#79672e}
+.home-page-layout>.thovid-category-sidebar{grid-column:1;grid-row:1}
+.home-page-layout>.home-main-column{grid-column:2;grid-row:1;min-width:0}
+.home-page-layout>.home-sidebar{grid-column:3;grid-row:1}
+.home-main-column>#thovid-continue-watching{display:block;width:100%;margin:12px 0}
+.home-main-column>#recommendations{display:grid;clear:both;position:relative;min-width:0}
+@media(max-width:760px){.home-page-layout>.thovid-category-sidebar,.home-page-layout>.home-main-column,.home-page-layout>.home-sidebar{grid-column:1;grid-row:auto}}#admin-panel button{margin:5px 2px}
 .balloon{position:fixed;bottom:-120px;width:34px;height:48px;border-radius:50% 50% 48% 48%;z-index:60000;pointer-events:none;animation:balloon-rise 5s ease-in forwards}.balloon:after{content:"";position:absolute;width:1px;height:45px;background:#777;top:46px;left:17px}@keyframes balloon-rise{to{transform:translateY(-120vh) rotate(15deg);opacity:0}}
 
 #account-entry-wrap{order:3;flex:0 0 auto}
@@ -1524,11 +1534,13 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 </div>
 </div>
 
+<div id="site-announcement-banner" role="status" aria-live="polite" hidden></div>
 <div id="site-message"></div>
 <div id="site-timer-banner" style="display:none;position:sticky;top:0;z-index:1000;text-align:center;background:#111;color:#fff;padding:10px;margin:5px 0"><span id="site-timer-count"></span><span id="site-timer-message" style="display:block"></span></div>
 <div id="admin-panel" style="display:none;position:fixed;right:12px;top:70px;z-index:50020;width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;background:#fff;color:#111;border:2px solid #333;padding:14px;box-shadow:0 5px 25px #0005">
 <h2>ThoVid Admin</h2><button id="admin-close-btn">Close</button><hr><h3>Balloon effect</h3><button id="balloons-btn" type="button">🎈 Launch balloons for everyone</button><hr>
 <h3>Yellow sidebar box</h3><input id="admin-sidebar-label" placeholder="Box label" style="width:100%"><textarea id="admin-sidebar-content" placeholder="Box text" style="width:100%"></textarea><button id="admin-save-sidebar">Save box</button><hr>
+<h3>Admin access</h3><p style="font-size:13px;color:#666">Give trusted ThoVid accounts access to the Admin Panel.</p><input id="admin-admin-email" type="email" placeholder="User email to make admin" style="width:100%"><button id="admin-add-admin" type="button">Add Admin</button><div id="admin-admin-list" style="margin:8px 0"></div><hr>
 <h3>Announcements and user notifications</h3><input id="admin-announcement-title" maxlength="120" placeholder="Announcement title" style="width:100%"><textarea id="admin-announcement-message" maxlength="1000" rows="4" placeholder="Write an announcement for everyone..." style="width:100%"></textarea><button id="admin-send-announcement" type="button">Send to all users</button><hr>
 <h3>Countdown timer</h3><label>End date/time <input id="admin-timer-datetime" type="datetime-local" style="width:100%"></label><label>Message size <select id="admin-timer-size"><option value="small">Small</option><option value="medium">Medium</option><option value="title">Title</option></select></label><textarea id="admin-timer-message" placeholder="Timer message" style="width:100%"></textarea><button id="admin-save-timer">Start / Update timer</button><button id="admin-clear-timer">Clear timer</button><hr>
 <h3>Site label</h3><input id="admin-beta-text" placeholder="Beta label / site suffix" style="width:100%"><button id="admin-save-beta">Save label</button>
@@ -2565,6 +2577,34 @@ function applyGlobalTimer(data){
     if(globalTimerInterval){clearInterval(globalTimerInterval);globalTimerInterval=null;}
     globalTimerData=data&&typeof data==="object"&&Number.isFinite(Number(data.endAt))&&Number(data.endAt)>0?data:null;
     const adminPanel=document.getElementById("admin-panel");
+async function loadAdminAccessList(){
+ const host=document.getElementById("admin-admin-list");if(!host||!isAdmin)return;host.textContent="Loading admins...";
+ try{
+  const snap=await get(ref(db,"admins"));const data=snap.val()||{};const ids=Object.keys(data).filter(uid=>data[uid]===true);host.replaceChildren();
+  if(!ids.length){host.textContent="No additional admins.";return}
+  for(const uid of ids){
+   let email=uid;try{const u=await get(ref(db,"users/"+uid));email=u.val()?.email||uid}catch{}
+   const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #ddd";
+   const label=document.createElement("span");label.textContent=email;
+   const removeBtn=document.createElement("button");removeBtn.type="button";removeBtn.textContent="Remove";
+   removeBtn.onclick=async()=>{if(!isAdmin)return;removeBtn.disabled=true;try{await remove(ref(db,"admins/"+uid));showMessage("Admin access removed.");await loadAdminAccessList()}catch(error){removeBtn.disabled=false;showMessage("Could not remove admin: "+error.message)}};
+   row.append(label,removeBtn);host.append(row);
+  }
+ }catch(error){host.textContent="Could not load admins: "+error.message}
+}
+document.getElementById("admin-add-admin")?.addEventListener("click",async()=>{
+ if(!isAdmin)return showMessage("Only an administrator can add admins.");
+ const email=normalizeEmail(document.getElementById("admin-admin-email").value);if(!email)return showMessage("Enter the user's email address.");
+ const button=document.getElementById("admin-add-admin");button.disabled=true;
+ try{
+  const user=await findUserByEmail(email);if(!user)return showMessage("That person must sign in to ThoVid at least once first.");
+  if(user.uid===currentUser.uid)return showMessage("You already have admin access.");
+  await set(ref(db,"admins/"+user.uid),true);document.getElementById("admin-admin-email").value="";
+  showMessage("Admin access granted.");await loadAdminAccessList();
+ }catch(error){console.error("Admin grant failed:",error);showMessage("Could not grant admin access. Check Firebase rules for the admins path: "+error.message)}
+ finally{button.disabled=false}
+});
+
     const adminDate=document.getElementById("admin-timer-datetime");
     const adminMessage=document.getElementById("admin-timer-message");
     const adminSize=document.getElementById("admin-timer-size");
@@ -2696,6 +2736,7 @@ let communityPostsUnsubscribe=null;
 const communityDiscussionUnsubs=new Map();
 let notificationsUnsubscribe = null;
 let announcementsUnsubscribe = null;
+let siteAnnouncementsUnsubscribe = null;
 let thovidAnnouncementCount = 0;
 let thovidPersonalUnreadCount = 0;
 let moderationNoticesUnsubscribe = null;
@@ -2851,6 +2892,28 @@ async function createNotification(recipientUid, notification) {
         );
     }
 }
+
+function renderSiteAnnouncement(entries){
+ const host=document.getElementById("site-announcement-banner");if(!host)return;
+ const latest=entries&&entries.length?entries[0]:null;
+ if(!latest){host.hidden=true;host.replaceChildren();return}
+ const [id,a]=latest;
+ if(sessionStorage.getItem("thovid-banner-dismissed-"+id)==="1"){host.hidden=true;return}
+ host.replaceChildren();
+ const title=document.createElement("strong");title.textContent=String(a.title||"ThoVid Announcement");
+ const message=document.createElement("div");message.textContent=String(a.message||"");
+ const close=document.createElement("button");close.type="button";close.className="site-announcement-close";close.textContent="×";close.setAttribute("aria-label","Dismiss announcement");
+ close.onclick=()=>{sessionStorage.setItem("thovid-banner-dismissed-"+id,"1");host.hidden=true};
+ host.append(title,message,close);host.hidden=false;
+}
+function startSiteAnnouncements(){
+ if(siteAnnouncementsUnsubscribe)return;
+ siteAnnouncementsUnsubscribe=onValue(ref(db,"siteContent/announcements"),snap=>{
+  const entries=Object.entries(snap.val()||{}).filter(([,a])=>a&&typeof a==="object").sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0));
+  renderSiteAnnouncement(entries);
+ },error=>console.warn("Site announcement banner could not load:",error));
+}
+startSiteAnnouncements();
 
 function startNotifications(uid) {
     stopNotifications();
@@ -3320,7 +3383,12 @@ return expires===0||expires>Date.now()
 }
 
 function isAdminUser(){
-return normalizeEmail(currentUser?.email)===ADMIN_EMAIL
+return !!currentUser&&(normalizeEmail(currentUser.email)===ADMIN_EMAIL||isAdmin===true)
+}
+
+async function checkAdminAccess(uid){
+if(!uid)return false;
+try{const snap=await get(ref(db,"admins/"+uid));return snap.exists()&&snap.val()===true}catch(error){console.warn("Admin access check failed:",error);return false}
 }
 
 async function checkModerator(uid){
@@ -3346,13 +3414,14 @@ $("admin-panel").style.display="none";
 return
 }
 
-isAdmin=isAdminUser();
+isAdmin=normalizeEmail(currentUser.email)===ADMIN_EMAIL||await checkAdminAccess(currentUser.uid);
 isModerator=isAdmin||await checkModerator(currentUser.uid);
 $("admin-open-btn").style.display=isAdmin?"inline-block":"none";
 $("balloons-btn").style.display=isAdmin?"inline-block":"none";
 
 $("moderation-btn").style.display=isModerator?"inline-block":"none";
-$("admin-moderator-area").style.display=isAdmin?"block":"none"
+$("admin-moderator-area").style.display=isAdmin?"block":"none";
+if(isAdmin)void loadAdminAccessList()
 }
 
 async function findUserByEmail(email){
@@ -6076,8 +6145,9 @@ escapeHtml(e.message)+
 // Admin-only controls are gated in the UI; database security rules must also protect these paths.
 const adminBtn=document.getElementById("admin-open-btn"),adminPanel=document.getElementById("admin-panel");
 adminBtn?.addEventListener("click",async()=>{
-    if(!isAdminUser())return;
+    if(!isAdmin)return;
     adminPanel.style.display="block";
+    void loadAdminAccessList();
     try{
         const [adSnap,timerSnap]=await Promise.all([
             get(ref(db,"siteContent/homeSidebarAd")),
@@ -6105,7 +6175,7 @@ adminBtn?.addEventListener("click",async()=>{
 });
 document.getElementById("admin-close-btn")?.addEventListener("click",()=>adminPanel.style.display="none");
 document.getElementById("admin-send-announcement")?.addEventListener("click",async()=>{
-    if(!isAdminUser())return;
+    if(!isAdmin)return;
     const title=document.getElementById("admin-announcement-title").value.trim();
     const message=document.getElementById("admin-announcement-message").value.trim();
     if(!title||!message)return showMessage("Enter an announcement title and message.");
@@ -13067,7 +13137,7 @@ thovidAiEl('ai-run-again')?.addEventListener('click',thovidAiRunAgain);
 const E=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||"{}")}catch{return{}}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}};
 const watchKey=()=>"thovid_continue_"+(currentUser?.uid||"guest");
-function addContinueSection(){if(E("thovid-continue-watching"))return;const host=document.createElement("section");host.id="thovid-continue-watching";host.hidden=true;const anchor=E("recommended-heading")||E("recommendations");if(anchor?.parentNode)anchor.parentNode.insertBefore(host,anchor);else E("app")?.prepend(host)}
+function addContinueSection(){const host=E("thovid-continue-watching")||document.createElement("section");host.id="thovid-continue-watching";host.hidden=true;const main=document.querySelector(".home-main-column");const anchor=E("recommended-heading")||E("recommendations");if(main&&anchor&&anchor.parentNode===main){if(host.parentNode!==main||host.nextElementSibling!==anchor)main.insertBefore(host,anchor)}else if(main&&!host.parentNode)main.prepend(host)}
 function paintContinue(){const host=E("thovid-continue-watching");if(!host)return;const rows=Object.entries(store.get(watchKey())).filter(([,v])=>v&&v.time>5&&v.duration>0&&v.time<v.duration-15).sort((a,b)=>b[1].updatedAt-a[1].updatedAt).slice(0,8);host.replaceChildren();host.hidden=!rows.length;if(!rows.length)return;const h=document.createElement("h2");h.textContent="Continue Watching";host.append(h);const grid=document.createElement("div");grid.className="thovid-continue-grid";rows.forEach(([id,v])=>{const b=document.createElement("button");b.className="thovid-continue-card";const img=document.createElement("img");img.src=v.thumbnail||"";img.alt="";const title=document.createElement("strong");title.textContent=v.title||"Continue video";const track=document.createElement("div");track.className="thovid-continue-track";const fill=document.createElement("span");fill.style.width=Math.min(100,v.time/v.duration*100)+"%";track.append(fill);b.append(img,title,track);b.onclick=async()=>{const snap=await get(ref(db,"videos/"+id));if(snap.exists())openVideo(snap.val(),id,true)};grid.append(b)});host.append(grid)}
 const oldHome=showHomeTab;showHomeTab=function(...a){const r=oldHome.apply(this,a);addContinueSection();paintContinue();return r};
 const oldOpen=openVideo;openVideo=async function(v,id,...a){const r=await oldOpen.call(this,v,id,...a);const p=E("video-player");if(p&&id&&!p.dataset.thovidContinue){p.dataset.thovidContinue="1";let last=0;const save=()=>{if(!Number.isFinite(p.duration)||p.duration<=0||Date.now()-last<3500)return;last=Date.now();const d=store.get(watchKey());d[id]={time:p.currentTime,duration:p.duration,title:v?.title||"Video",thumbnail:v?.thumbnail||"",updatedAt:Date.now()};store.set(watchKey(),d)};p.addEventListener("timeupdate",save);p.addEventListener("pause",save);p.addEventListener("ended",()=>{const d=store.get(watchKey());delete d[id];store.set(watchKey(),d);paintContinue()});const saved=store.get(watchKey())[id];if(saved&&saved.time>5){const resume=()=>{if(p.currentTime<1)p.currentTime=Math.min(saved.time,p.duration-2)};if(p.readyState>=1)resume();else p.addEventListener("loadedmetadata",resume,{once:true})}}return r};
