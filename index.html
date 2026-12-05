@@ -6724,12 +6724,21 @@ function createThoVidAdCard(video,videoId){
     card.appendChild(badge);
     return card;
 }
+function thoVidAdContentAvailable(ad,videos,channels){
+    const video=videos?.[ad?.videoId];
+    if(!video||video.terminated===true||video.banned===true)return false;
+    const channelId=String(ad?.channelId||video.channelId||"");
+    if(channelId){
+        const channel=channels?.[channelId];
+        if(!channel||channelIsUnavailable(channel))return false;
+    }
+    return true;
+}
 async function getThoVidActiveAds(videos,channels,terms=[]){
     const snap=await get(ref(db,"siteContent/thovidAds"));
     const entries=Object.entries(snap.val()||{}).filter(([,ad])=>{
         if(!ad||ad.active!==true||Number(ad.expiresAt||0)<=Date.now())return false;
-        const v=videos[ad.videoId];if(!v||v.terminated||(v.banned&&banIsActive(v.ban)))return false;
-        const channel=channels[v.channelId];if(channel&&channelIsUnavailable(channel))return false;
+        const v=videos[ad.videoId];if(!thoVidAdContentAvailable(ad,videos,channels))return false;
         if(terms.length){const channel=channels[v.channelId]||{};const hay=[v.title,v.description,v.videoType,channel.name,channel.username].join(" ").toLocaleLowerCase();if(!terms.every(term=>hay.includes(term)))return false;}
         return true;
     });
@@ -6759,9 +6768,7 @@ function loadVideos(){
                         const adSnap=await get(ref(db,"siteContent/thovidAds"));
                         const activeAds=Object.entries(adSnap.val()||{}).filter(([,ad])=>
                             ad&&ad.active===true&&Number(ad.expiresAt||0)>Date.now()&&
-                            videos[ad.videoId]&&!videos[ad.videoId].terminated&&
-                            !(videos[ad.videoId].banned&&banIsActive(videos[ad.videoId].ban))&&
-                            (!channels[videos[ad.videoId].channelId]||!channelIsUnavailable(channels[videos[ad.videoId].channelId]))
+                            thoVidAdContentAvailable(ad,videos,channels)
                         );
                         const uniqueAds=[...new Map(activeAds.map(([id,ad])=>[String(ad.videoId),{adId:id,...ad}])).values()];
                         for(let i=uniqueAds.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[uniqueAds[i],uniqueAds[j]]=[uniqueAds[j],uniqueAds[i]];}
