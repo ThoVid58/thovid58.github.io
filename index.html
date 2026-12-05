@@ -7288,7 +7288,7 @@ form.append("uploadId", uploadId);
 
 const result = await uploadToAvailableServer(
     form,
-    (percent, server, stage) => {
+    (percent, server, stage, queuePosition) => {
         const p = Math.min(100, Math.round(percent));
         const host = server ? new URL(server).hostname : "upload server";
 
@@ -7297,7 +7297,7 @@ const result = await uploadToAvailableServer(
         if (stage === "connecting") {
             progressText.textContent = "Connecting to " + host + "...";
         } else if (stage === "queued") {
-            progressText.textContent = "Server is busy. You're in the upload queue (position " + Math.max(1, Number(arguments[3]) || 1) + "). Your upload will start automatically.";
+            progressText.textContent = "Server is busy. You're in the upload queue (position " + Math.max(1, Number(queuePosition) || 1) + "). Your upload will start automatically.";
         } else if (stage === "processing" || (p >= 100 && stage !== "complete")) {
             progressText.textContent = "Video received. Preparing and saving on " + host + "...";
         } else if (stage === "checking") {
