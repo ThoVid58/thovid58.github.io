@@ -6688,6 +6688,27 @@ function buildRecommendedVideoList(videos,channels,options={}){
     return result;
 }
 
+function createThoVidAdCard(video,videoId){
+    const card=createVideoElement(video,videoId);if(!card)return null;
+    card.classList.add("thovid-home-ad-card");
+    const thumb=card.querySelector(".thumbnail");
+    if(thumb){const badge=document.createElement("span");badge.className="thovid-home-ad-badge";badge.textContent="AD";badge.setAttribute("aria-label","Advertisement");thumb.insertAdjacentElement("afterend",badge);}
+    return card;
+}
+async function getThoVidActiveAds(videos,channels,terms=[]){
+    const snap=await get(ref(db,"siteContent/thovidAds"));
+    const entries=Object.entries(snap.val()||{}).filter(([,ad])=>{
+        if(!ad||ad.active!==true||Number(ad.expiresAt||0)<=Date.now())return false;
+        const v=videos[ad.videoId];if(!v||v.terminated||(v.banned&&banIsActive(v.ban)))return false;
+        if(channelIsUnavailable(channels[v.channelId]))return false;
+        if(terms.length){const channel=channels[v.channelId]||{};const hay=[v.title,v.description,v.videoType,channel.name,channel.username].join(" ").toLocaleLowerCase();if(!terms.every(term=>hay.includes(term)))return false;}
+        return true;
+    });
+    const unique=[...new Map(entries.map(([id,ad])=>[String(ad.videoId),{adId:id,...ad}])).values()];
+    for(let i=unique.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[unique[i],unique[j]]=[unique[j],unique[i]];}
+    return unique.slice(0,6);
+}
+
 function loadVideos(){
     cleanupVideos();
     videosUnsubscribe=onValue(
@@ -6700,33 +6721,33 @@ function loadVideos(){
             }
             const safeSearch=await isSafeSearchEnabled();
             const recommendations=buildRecommendedVideoList(videos,channels,{safeSearch});
-            try{
-                const adSnap=await get(ref(db,"siteContent/thovidAds"));
-                const activeAds=Object.entries(adSnap.val()||{}).filter(([id,a])=>a&&a.active===true&&Number(a.expiresAt||0)>Date.now()&&videos[a.videoId]&&!videos[a.videoId].terminated);
-                if(activeAds.length&&(!currentUser||(premiumStatusKnown&&!isPremium))){
-                    let lastId="";try{lastId=localStorage.getItem("thovid_last_home_ad")||"";}catch{}
-                    const candidates=activeAds.filter(([id])=>id!==lastId);
-                    const pool=candidates.length?candidates:activeAds;
-                    const chosen=pool[Math.floor(Math.random()*pool.length)];
-                    const adVideo=videos[chosen[1].videoId];
-                    if(container&&adVideo){
-                        const adCard=createVideoElement(adVideo,chosen[1].videoId);
-                        adCard.classList.add("thovid-home-ad-card");
-                        const thumb=adCard.querySelector(".thumbnail");
-                        if(thumb){const badge=document.createElement("span");badge.className="thovid-home-ad-badge";badge.textContent="AD";thumb.insertAdjacentElement("afterend",badge);}
-                        container.appendChild(adCard);
-                        try{localStorage.setItem("thovid_last_home_ad",chosen[0]);}catch{}
-                    }
-                }
-            }catch(adError){console.warn("ThoVid homepage ad could not be loaded:",adError);}
-
             const container=$("recommendations");
             if(container){
                 container.innerHTML="";
-                if(!recommendations.length){
+                let promotedIds=new Set();
+                if(!currentUser||(premiumStatusKnown&&!isPremium)){
+                    try{
+                        const adSnap=await get(ref(db,"siteContent/thovidAds"));
+                        const activeAds=Object.entries(adSnap.val()||{}).filter(([,ad])=>
+                            ad&&ad.active===true&&Number(ad.expiresAt||0)>Date.now()&&
+                            videos[ad.videoId]&&!videos[ad.videoId].terminated&&
+                            !(videos[ad.videoId].banned&&banIsActive(videos[ad.videoId].ban))&&
+                            !channelIsUnavailable(channels[videos[ad.videoId].channelId])
+                        );
+                        const uniqueAds=[...new Map(activeAds.map(([id,ad])=>[String(ad.videoId),{adId:id,...ad}])).values()];
+                        for(let i=uniqueAds.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[uniqueAds[i],uniqueAds[j]]=[uniqueAds[j],uniqueAds[i]];}
+                        uniqueAds.slice(0,6).forEach(ad=>{
+                            const video=videos[ad.videoId];if(!video)return;
+                            const card=createThoVidAdCard(video,ad.videoId);
+                            if(card){container.appendChild(card);promotedIds.add(ad.videoId);}
+                        });
+                    }catch(adError){console.warn("ThoVid homepage ads could not be loaded:",adError);}
+                }
+                const organic=recommendations.filter(({id})=>!promotedIds.has(id));
+                if(!organic.length&&!promotedIds.size){
                     container.innerHTML='<p class="empty">No videos available to recommend yet.</p>';
                 }else{
-                    recommendations.slice(0,36).forEach(({id,video})=>{
+                    organic.slice(0,36).forEach(({id,video})=>{
                         container.appendChild(createVideoElement(video,id));
                     });
                     try{
@@ -10693,6 +10714,18 @@ const videos=vSnap.val()||{};
 if(requestToken!==searchRequestToken)return;
 const safeSearch=await isSafeSearchEnabled();
 const visible=[];
+let promotedSearchIds=new Set();
+if(mode==="videos"&&(!currentUser||(premiumStatusKnown&&!isPremium))){
+    try{
+        const ads=await getThoVidActiveAds(videos,channels,terms);
+        for(const ad of ads){
+            const v=videos[ad.videoId];if(!v)continue;
+            if(safeSearch&&videoHasModerationWarning(v))continue;
+            const card=createThoVidAdCard(v,ad.videoId);
+            if(card){results.appendChild(card);promotedSearchIds.add(ad.videoId);found=true;}
+        }
+    }catch(adError){console.warn("ThoVid search ads could not be loaded:",adError);}
+}
 for(const [id,v] of Object.entries(videos)){
 if(!v||v.terminated||(safeSearch&&videoHasModerationWarning(v))||(v.banned&&banIsActive(v.ban))||(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))continue;
 const c=channels[v.channelId];if(channelIsUnavailable(c))continue;
@@ -10712,7 +10745,7 @@ if(sort==="views")return Number(b.v.views||0)-Number(a.v.views||0);
 if(sort==="likes")return Number(b.v.likes||0)-Number(a.v.likes||0);
 return b.score-a.score||Number(b.v.views||0)-Number(a.v.views||0);
 });
-for(const item of visible){found=true;results.appendChild(createVideoElement(item.v,item.id));}
+for(const item of visible){if(promotedSearchIds.has(item.id))continue;found=true;results.appendChild(createVideoElement(item.v,item.id));}
 }
 if(requestToken!==searchRequestToken)return;
 if(!found)results.innerHTML=mode==="channels"?'<p class="empty">No channels found. Try another name or username.</p>':'<p class="empty">No videos found. Try fewer words or another search term.</p>';
