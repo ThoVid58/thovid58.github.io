@@ -4480,6 +4480,23 @@ async function refreshPremiumStatus(){
         }
     }
     updatePremiumPresentation();
+
+    // loadVideos() can run immediately after sign-in, before the Premium lookup
+    // finishes. In that window premiumStatusKnown is false, so ad cards are
+    // intentionally withheld. Rebuild the homepage and current video search
+    // after the entitlement check so non-Premium accounts actually see ads.
+    if(currentUser && currentUser.uid===checkingUid){
+        try{
+            if(typeof loadVideos==="function")loadVideos();
+            const searchArea=document.getElementById("search-area");
+            const searchBox=document.getElementById("search-box");
+            if(searchArea && searchArea.style.display!=="none" && searchBox?.value.trim()){
+                void searchSite();
+            }
+        }catch(adRefreshError){
+            console.warn("ThoVid ads could not refresh after Premium check:",adRefreshError);
+        }
+    }
     return isPremium;
 }
 async function openPremium(){
