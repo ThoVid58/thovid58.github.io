@@ -732,6 +732,11 @@ body.dark-mode #site-announcement-banner{background:#443b20;color:#fff1bd;border
 .home-page-layout>.home-sidebar{grid-column:3;grid-row:1}
 .home-main-column>#thovid-continue-watching{display:block;width:100%;margin:12px 0}
 .home-main-column>#recommendations{display:grid;clear:both;position:relative;min-width:0}
+.home-main-column>#search-area{display:none;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:12px 0}
+.home-main-column>#search-area #search-results{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.home-main-column>#search-area #search-results.video-results-grid{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.home-main-column>#search-area #search-results .video{min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:650px){.home-main-column>#search-area #search-results.video-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.home-page-layout>.thovid-category-sidebar,.home-page-layout>.home-main-column,.home-page-layout>.home-sidebar{grid-column:1;grid-row:auto}}#admin-panel button{margin:5px 2px}
 .balloon{position:fixed;bottom:-120px;width:34px;height:48px;border-radius:50% 50% 48% 48%;z-index:60000;pointer-events:none;animation:balloon-rise 5s ease-in forwards}.balloon:after{content:"";position:absolute;width:1px;height:45px;background:#777;top:46px;left:17px}@keyframes balloon-rise{to{transform:translateY(-120vh) rotate(15deg);opacity:0}}
 
@@ -1572,13 +1577,6 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 </div>
 <hr id="auth-extra-divider">
 
-<section id="search-area" style="display:none">
-<button id="search-back-btn" type="button" aria-label="Back to home" style="display:none"></button>
-<div id="search-results"></div>
-
-
-</section>
-
 <section id="app" style="display:none">
 <div class="home-page-layout">
 <aside class="thovid-category-sidebar" id="thovid-left-sidebar" aria-label="ThoVid navigation">
@@ -1657,6 +1655,10 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <button id="channel-directory-search-btn" type="button">Search</button>
 </div>
 <div id="channel-directory-results"><p class="empty">Search for a channel to get started.</p></div>
+</section>
+<section id="search-area" style="display:none;width:100%;min-width:0">
+<button id="search-back-btn" type="button" aria-label="Back to home" style="display:none"></button>
+<div id="search-results"></div>
 </section>
 <h2 id="recommended-heading">Recommended Videos</h2>
 <div id="recommendations"></div>
@@ -2570,13 +2572,6 @@ function renderGlobalTimerVisibility(){
     if(!banner)return;
     banner.style.display=globalTimerData&&timerShouldBeVisible()?"block":"none";
 }
-function applyGlobalTimer(data){
-    const banner=document.getElementById("site-timer-banner");
-    const count=document.getElementById("site-timer-count");
-    const msg=document.getElementById("site-timer-message");
-    if(globalTimerInterval){clearInterval(globalTimerInterval);globalTimerInterval=null;}
-    globalTimerData=data&&typeof data==="object"&&Number.isFinite(Number(data.endAt))&&Number(data.endAt)>0?data:null;
-    const adminPanel=document.getElementById("admin-panel");
 async function loadAdminAccessList(){
  const host=document.getElementById("admin-admin-list");if(!host||!isAdmin)return;host.textContent="Loading admins...";
  try{
@@ -2605,6 +2600,14 @@ document.getElementById("admin-add-admin")?.addEventListener("click",async()=>{
  finally{button.disabled=false}
 });
 
+
+function applyGlobalTimer(data){
+    const banner=document.getElementById("site-timer-banner");
+    const count=document.getElementById("site-timer-count");
+    const msg=document.getElementById("site-timer-message");
+    if(globalTimerInterval){clearInterval(globalTimerInterval);globalTimerInterval=null;}
+    globalTimerData=data&&typeof data==="object"&&Number.isFinite(Number(data.endAt))&&Number(data.endAt)>0?data:null;
+    const adminPanel=document.getElementById("admin-panel");
     const adminDate=document.getElementById("admin-timer-datetime");
     const adminMessage=document.getElementById("admin-timer-message");
     const adminSize=document.getElementById("admin-timer-size");
