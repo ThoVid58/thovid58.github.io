@@ -1166,6 +1166,7 @@ body.thovid-theater-mode #video-content .video-page-layout{display:block!importa
 body.thovid-theater-mode #video-content .thovid-ad-player-wrap{max-width:none!important;width:100%!important}
 body.thovid-theater-mode #video-content .video-recommendation-column{display:none!important}
 body.thovid-theater-mode #video-content>h2{padding:10px}
+.thovid-home-ad-card{position:relative}.thovid-home-ad-badge{display:inline-block;background:#222;color:#fff;font-size:11px;font-weight:bold;letter-spacing:.5px;padding:3px 7px;margin-top:4px;border:1px solid #555;align-self:flex-start}.thovid-home-ad-card .thumbnail{border:2px solid #777}
 </style>
 <style>
 #thovid-continue-watching{margin:12px 0;padding:10px;border:1px solid #ddd;background:#fff}
@@ -1967,6 +1968,7 @@ Warnings do not ban or remove a video.
 <button class="studio-tab" data-studio-tab="drafts">Drafts</button>
 <button class="studio-tab" data-studio-tab="scheduled">Scheduled</button>
 <button class="studio-tab" data-studio-tab="profile">Channel Profile</button>
+<button class="studio-tab" data-studio-tab="ads">ThoVid Ads</button>
 </div>
 
 <div id="studio-overview" class="studio-page">
@@ -2118,6 +2120,44 @@ Warnings do not ban or remove a video.
 
 </div>
 
+
+<div id="studio-ads" class="studio-page" style="display:none">
+<div class="studio-section">
+<h2>ThoVid Ads</h2>
+<p>Promote one of your uploaded videos on the ThoVid homepage. Your thumbnail will display an AD label. Promotions are activated by an administrator after your mailed payment is received.</p>
+<h3>Promotion prices</h3>
+<table style="width:100%;max-width:520px;border-collapse:collapse">
+<tr><th style="text-align:left;padding:7px;border-bottom:1px solid #ccc">Payment</th><th style="text-align:left;padding:7px;border-bottom:1px solid #ccc">Time on homepage</th></tr>
+<tr><td style="padding:7px">$0.25 CAD</td><td style="padding:7px">5 hours</td></tr>
+<tr><td style="padding:7px">$0.50 CAD</td><td style="padding:7px">10 hours</td></tr>
+<tr><td style="padding:7px">$0.75 CAD</td><td style="padding:7px">15 hours</td></tr>
+<tr><td style="padding:7px">$1.00 CAD</td><td style="padding:7px">20 hours</td></tr>
+</table>
+<p>Every additional $0.25 CAD adds 5 hours.</p>
+<label for="thovid-ad-video">Choose one of your uploaded videos</label><br>
+<select id="thovid-ad-video" style="display:block;width:100%;max-width:520px;padding:9px;margin:6px 0"><option value="">Loading your videos...</option></select>
+<label for="thovid-ad-hours">Promotion duration</label><br>
+<select id="thovid-ad-hours" style="display:block;width:100%;max-width:520px;padding:9px;margin:6px 0">
+<option value="5">$0.25 CAD — 5 hours</option><option value="10">$0.50 CAD — 10 hours</option><option value="15">$0.75 CAD — 15 hours</option><option value="20">$1.00 CAD — 20 hours</option>
+</select>
+<div style="border:1px solid #ccc;padding:12px;margin:12px 0;max-width:520px">
+<strong>How to pay</strong>
+<p>Mail your payment to:<br><strong>50 Regent Park Blvd<br>Toronto, ON M5A 0L5<br>Canada</strong></p>
+<p>Include your ThoVid account email or channel username and write “ThoVid Ads” with the number of hours you selected.</p>
+</div>
+<label style="display:block;margin:8px 0"><input id="thovid-ad-payment-confirm" type="checkbox"> I understand that my promotion will start only after an administrator receives and verifies my mailed payment.</label>
+<button id="thovid-ad-submit" type="button">Submit ad request</button>
+<p id="thovid-ad-status" role="status"></p>
+<div id="thovid-ad-my-requests"></div>
+<div id="thovid-ad-admin" style="display:none;border-top:1px solid #ccc;margin-top:20px;padding-top:15px">
+<h3>Administrator: Manage ThoVid Ads</h3>
+<p>Search uploaded videos, then activate one after confirming payment. Only one paid ad is displayed on the homepage at a time.</p>
+<input id="thovid-ad-admin-search" type="search" placeholder="Search videos by title or channel" style="width:100%;max-width:520px;padding:9px">
+<div id="thovid-ad-admin-results"></div>
+<h4>Pending mailed-payment requests</h4><div id="thovid-ad-pending"></div>
+</div>
+</div>
+</div>
 
 <div id="studio-profile" class="studio-page" style="display:none">
 <div class="studio-section"><h2>Channel Profile</h2>
@@ -6660,6 +6700,26 @@ function loadVideos(){
             }
             const safeSearch=await isSafeSearchEnabled();
             const recommendations=buildRecommendedVideoList(videos,channels,{safeSearch});
+            try{
+                const adSnap=await get(ref(db,"siteContent/thovidAds"));
+                const activeAds=Object.entries(adSnap.val()||{}).filter(([id,a])=>a&&a.active===true&&Number(a.expiresAt||0)>Date.now()&&videos[a.videoId]&&!videos[a.videoId].terminated);
+                if(activeAds.length){
+                    let lastId="";try{lastId=localStorage.getItem("thovid_last_home_ad")||"";}catch{}
+                    const candidates=activeAds.filter(([id])=>id!==lastId);
+                    const pool=candidates.length?candidates:activeAds;
+                    const chosen=pool[Math.floor(Math.random()*pool.length)];
+                    const adVideo=videos[chosen[1].videoId];
+                    if(container&&adVideo){
+                        const adCard=createVideoElement(adVideo,chosen[1].videoId);
+                        adCard.classList.add("thovid-home-ad-card");
+                        const thumb=adCard.querySelector(".thumbnail");
+                        if(thumb){const badge=document.createElement("span");badge.className="thovid-home-ad-badge";badge.textContent="AD";thumb.insertAdjacentElement("afterend",badge);}
+                        container.appendChild(adCard);
+                        try{localStorage.setItem("thovid_last_home_ad",chosen[0]);}catch{}
+                    }
+                }
+            }catch(adError){console.warn("ThoVid homepage ad could not be loaded:",adError);}
+
             const container=$("recommendations");
             if(container){
                 container.innerHTML="";
@@ -11938,6 +11998,92 @@ async function addVideoToSelectedPlaylists(videoId,playlistIds){
 }
 
 
+const THOVID_AD_PRICES={5:0.25,10:0.50,15:0.75,20:1.00};
+let thovidAdVideoCache={};
+async function thovidAdApi(path,body){
+    return premiumApi(path,body);
+}
+async function loadThoVidAdsStudio(){
+    const select=document.getElementById("thovid-ad-video");
+    const status=document.getElementById("thovid-ad-status");
+    if(!currentUser||!currentChannelId||!select)return;
+    if(status)status.textContent="";
+    try{
+        const snap=await get(ref(db,"videos"));
+        const rows=Object.entries(snap.val()||{}).filter(([,v])=>v&&v.ownerId===currentUser.uid&&!v.terminated&&!v.scheduledAt);
+        thovidAdVideoCache=Object.fromEntries(rows);
+        select.replaceChildren();
+        if(!rows.length){select.add(new Option("You have no published videos yet",""));} 
+        else {select.add(new Option("Choose a video",""));rows.forEach(([id,v])=>select.add(new Option(String(v.title||"Untitled video"),id)));}
+        const admin=document.getElementById("thovid-ad-admin");
+        if(admin&&String(currentUser.email||"").toLowerCase()==="thomaxthan4@gmail.com"){
+            admin.style.display="block";
+            await loadThoVidAdAdmin();
+        }else if(admin){admin.style.display="none";}
+        await loadThoVidAdRequests();
+    }catch(error){if(status)status.textContent="Could not load your videos: "+error.message;}
+}
+async function submitThoVidAdRequest(){
+    const status=document.getElementById("thovid-ad-status");
+    const videoId=document.getElementById("thovid-ad-video")?.value||"";
+    const hours=Number(document.getElementById("thovid-ad-hours")?.value||0);
+    if(!videoId||!thovidAdVideoCache[videoId]){status.textContent="Choose one of your uploaded videos.";return;}
+    if(!THOVID_AD_PRICES[hours]){status.textContent="Choose a valid promotion duration.";return;}
+    if(!document.getElementById("thovid-ad-payment-confirm")?.checked){status.textContent="Please confirm the payment instructions first.";return;}
+    const button=document.getElementById("thovid-ad-submit");button.disabled=true;status.textContent="Submitting request...";
+    try{
+        const result=await thovidAdApi("/thovid-ads/request",{videoId,hours});
+        status.textContent=result.message||"Request submitted. Your ad will start after payment is received and verified.";
+        document.getElementById("thovid-ad-payment-confirm").checked=false;
+        await loadThoVidAdRequests();
+    }catch(error){status.textContent=error.message||"Could not submit your request.";}
+    finally{button.disabled=false;}
+}
+async function loadThoVidAdRequests(){
+    const host=document.getElementById("thovid-ad-my-requests");if(!host)return;
+    try{
+        const data=await thovidAdApi("/thovid-ads/my-requests");
+        host.replaceChildren();
+        const heading=document.createElement("h3");heading.textContent="Your ad requests";host.append(heading);
+        if(!data.requests?.length){host.append(document.createTextNode("No ad requests yet."));return;}
+        data.requests.forEach(item=>{const p=document.createElement("p");p.textContent=(item.videoTitle||"Video")+" — "+item.hours+" hours — "+item.status;host.append(p);});
+    }catch(error){host.textContent="Your requests could not be loaded: "+error.message;}
+}
+async function loadThoVidAdAdmin(){
+    const host=document.getElementById("thovid-ad-admin-results"),pending=document.getElementById("thovid-ad-pending");
+    if(!host||!pending)return;
+    try{
+        const data=await thovidAdApi("/thovid-ads/admin-list");
+        pending.replaceChildren();
+        if(!data.requests?.length)pending.textContent="No pending requests.";
+        data.requests?.forEach(item=>{
+            const row=document.createElement("div");row.style.cssText="border:1px solid #ccc;padding:9px;margin:7px 0";
+            const label=document.createElement("span");label.textContent=(item.videoTitle||item.videoId)+" — "+item.email+" — "+item.hours+"h — "+item.status+" ";
+            const activate=document.createElement("button");activate.textContent="Verify payment & activate";activate.disabled=item.status==="ACTIVE";
+            activate.onclick=async()=>{if(!confirm("Confirm you received the mailed payment and activate this homepage ad?"))return;activate.disabled=true;try{await thovidAdApi("/thovid-ads/admin-activate",{requestId:item.id});await loadThoVidAdAdmin();}catch(e){alert(e.message);activate.disabled=false;}};
+            row.append(label,activate);pending.append(row);
+        });
+    }catch(error){pending.textContent="Admin requests could not be loaded: "+error.message;}
+}
+async function searchThoVidAdVideos(){
+    const host=document.getElementById("thovid-ad-admin-results"),query=(document.getElementById("thovid-ad-admin-search")?.value||"").trim().toLowerCase();
+    if(!host)return;host.replaceChildren();
+    if(query.length<2){host.textContent="Enter at least two characters to search.";return;}
+    try{
+        const snap=await get(ref(db,"videos"));const rows=Object.entries(snap.val()||{}).filter(([id,v])=>v&&!v.terminated&&((String(v.title||"")+" "+String(v.channelName||"")+" "+id).toLowerCase().includes(query))).slice(0,30);
+        if(!rows.length){host.textContent="No matching videos.";return;}
+        rows.forEach(([id,v])=>{
+            const row=document.createElement("div");row.style.cssText="border:1px solid #ccc;padding:9px;margin:7px 0";
+            const label=document.createElement("span");label.textContent=(v.title||"Untitled")+" — "+(v.channelName||"Creator")+" ";
+            const duration=document.createElement("select");[5,10,15,20].forEach(h=>duration.add(new Option(h+" hours — $"+THOVID_AD_PRICES[h].toFixed(2),String(h))));
+            const activate=document.createElement("button");activate.textContent="Verify payment & add to homepage";
+            activate.onclick=async()=>{if(!confirm("Only activate this if the creator's mailed payment has been received. Add this video as a homepage ad?"))return;activate.disabled=true;try{await thovidAdApi("/thovid-ads/admin-add",{videoId:id,hours:Number(duration.value)});alert("Homepage ad activated.");await loadThoVidAdAdmin();}catch(e){alert(e.message);activate.disabled=false;}};
+            row.append(label,duration,activate);host.append(row);
+        });
+    }catch(error){host.textContent="Video search failed: "+error.message;}
+}
+document.getElementById("thovid-ad-submit")?.addEventListener("click",submitThoVidAdRequest);
+document.getElementById("thovid-ad-admin-search")?.addEventListener("input",()=>{clearTimeout(window.thovidAdSearchTimer);window.thovidAdSearchTimer=setTimeout(searchThoVidAdVideos,250);});
 function openStudioPage(page){
 
 document.querySelectorAll(".studio-page").forEach(x=>{
@@ -11963,6 +12109,7 @@ if(page==="videos")loadStudioVideos();
 if(page==="playlists")loadStudioPlaylists();
 if(page==="drafts")loadStudioDrafts();
 if(page==="scheduled")loadStudioScheduled();
+if(page==="ads")loadThoVidAdsStudio();
 
 }
 
