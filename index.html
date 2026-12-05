@@ -2162,6 +2162,7 @@ Warnings do not ban or remove a video.
 <p>Search uploaded videos, then activate them after confirming payment. Up to 6 active ads can appear in the homepage and video-search grids.</p>
 <input id="thovid-ad-admin-search" type="search" placeholder="Search videos by title or channel" style="width:100%;max-width:520px;padding:9px">
 <div id="thovid-ad-admin-results"></div>
+<h4>Currently active homepage ads</h4><div id="thovid-ad-active-list">Loading active ads...</div>
 <h4>Pending mailed-payment requests</h4><div id="thovid-ad-pending"></div>
 </div>
 </div>
@@ -12111,20 +12112,32 @@ async function loadThoVidAdRequests(){
     }catch(error){host.textContent="Your requests could not be loaded: "+error.message;}
 }
 async function loadThoVidAdAdmin(){
-    const host=document.getElementById("thovid-ad-admin-results"),pending=document.getElementById("thovid-ad-pending");
+    const host=document.getElementById("thovid-ad-admin-results"),pending=document.getElementById("thovid-ad-pending"),activeHost=document.getElementById("thovid-ad-active-list");
     if(!host||!pending)return;
     try{
         const data=await thovidAdApi("/thovid-ads/admin-list");
+        if(activeHost){
+            activeHost.replaceChildren();
+            const activeAds=Array.isArray(data.activeAds)?data.activeAds:[];
+            if(!activeAds.length)activeHost.textContent="There are no active homepage ads.";
+            activeAds.forEach(ad=>{
+                const row=document.createElement("div");row.style.cssText="border:1px solid #ccc;padding:9px;margin:7px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+                const label=document.createElement("span");label.textContent=(ad.title||ad.videoId)+" — "+ad.hours+" hours — expires "+(ad.expiresAt?new Date(Number(ad.expiresAt)).toLocaleString():"unknown");
+                const remove=document.createElement("button");remove.type="button";remove.textContent="Remove ad";remove.style.cssText="background:#fff0f0;border:1px solid #c66;color:#900";
+                remove.onclick=async()=>{if(!confirm("Remove this promotion from ThoVid now?"))return;remove.disabled=true;try{await thovidAdApi("/thovid-ads/admin-remove",{adId:ad.id});await loadThoVidAdAdmin();}catch(e){alert(e.message);remove.disabled=false;}};
+                row.append(label,remove);activeHost.append(row);
+            });
+        }
         pending.replaceChildren();
         if(!data.requests?.length)pending.textContent="No pending requests.";
         data.requests?.forEach(item=>{
             const row=document.createElement("div");row.style.cssText="border:1px solid #ccc;padding:9px;margin:7px 0";
             const label=document.createElement("span");label.textContent=(item.videoTitle||item.videoId)+" — "+item.email+" — "+item.hours+"h — "+item.status+" ";
-            const activate=document.createElement("button");activate.textContent="Verify payment & activate";activate.disabled=item.status==="ACTIVE";
+            const activate=document.createElement("button");activate.textContent="Verify payment & activate";activate.disabled=item.status==="ACTIVE"||item.status==="REMOVED";
             activate.onclick=async()=>{if(!confirm("Confirm you received the mailed payment and activate this homepage ad?"))return;activate.disabled=true;try{await thovidAdApi("/thovid-ads/admin-activate",{requestId:item.id});await loadThoVidAdAdmin();}catch(e){alert(e.message);activate.disabled=false;}};
             row.append(label,activate);pending.append(row);
         });
-    }catch(error){pending.textContent="Admin requests could not be loaded: "+error.message;}
+    }catch(error){if(activeHost)activeHost.textContent="Active ads could not be loaded: "+error.message;pending.textContent="Admin requests could not be loaded: "+error.message;}
 }
 async function searchThoVidAdVideos(){
     const host=document.getElementById("thovid-ad-admin-results"),query=(document.getElementById("thovid-ad-admin-search")?.value||"").trim().toLowerCase();
