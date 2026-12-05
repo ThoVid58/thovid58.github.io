@@ -7259,21 +7259,27 @@ form.append("uploadId", uploadId);
 
 const result = await uploadToAvailableServer(
     form,
-    (percent, server) => {
+    (percent, server, stage) => {
         const p = Math.min(100, Math.round(percent));
+        const host = server ? new URL(server).hostname : "upload server";
 
         progressBar.style.width = p + "%";
 
-        if (p >= 100) {
-            progressText.textContent =
-                "File sent (100%). Waiting for server response...";
+        if (stage === "connecting") {
+            progressText.textContent = "Connecting to " + host + "...";
+        } else if (stage === "processing" || (p >= 100 && stage !== "complete")) {
+            progressText.textContent = "Video received. Preparing and saving on " + host + "...";
+        } else if (stage === "checking") {
+            progressText.textContent = "Confirming whether " + host + " finished saving your video...";
+        } else if (stage === "complete") {
+            progressText.textContent = "Video saved successfully.";
         } else {
-            progressText.textContent =
-                "Uploading... " + p + "%";
+            progressText.textContent = "Uploading... " + p + "%";
         }
 
         console.log("ThoVid upload progress:", {
             percent: p,
+            stage: stage || "sending",
             server: server
         });
     }
