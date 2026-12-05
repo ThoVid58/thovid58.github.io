@@ -2379,12 +2379,40 @@ async function uploadToAvailableServer(form, onProgress) {
 
             const data = await new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
+                let uploadFinished = false;
+                let lastPercent = 0;
                 xhr.open("POST", server + "/upload", true);
                 xhr.timeout = timeoutMs;
                 xhr.setRequestHeader("Accept", "application/json");
+                if (uploadId) xhr.setRequestHeader("X-ThoVid-Upload-Id", uploadId);
+
+                // Poll the server's FIFO queue so the creator sees when their
+                // upload is waiting for capacity instead of assuming it froze.
+                const pollQueue = async () => {
+                    while (!uploadFinished && uploadId) {
+                        try {
+                            const queueResponse = await fetch(server + "/upload/queue-status/" + encodeURIComponent(uploadId), {
+                                cache: "no-store",
+                                headers: { "Accept": "application/json" }
+                            });
+                            const queueState = await queueResponse.json().catch(() => null);
+                            if (queueState?.status === "queued" && onProgress) {
+                                onProgress(lastPercent, server, "queued", Number(queueState.position) || 1);
+                            } else if (queueState?.status === "uploading" && onProgress && lastPercent >= 100) {
+                                onProgress(100, server, "processing");
+                            }
+                        } catch (queueError) {
+                            // Queue polling is informational; the actual upload remains authoritative.
+                        }
+                        await new Promise(resolve => setTimeout(resolve, 1500));
+                    }
+                };
+                pollQueue();
+
                 xhr.upload.onprogress = event => {
                     if (event.lengthComputable && onProgress) {
                         const percent = event.total ? event.loaded / event.total * 100 : 0;
+                        lastPercent = percent;
                         onProgress(percent, server, percent >= 100 ? "processing" : "sending");
                     }
                 };
@@ -2393,6 +2421,7 @@ async function uploadToAvailableServer(form, onProgress) {
                     if (onProgress) onProgress(100, server, "processing");
                 };
                 xhr.onload = () => {
+                    uploadFinished = true;
                     if (xhr.status < 200 || xhr.status >= 300) {
                         const error = new Error("HTTP " + xhr.status + (xhr.responseText ? ": " + String(xhr.responseText).slice(0, 500) : ""));
                         error.status = xhr.status;
@@ -2410,9 +2439,9 @@ async function uploadToAvailableServer(form, onProgress) {
                     }
                     resolve(result);
                 };
-                xhr.onerror = () => reject(new Error("Network/CORS error during upload to " + server + "."));
-                xhr.ontimeout = () => reject(new Error("Upload timed out after " + Math.round(timeoutMs / 60000) + " minutes on " + server + "."));
-                xhr.onabort = () => reject(new Error("Upload was cancelled."));
+                xhr.onerror = () => { uploadFinished = true; reject(new Error("Network/CORS error during upload to " + server + ".")); };
+                xhr.ontimeout = () => { uploadFinished = true; reject(new Error("Upload timed out after " + Math.round(timeoutMs / 60000) + " minutes on " + server + ".")); };
+                xhr.onabort = () => { uploadFinished = true; reject(new Error("Upload was cancelled.")); };
                 xhr.send(form);
             });
 
@@ -7267,6 +7296,8 @@ const result = await uploadToAvailableServer(
 
         if (stage === "connecting") {
             progressText.textContent = "Connecting to " + host + "...";
+        } else if (stage === "queued") {
+            progressText.textContent = "Server is busy. You're in the upload queue (position " + Math.max(1, Number(arguments[3]) || 1) + "). Your upload will start automatically.";
         } else if (stage === "processing" || (p >= 100 && stage !== "complete")) {
             progressText.textContent = "Video received. Preparing and saving on " + host + "...";
         } else if (stage === "checking") {
