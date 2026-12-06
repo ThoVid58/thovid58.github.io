@@ -1359,6 +1359,19 @@ body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
 .thovid-sidebar-link{display:flex;align-items:center;gap:13px;width:100%;min-height:40px;margin:0;padding:7px 11px;text-align:left;border:0;background:transparent;color:inherit;font-size:14px;cursor:pointer}
 .thovid-sidebar-symbol{width:24px;flex:0 0 24px;text-align:center;font-size:19px;line-height:1}
 #thovid-left-sidebar .thovid-category-link{display:block;padding:8px 11px;color:inherit;text-decoration:none;border-radius:2px;font-size:14px}
+.thovid-standalone-page{position:fixed;inset:0;z-index:36010;overflow-y:auto;background:#fafafa;color:#111;padding:18px;box-sizing:border-box}
+.thovid-standalone-inner{max-width:1100px;margin:0 auto}
+.thovid-standalone-inner h1{margin:18px 0 6px}
+.thovid-standalone-inner>p{color:#666}
+.thovid-subscription-channel{display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;border:1px solid #ddd;background:#fff;cursor:pointer;text-align:left;width:100%;color:inherit}
+.thovid-subscription-channel img{width:54px;height:54px;object-fit:cover;border-radius:50%;background:#eee}
+.thovid-subscription-channel strong,.thovid-subscription-channel small{display:block}
+.thovid-history-row{display:flex;align-items:center;gap:12px;padding:10px;margin:8px 0;border:1px solid #ddd;background:#fff}
+.thovid-history-row button{border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.thovid-history-row small{display:block;color:#666;margin-top:4px}
+body.dark-mode .thovid-standalone-page{background:#181818;color:#eee}
+body.dark-mode .thovid-subscription-channel,body.dark-mode .thovid-history-row{background:#202124;border-color:#444}
+@media(max-width:600px){.thovid-standalone-page{padding:12px}.thovid-history-row{align-items:flex-start}}
 .thovid-sidebar-extra-links{display:flex;flex-direction:column;gap:7px;border-top:1px solid #ddd;padding:10px 11px;font-size:13px}
 .thovid-sidebar-extra-links a{color:inherit;text-decoration:none}
 .thovid-sidebar-extra-links a:hover{text-decoration:underline}
@@ -1633,10 +1646,6 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 </aside>
 <div class="home-main-column">
 <div id="channel-info">Loading channel...</div>
-<section id="popular-music-section" class="popular-home-section">
- <div class="popular-music-heading"><div><h2>Popular music</h2><p class="popular-section-description">Popular music videos on ThoVid.</p></div><button id="popular-music-play-all" type="button">Play all</button></div>
- <div class="popular-music-shelf"><button id="popular-music-prev" type="button" class="popular-music-arrow" aria-label="Previous music videos">‹</button><div id="popular-music-videos" class="popular-music-grid" aria-label="Popular music videos"></div><button id="popular-music-next" type="button" class="popular-music-arrow" aria-label="Next music videos">›</button></div>
-</section>
 <div id="creator-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button id="live-stream-btn" type="button">Live stream</button></div>
 <h2 class="live-now-heading">Live now (BETA)</h2>
 <div id="live-directory" class="live-directory" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px"><p class="empty">Loading live streams...</p></div><div id="category-view-controls" style="display:none;align-items:center;gap:8px;margin:12px 0">
@@ -1678,6 +1687,10 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 </section>
 <h2 id="recommended-heading">Recommended Videos</h2>
 <div id="recommendations"></div>
+<section id="popular-music-section" class="popular-home-section">
+ <div class="popular-music-heading"><div><h2>Popular music</h2><p class="popular-section-description">Popular music videos on ThoVid.</p></div><button id="popular-music-play-all" type="button">Play all</button></div>
+ <div class="popular-music-shelf"><button id="popular-music-prev" type="button" class="popular-music-arrow" aria-label="Previous music videos">‹</button><div id="popular-music-videos" class="popular-music-grid" aria-label="Popular music videos"></div><button id="popular-music-next" type="button" class="popular-music-arrow" aria-label="Next music videos">›</button></div>
+</section>
 
 </div>
 <aside class="home-sidebar" aria-label="ThoVid sidebar">
@@ -1691,6 +1704,28 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <section id="popular-month-section"><h2>Popular This Month</h2><p style="font-size:13px;color:#666;margin-top:0">Videos published this month, ranked by views and likes.</p><div id="popular-month-videos"></div></section>
 </aside>
 </div>
+</section>
+
+<section id="subscriptions-view" class="thovid-standalone-page" aria-label="Subscriptions" style="display:none">
+ <div class="thovid-standalone-inner">
+  <button type="button" id="subscriptions-back">← Back to Home</button>
+  <h1>Subscriptions</h1>
+  <p>Videos and channels from creators you follow.</p>
+  <div id="subscriptions-channel-list"><p class="empty">Loading your subscriptions...</p></div>
+ </div>
+</section>
+
+<section id="history-view" class="thovid-standalone-page" aria-label="Watch history" style="display:none">
+ <div class="thovid-standalone-inner">
+  <button type="button" id="history-back">← Back to Home</button>
+  <h1>Watch History</h1>
+  <p>Videos you've recently watched on ThoVid.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+   <button type="button" id="history-refresh">Refresh</button>
+   <button type="button" id="history-clear">Clear History</button>
+  </div>
+  <div id="history-video-list"><p class="empty">Your watch history will appear here after you watch videos.</p></div>
+ </div>
 </section>
 
 
@@ -13789,27 +13824,8 @@ Ko-fi
   if(panel){panel.classList.add("thovid-explore-open");panel.scrollIntoView({behavior:"smooth",block:"start"});}
   else clickExisting("nav-home");
  });
- document.getElementById("thovid-sidebar-subscriptions")?.addEventListener("click",()=>{
-  const target=document.getElementById("channel-directory-view");
-  if(target){target.style.display="block";const heading=target.querySelector("h2");if(heading)heading.textContent="Subscriptions";const results=document.getElementById("channel-directory-results");if(results)results.innerHTML='<p class="empty">Your followed channels will appear here. Channel following is being connected to your account.</p>';target.scrollIntoView({behavior:"smooth",block:"start"});}
- });
- document.getElementById("thovid-sidebar-history")?.addEventListener("click",()=>{
-  const history=typeof getRecommendationHistory==="function"?getRecommendationHistory():[];
-  const area=document.getElementById("search-area");
-  const results=document.getElementById("search-results");
-  if(area&&results){
-   area.style.display="block";
-   results.innerHTML='<h2>Watch History</h2>';
-   if(!history.length){results.insertAdjacentHTML("beforeend",'<p class="empty">Your watch history will appear here after you watch videos.</p>');}
-   else history.forEach(item=>{
-    const row=document.createElement("div");row.className="video";row.style.cssText="padding:10px;margin:8px 0;border:1px solid #ddd;background:#fff";
-    const link=document.createElement("a");link.href="/video="+encodeURIComponent(item.id);link.textContent=item.title||"Untitled video";link.style.fontWeight="bold";
-    const date=document.createElement("small");date.textContent=item.watchedAt?"Watched "+new Date(item.watchedAt).toLocaleString():"";
-    row.append(link,document.createElement("br"),date);results.appendChild(row);
-   });
-   area.scrollIntoView({behavior:"smooth",block:"start"});
-  }
- });
+ document.getElementById("thovid-sidebar-subscriptions")?.addEventListener("click",()=>window.thovidOpenSubscriptions?.());
+ document.getElementById("thovid-sidebar-history")?.addEventListener("click",()=>window.thovidOpenHistory?.());
  document.getElementById("thovid-sidebar-community")?.addEventListener("click",()=>clickExisting("nav-forums"));
  document.getElementById("thovid-sidebar-games")?.addEventListener("click",()=>clickExisting("games-link"));
  document.getElementById("thovid-sidebar-my-channel")?.addEventListener("click",()=>clickExisting("my-channel-btn"));
@@ -13817,6 +13833,63 @@ Ko-fi
  document.getElementById("thovid-sidebar-premium")?.addEventListener("click",()=>clickExisting("premium-link"));
  document.getElementById("thovid-sidebar-playlists")?.addEventListener("click",()=>clickExisting("playlist-menu-btn"));
  document.getElementById("thovid-sidebar-settings")?.addEventListener("click",()=>clickExisting("settings-shortcut"));
+})();
+</script>
+
+<script>
+/* Dedicated Subscriptions and Watch History pages. */
+(function(){
+ "use strict";
+ const el=id=>document.getElementById(id);
+ const hidePages=()=>["subscriptions-view","history-view"].forEach(id=>{const node=el(id);if(node)node.style.display="none"});
+ function backHome(){hidePages();if(typeof showHomeTab==="function")showHomeTab()}
+ function renderHistory(){
+  const host=el("history-video-list");if(!host)return;
+  const history=typeof getRecommendationHistory==="function"?getRecommendationHistory():[];
+  host.replaceChildren();
+  if(!history.length){const p=document.createElement("p");p.className="empty";p.textContent="Your watch history will appear here after you watch videos.";host.append(p);return}
+  history.forEach(item=>{
+   const row=document.createElement("div");row.className="thovid-history-row";
+   const info=document.createElement("div");info.style.flex="1";
+   const title=document.createElement("button");title.type="button";title.textContent=item.title||"Untitled video";title.style.fontWeight="bold";
+   title.addEventListener("click",async()=>{try{const snap=await get(ref(db,"videos/"+item.id));if(!snap.exists())return showMessage("This video is no longer available.");hidePages();await openVideo(snap.val(),item.id,true)}catch(e){showMessage("Could not open this video: "+e.message)}});
+   const date=document.createElement("small");date.textContent=item.watchedAt?"Watched "+new Date(item.watchedAt).toLocaleString():"";
+   info.append(title,date);row.append(info);host.append(row);
+  });
+ }
+ async function renderSubscriptions(){
+  const host=el("subscriptions-channel-list");if(!host)return;
+  host.replaceChildren();
+  if(!currentUser){const p=document.createElement("p");p.className="empty";p.textContent="Log in to see the channels you follow.";host.append(p);return}
+  const loading=document.createElement("p");loading.className="empty";loading.textContent="Loading your subscriptions...";host.append(loading);
+  try{
+   const [followsSnap,channelsSnap]=await Promise.all([get(ref(db,"channelLikes")),get(ref(db,"channels"))]);
+   const follows=followsSnap.val()||{},channels=channelsSnap.val()||{};
+   const ids=Object.keys(follows).filter(id=>follows[id]&&Object.prototype.hasOwnProperty.call(follows[id],currentUser.uid));
+   host.replaceChildren();
+   if(!ids.length){const p=document.createElement("p");p.className="empty";p.textContent="You haven't followed any channels yet. Visit a channel and select Follow to add it here.";host.append(p);return}
+   ids.sort((a,b)=>(Number(follows[b][currentUser.uid]?.followedAt)||0)-(Number(follows[a][currentUser.uid]?.followedAt)||0));
+   ids.forEach(id=>{
+    const channel=channels[id]||{},button=document.createElement("button");button.type="button";button.className="thovid-subscription-channel";
+    const img=document.createElement("img");img.alt="";img.src=channel.profilePic||channel.profilePicture||channel.avatar||"";img.onerror=()=>{img.style.visibility="hidden"};
+    const info=document.createElement("span"),name=document.createElement("strong"),username=document.createElement("small");
+    name.textContent=channel.name||channel.channelName||"ThoVid Channel";username.textContent=channel.username?("@"+String(channel.username).replace(/^@/,"")):"";
+    info.append(name,username);button.append(img,info);
+    button.addEventListener("click",async()=>{hidePages();try{await openChannel(id)}catch(e){showMessage("Could not open channel: "+e.message)}});
+    host.append(button);
+   });
+  }catch(e){host.replaceChildren();const p=document.createElement("p");p.className="empty";p.textContent="Could not load subscriptions: "+e.message;host.append(p)}
+ }
+ window.thovidOpenSubscriptions=()=>{hidePages();const page=el("subscriptions-view");if(page)page.style.display="block";renderSubscriptions()};
+ window.thovidOpenHistory=()=>{hidePages();const page=el("history-view");if(page)page.style.display="block";renderHistory()};
+ el("subscriptions-back")?.addEventListener("click",backHome);
+ el("history-back")?.addEventListener("click",backHome);
+ el("history-refresh")?.addEventListener("click",renderHistory);
+ el("history-clear")?.addEventListener("click",()=>{
+  if(!confirm("Clear your ThoVid watch history on this device?"))return;
+  try{localStorage.removeItem("thovid_recommendation_history")}catch{}
+  renderHistory();
+ });
 })();
 </script>
 
