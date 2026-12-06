@@ -4415,10 +4415,8 @@ async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
     let lastError=null;
-    const premiumServers=(path==="/premium/remove"||path==="/premium/admin-remove"||path==="/premium/admin-update-expiry")&&UPLOAD_SERVERS.length>=5
-        ?[UPLOAD_SERVERS[4],...UPLOAD_SERVERS.filter((_,index)=>index!==4)]
-        :UPLOAD_SERVERS;
-    for(const server of premiumServers){
+    // Always try the primary server first; continue through backups on failure.
+    for(const server of UPLOAD_SERVERS){
         try{
             const controller=new AbortController();
             const requestTimeout=setTimeout(()=>controller.abort(),30000);
@@ -5735,11 +5733,8 @@ async function deleteTerminatedAccountData(entries,clickedButton=null){
     try{
         if(!currentUser)throw new Error("Your moderator session ended. Sign in again.");
         const configuredServers=[...new Set((UPLOAD_SERVERS||[]).map(url=>String(url||"").replace(/\/$/,"")).filter(Boolean))];
-        // Server4 is the currently deployed host for the protected deletion route.
-        const preferredDeletionServer=configuredServers[4];
-        const servers=preferredDeletionServer
-            ?[preferredDeletionServer,...configuredServers.filter(url=>url!==preferredDeletionServer)]
-            :configuredServers;
+        // Use the same primary-first order as every other ThoVid API request.
+        const servers=configuredServers;
         if(!servers.length)throw new Error("No ThoVid media servers are configured.");
         const token=await currentUser.getIdToken(true);
 
@@ -10462,7 +10457,7 @@ let currentThoVidGameId=null;
 async function gameApi(path, options={}) {
     if(!currentUser) throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
-    const hosts=UPLOAD_SERVERS.length>=5?[UPLOAD_SERVERS[4],...UPLOAD_SERVERS.filter((_,i)=>i!==4)]:UPLOAD_SERVERS;
+    const hosts=UPLOAD_SERVERS;
     let lastError=null;
     for(const host of hosts){
         try{
@@ -10531,7 +10526,7 @@ async function openGame(id,game){
     $("game-player-title").textContent=game.title||game.name||"ThoVid Game";
     $("game-player-description").textContent=game.description||"";
     $("game-player-stats").textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
-    const host=UPLOAD_SERVERS[4];
+    const host=UPLOAD_SERVERS[0];
     if(game.driveFileId){$("game-frame").src=host+"/games/"+encodeURIComponent(id)+"/play";try{await gameApi("/games/"+encodeURIComponent(id)+"/view");}catch(e){console.warn("Game view tracking:",e.message);}}
     else if(game.url){$("game-frame").src=game.url;}
     else {$("game-frame").src="about:blank";showMessage("This game has no playable HTML file.");}
