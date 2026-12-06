@@ -13910,8 +13910,8 @@ Ko-fi
    });
   }catch(e){host.replaceChildren();const p=document.createElement("p");p.className="empty";p.textContent="Could not load subscriptions: "+e.message;host.append(p)}
  }
- window.thovidOpenSubscriptions=()=>{hidePages();const page=el("subscriptions-view");if(page)page.style.display="block";renderSubscriptions()};
- window.thovidOpenHistory=()=>{hidePages();const page=el("history-view");if(page)page.style.display="block";renderHistory()};
+ window.thovidOpenSubscriptions=()=>{showOnlyPage("subscriptions-view");renderSubscriptions()};
+ window.thovidOpenHistory=()=>{showOnlyPage("history-view");renderHistory()};
 
  let exploreRequest=0;
  async function renderExploreCategory(category){
