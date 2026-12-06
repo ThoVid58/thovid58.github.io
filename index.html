@@ -13786,6 +13786,7 @@ thovidOpenIncomingRoute=async function(){
  if(route?.type==="subscriptions"||route?.type==="watchhistory"){
   thovidIncomingRouteHandled=true;
   ["auth","app","channel-view","video-view","user-area"].forEach(id=>{const node=$(id);if(node)node.style.display="none"});
+  try{history.replaceState({thovidRoute:true,type:route.type},"",route.type==="subscriptions"?"/subscriptions":"/watchhistory")}catch(error){console.warn("ThoVid account route URL:",error)}
   if(route.type==="subscriptions")window.thovidOpenSubscriptions?.(false);
   else window.thovidOpenHistory?.(false);
   return;
@@ -13996,7 +13997,6 @@ Ko-fi
  }
  window.thovidOpenSubscriptions=(updateUrl=true)=>{if(updateUrl)setPageUrl("/subscriptions");showOnlyPage("subscriptions-view");void renderSubscriptions()};
  window.thovidOpenHistory=(updateUrl=true)=>{if(updateUrl)setPageUrl("/watchhistory");showOnlyPage("history-view");renderHistory()};
- window.thovidOpenExplore=window.thovidOpenExplore;
  let exploreRequest=0;
  async function renderExploreCategory(category){
   const token=++exploreRequest,host=el("explore-results");window.thovidExploreRequest=token;if(!host)return;
