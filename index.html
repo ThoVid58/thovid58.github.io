@@ -4381,9 +4381,12 @@ async function applyChannelPremiumRing(element,channel){
     element.classList.remove("thovid-premium-ring");
     element.style.removeProperty("--thovid-premium-ring-color");
     let lastError=null;
-    for(const server of UPLOAD_SERVERS){
+    for(let i=0;i<UPLOAD_SERVERS.length;i++){
+        const server=UPLOAD_SERVERS[i];
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),i===0?4500:1800);
         try{
-            const response=await fetch(server+"/premium/profile/"+encodeURIComponent(channel.ownerId),{cache:"no-store"});
+            const response=await fetch(server+"/premium/profile/"+encodeURIComponent(channel.ownerId),{cache:"no-store",signal:controller.signal});
             if(!response.ok){
                 if(response.status>=500){lastError=new Error("HTTP "+response.status);continue;}
                 return;
@@ -4395,8 +4398,9 @@ async function applyChannelPremiumRing(element,channel){
             }
             return;
         }catch(error){lastError=error;}
+        finally{clearTimeout(timer);}
     }
-    if(lastError)console.warn("Could not load channel Premium ring from any server:",lastError.message);
+    if(lastError)console.warn("Could not load channel Premium ring from available servers:",lastError.message);
 }
 function updatePremiumPresentation(){
     // Fail closed while a signed-in account's Premium status is still being checked.
@@ -4416,10 +4420,11 @@ async function premiumApi(path,body){
     const token=await currentUser.getIdToken();
     let lastError=null;
     // Always try the primary server first; continue through backups on failure.
-    for(const server of UPLOAD_SERVERS){
+    for(let i=0;i<UPLOAD_SERVERS.length;i++){
+        const server=UPLOAD_SERVERS[i];
         try{
             const controller=new AbortController();
-            const requestTimeout=setTimeout(()=>controller.abort(),30000);
+            const requestTimeout=setTimeout(()=>controller.abort(),i===0?7000:2500);
             let response;
             try{
                 response=await fetch(server+path,{
@@ -4457,7 +4462,7 @@ async function premiumApi(path,body){
     }
     throw new Error("Premium service unavailable on all "+UPLOAD_SERVERS.length+" servers. "+(lastError?.message||"No server responded."));
 }
-async function refreshPremiumStatus(){
+async function performPremiumStatusRefresh(){
     if(!currentUser){isPremium=false;premiumStatusKnown=true;premiumInfo=null;updatePremiumPresentation();return false;}
     const checkingUid=currentUser.uid;
     try{
@@ -4506,6 +4511,37 @@ async function refreshPremiumStatus(){
     }
     return isPremium;
 }
+let premiumRefreshInFlight=null;
+let premiumRefreshInFlightUid=null;
+let premiumStatusCacheUid=null;
+let premiumStatusCacheAt=0;
+async function refreshPremiumStatus(force=false){
+    if(!currentUser){
+        premiumStatusCacheUid=null;
+        premiumStatusCacheAt=0;
+        isPremium=false;premiumStatusKnown=true;premiumInfo=null;updatePremiumPresentation();
+        return false;
+    }
+    const uid=currentUser.uid;
+    if(premiumRefreshInFlight&&premiumRefreshInFlightUid===uid)return premiumRefreshInFlight;
+    if(!force&&premiumStatusKnown&&premiumStatusCacheUid===uid&&Date.now()-premiumStatusCacheAt<15000)return isPremium;
+    const task=performPremiumStatusRefresh();
+    premiumRefreshInFlight=task;
+    premiumRefreshInFlightUid=uid;
+    try{
+        const result=await task;
+        if(currentUser&&currentUser.uid===uid){
+            premiumStatusCacheUid=uid;
+            premiumStatusCacheAt=Date.now();
+        }
+        return result;
+    }finally{
+        if(premiumRefreshInFlight===task){
+            premiumRefreshInFlight=null;
+            premiumRefreshInFlightUid=null;
+        }
+    }
+}
 async function openPremium(){
     try{thovidSetSimpleUrl("/premium",false,{thovidRoute:true,type:"premium"});}catch(routeError){console.warn("ThoVid Premium URL:",routeError);}
     document.body.classList.remove("channels-tab-active");
@@ -4521,7 +4557,7 @@ async function openPremium(){
     $("premium-admin-tools").style.display=isAdminUser()?"block":"none";
     if(isAdminUser())void loadPremiumAdminList();
     try{
-        await refreshPremiumStatus();
+        await refreshPremiumStatus(true);
         const removeButton=$("premium-remove-self");
         if(removeButton)removeButton.style.display=(isPremium||!premiumStatusKnown)?"inline-block":"none";
         if(isPremium){
@@ -10459,26 +10495,33 @@ async function gameApi(path, options={}) {
     const token=await currentUser.getIdToken();
     const hosts=UPLOAD_SERVERS;
     let lastError=null;
-    for(const host of hosts){
+    for(let i=0;i<hosts.length;i++){
+        const host=hosts[i];
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),i===0?6000:2500);
         try{
             const headers={Authorization:"Bearer "+token,...(options.body instanceof FormData?{}:{"Content-Type":"application/json"})};
-            const response=await fetch(host+path,{method:options.method||"POST",headers,body:options.body instanceof FormData?options.body:(options.body===undefined?undefined:JSON.stringify(options.body)),cache:"no-store"});
+            const response=await fetch(host+path,{method:options.method||"POST",headers,body:options.body instanceof FormData?options.body:(options.body===undefined?undefined:JSON.stringify(options.body)),cache:"no-store",signal:controller.signal});
             const data=await response.json().catch(()=>({}));
             if(response.ok&&data.success!==false)return {data,host};
             const error=new Error(data.error||"Game request failed (HTTP "+response.status+").");
             if([404,405,501].includes(response.status)){lastError=error;continue;}
             throw error;
         }catch(error){lastError=error;if(/HTTP 4(?!04|05)/.test(error.message))throw error;}
+        finally{clearTimeout(timer);}
     }
     throw lastError||new Error("ThoVid Games service is unavailable.");
 }
 async function openGames(){
-    await refreshPremiumStatus();
+    void refreshPremiumStatus().then(()=>{
+        const box=$("game-upload-box");
+        if(box&&$("games-view")?.style.display!=="none")box.style.display=isPremium?"block":"none";
+    }).catch(error=>console.warn("Games Premium entitlement check:",error.message));
     setMainTab("games-link");
     cleanupDashboard();cleanupVideo();cleanupChannel();cleanupVideos();
     ["auth","app","user-area","channel-view","video-view","mod-view","ban-view","dashboard-view","settings-view","game-player-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
     $("games-view").style.display="block";
-    $("game-upload-box").style.display=isPremium?"block":"none";
+    $("game-upload-box").style.display=premiumStatusKnown&&isPremium?"block":"none";
     await loadGames();
 }
 async function loadGames(){
