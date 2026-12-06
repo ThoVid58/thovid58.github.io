@@ -2357,18 +2357,17 @@ import{getDatabase,ref,set,push,onValue,update,get,remove,runTransaction,query,o
 
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
 
-// ThoVid media server failover: Uppcoder primary plus five Render backups.
-// Try Uppcoder first, then each Render backup in the listed order.
-// Every server must support the same upload/media API and allow this site's CORS origin.
+// ThoVid media server failover: Render server 1 is primary.
+// Try thovid-server first, then the remaining Render backups in the listed order.
+// Uppcoder is temporarily removed from the frontend server rotation.
 // All hosts are used for uploads, media failover, livestreams, games and Premium APIs.
 // Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
-    "https://cbex3lza-express-thovid-server.apps-6.websson.cloud", // Main server (Uppcoder)
-    "https://thovid-server.onrender.com",   // Backup 1
-    "https://thoserver-2.onrender.com",     // Backup 2
-    "https://thovidserver-3.onrender.com",  // Backup 3
-    "https://thovidserver4.onrender.com",   // Backup 4 (existing preferred protected-route host)
-    "https://thovidserver5.onrender.com"    // Backup 5
+    "https://thovid-server.onrender.com",   // Main server (Render server 1)
+    "https://thoserver-2.onrender.com",     // Backup 1
+    "https://thovidserver-3.onrender.com",  // Backup 2
+    "https://thovidserver4.onrender.com",   // Backup 3
+    "https://thovidserver5.onrender.com"    // Backup 4
 ].map(url=>url.replace(/\/+$/, ""));
 
 
