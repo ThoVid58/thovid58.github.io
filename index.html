@@ -4424,7 +4424,7 @@ async function premiumApi(path,body){
         try{
             const controller=new AbortController();
             const requestTimeout=setTimeout(()=>controller.abort(),i===0?7000:2500);
-            let response;
+            let response,data;
             try{
                 response=await fetch(server+path,{
                     method:body===undefined?"GET":"POST",
@@ -4433,10 +4433,10 @@ async function premiumApi(path,body){
                     cache:"no-store",
                     signal:controller.signal
                 });
+                data=await response.json().catch(()=>({}));
             }finally{
                 clearTimeout(requestTimeout);
             }
-            const data=await response.json().catch(()=>({}));
             if(response.ok && data.success!==false)return data;
             const error=new Error(data.error||"Premium request failed (HTTP "+response.status+").");
             // 404/405 can mean this particular host is missing a Premium route.
@@ -8705,22 +8705,33 @@ if(video.premiumOnly===true && video.driveFileId){
         if(!currentUser)throw new Error("Sign in is required for Premium playback.");
         const idToken=await currentUser.getIdToken();
         const ticketErrors=[];
-        for(const server of UPLOAD_SERVERS){
+        // Request each host's own ticket concurrently. The player may fail over
+        // between hosts, so tickets remain host-specific, but a sleeping backup
+        // must never block the other requests in a long serial queue.
+        const ticketResults=await Promise.all(UPLOAD_SERVERS.map(async(server,index)=>{
+            const controller=new AbortController();
+            const timer=setTimeout(()=>controller.abort(),index===0?6000:2500);
             try{
                 const ticketResponse=await fetch(server+"/premium/stream-ticket",{
                     method:"POST",
                     headers:{"Authorization":"Bearer "+idToken,"Content-Type":"application/json"},
                     body:JSON.stringify({fileId:String(video.driveFileId)}),
-                    cache:"no-store"
+                    cache:"no-store",
+                    signal:controller.signal
                 });
                 const ticketData=await ticketResponse.json().catch(()=>({}));
-                if(ticketResponse.ok&&ticketData.ticket){
-                    premiumStreamTickets[new URL(server).origin]=ticketData.ticket;
-                    console.log("ThoVid Premium: stream authorization ready on",server);
-                }else{
-                    ticketErrors.push(server+": "+(ticketData.error||"HTTP "+ticketResponse.status));
-                }
-            }catch(ticketError){ticketErrors.push(server+": "+ticketError.message);}
+                return {server,response:ticketResponse,data:ticketData};
+            }catch(ticketError){
+                return {server,error:ticketError};
+            }finally{clearTimeout(timer);}
+        }));
+        for(const result of ticketResults){
+            if(result.response?.ok&&result.data?.ticket){
+                premiumStreamTickets[new URL(result.server).origin]=result.data.ticket;
+                console.log("ThoVid Premium: stream authorization ready on",result.server);
+            }else{
+                ticketErrors.push(result.server+": "+(result.error?.message||result.data?.error||"HTTP "+result.response?.status||"No response"));
+            }
         }
         if(!Object.keys(premiumStreamTickets).length){
             throw new Error("No Premium server could authorize playback. "+ticketErrors.join("; "));
