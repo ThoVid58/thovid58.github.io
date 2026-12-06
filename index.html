@@ -13770,6 +13770,25 @@ setupThoVidPreRoll=async function(player){
  });
 })();
 
+
+/* Public bridge for standalone page scripts outside this Firebase module. */
+window.thovidPageData={
+ get:async path=>get(ref(db,path)),
+ currentUser:()=>currentUser,
+ renderExplore:async(category,host,requestToken)=>{
+  const [vSnap,cSnap]=await Promise.all([get(ref(db,"videos")),get(ref(db,"channels"))]);
+  const videos=vSnap.val()||{},channels=cSnap.val()||{},safeSearch=await isSafeSearchEnabled();
+  const matching=Object.entries(videos).filter(([id,v])=>{
+   if(!v||v.terminated||(safeSearch&&videoHasModerationWarning(v))||(v.banned&&banIsActive(v.ban))||(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))return false;
+   if(channelIsUnavailable(channels[v.channelId]))return false;
+   return category==="all"||String(v.videoType||"").trim().toLowerCase()===category.toLowerCase();
+  }).sort((a,b)=>videoPublishedTimestamp(b[1])-videoPublishedTimestamp(a[1]));
+  if(requestToken!==window.thovidExploreRequest||!host||document.getElementById("explore-view")?.style.display==="none")return;
+  host.replaceChildren();
+  if(!matching.length){host.innerHTML='<p class="empty">No videos found in this category yet.</p>';return;}
+  matching.forEach(([id,video])=>host.appendChild(createVideoElement(video,id)));
+ }
+};
 </script>
 
 <div style="margin-top:25px;width:45%;">
@@ -13882,7 +13901,7 @@ Ko-fi
    const row=document.createElement("div");row.className="thovid-history-row";
    const info=document.createElement("div");info.style.flex="1";
    const title=document.createElement("button");title.type="button";title.textContent=item.title||"Untitled video";title.style.fontWeight="bold";
-   title.addEventListener("click",async()=>{try{const snap=await get(ref(db,"videos/"+item.id));if(!snap.exists())return showMessage("This video is no longer available.");hidePages();await openVideo(snap.val(),item.id,true)}catch(e){showMessage("Could not open this video: "+e.message)}});
+   title.addEventListener("click",async()=>{try{const snap=await window.thovidPageData.get("videos/"+item.id);if(!snap.exists())return showMessage("This video is no longer available.");hidePages();await openVideo(snap.val(),item.id,true)}catch(e){showMessage("Could not open this video: "+e.message)}});
    const date=document.createElement("small");date.textContent=item.watchedAt?"Watched "+new Date(item.watchedAt).toLocaleString():"";
    info.append(title,date);row.append(info);host.append(row);
   });
@@ -13890,15 +13909,15 @@ Ko-fi
  async function renderSubscriptions(){
   const host=el("subscriptions-channel-list");if(!host)return;
   host.replaceChildren();
-  if(!currentUser){const p=document.createElement("p");p.className="empty";p.textContent="Log in to see the channels you follow.";host.append(p);return}
+  if(!window.thovidPageData.currentUser()){const p=document.createElement("p");p.className="empty";p.textContent="Log in to see the channels you follow.";host.append(p);return}
   const loading=document.createElement("p");loading.className="empty";loading.textContent="Loading your subscriptions...";host.append(loading);
   try{
-   const [followsSnap,channelsSnap]=await Promise.all([get(ref(db,"channelLikes")),get(ref(db,"channels"))]);
+   const [followsSnap,channelsSnap]=await Promise.all([window.thovidPageData.get("channelLikes"),window.thovidPageData.get("channels")]);
    const follows=followsSnap.val()||{},channels=channelsSnap.val()||{};
-   const ids=Object.keys(follows).filter(id=>follows[id]&&Object.prototype.hasOwnProperty.call(follows[id],currentUser.uid));
+   const ids=Object.keys(follows).filter(id=>follows[id]&&Object.prototype.hasOwnProperty.call(follows[id],window.thovidPageData.currentUser().uid));
    host.replaceChildren();
    if(!ids.length){const p=document.createElement("p");p.className="empty";p.textContent="You haven't followed any channels yet. Visit a channel and select Follow to add it here.";host.append(p);return}
-   ids.sort((a,b)=>(Number(follows[b][currentUser.uid]?.followedAt)||0)-(Number(follows[a][currentUser.uid]?.followedAt)||0));
+   ids.sort((a,b)=>(Number(follows[b][window.thovidPageData.currentUser().uid]?.followedAt)||0)-(Number(follows[a][window.thovidPageData.currentUser().uid]?.followedAt)||0));
    ids.forEach(id=>{
     const channel=channels[id]||{},button=document.createElement("button");button.type="button";button.className="thovid-subscription-channel";
     const img=document.createElement("img");img.alt="";img.src=channel.profilePic||channel.profilePicture||channel.avatar||"";img.onerror=()=>{img.style.visibility="hidden"};
@@ -13916,22 +13935,13 @@ Ko-fi
  let exploreRequest=0;
  async function renderExploreCategory(category){
   const token=++exploreRequest,host=el("explore-results");
+  window.thovidExploreRequest=token;
   if(!host)return;
   el("explore-results-title").textContent=category==="all"?"All Videos":category+" Videos";
   host.innerHTML='<p class="empty">Loading videos...</p>';
   document.querySelectorAll(".explore-category-button").forEach(b=>b.classList.toggle("active",b.dataset.exploreCategory===category));
   try{
-   const [vSnap,cSnap]=await Promise.all([get(ref(db,"videos")),get(ref(db,"channels"))]);
-   const videos=vSnap.val()||{},channels=cSnap.val()||{},safeSearch=await isSafeSearchEnabled();
-   const matching=Object.entries(videos).filter(([id,v])=>{
-    if(!v||v.terminated||(safeSearch&&videoHasModerationWarning(v))||(v.banned&&banIsActive(v.ban))||(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))return false;
-    if(channelIsUnavailable(channels[v.channelId]))return false;
-    return category==="all"||String(v.videoType||"").trim().toLowerCase()===category.toLowerCase();
-   }).sort((a,b)=>videoPublishedTimestamp(b[1])-videoPublishedTimestamp(a[1]));
-   if(token!==exploreRequest||el("explore-view").style.display==="none")return;
-   host.replaceChildren();
-   if(!matching.length){host.innerHTML='<p class="empty">No videos found in this category yet.</p>';return}
-   matching.forEach(([id,video])=>host.appendChild(createVideoElement(video,id)));
+   await window.thovidPageData.renderExplore(category,host,token);
   }catch(error){if(token!==exploreRequest)return;console.error("ThoVid Explore:",error);host.innerHTML='<p class="empty">Could not load videos. Please try again.</p>'}
  }
  window.thovidOpenExplore=(category="all")=>{showOnlyPage("explore-view");renderExploreCategory(category)};
