@@ -4370,36 +4370,47 @@ function applyPremiumRing(element){
     if(isPremium)element.style.setProperty("--thovid-premium-ring-color",premiumRingColor);
     else element.style.removeProperty("--thovid-premium-ring-color");
 }
+const channelPremiumRingCache=new Map();
+const channelPremiumRingPending=new Map();
 async function applyChannelPremiumRing(element,channel){
     if(!element||!channel?.ownerId)return;
-    if(currentUser&&channel.ownerId===currentUser.uid&&isPremium){
-        element.classList.add("thovid-premium-ring");
-        element.style.setProperty("--thovid-premium-ring-color",/^#[0-9a-f]{6}$/i.test(premiumRingColor)?premiumRingColor:"#f5b301");
+    const ownerId=String(channel.ownerId);
+    const applyProfile=profile=>{
+        if(profile?.active){
+            element.classList.add("thovid-premium-ring");
+            element.style.setProperty("--thovid-premium-ring-color",/^#[0-9a-f]{6}$/i.test(profile.color||"")?profile.color:"#f5b301");
+        }else{
+            element.classList.remove("thovid-premium-ring");
+            element.style.removeProperty("--thovid-premium-ring-color");
+        }
+    };
+    if(currentUser&&ownerId===currentUser.uid&&isPremium){
+        applyProfile({active:true,color:premiumRingColor});
         return;
     }
     element.classList.remove("thovid-premium-ring");
     element.style.removeProperty("--thovid-premium-ring-color");
-    let lastError=null;
-    for(let i=0;i<UPLOAD_SERVERS.length;i++){
-        const server=UPLOAD_SERVERS[i];
-        const controller=new AbortController();
-        const timer=setTimeout(()=>controller.abort(),i===0?4500:1800);
-        try{
-            const response=await fetch(server+"/premium/profile/"+encodeURIComponent(channel.ownerId),{cache:"no-store",signal:controller.signal});
-            if(!response.ok){
-                if(response.status>=500){lastError=new Error("HTTP "+response.status);continue;}
-                return;
-            }
-            const profile=await response.json();
-            if(profile.active){
-                element.classList.add("thovid-premium-ring");
-                element.style.setProperty("--thovid-premium-ring-color",/^#[0-9a-f]{6}$/i.test(profile.color||"")?profile.color:"#f5b301");
-            }
-            return;
-        }catch(error){lastError=error;}
-        finally{clearTimeout(timer);}
+    const cached=channelPremiumRingCache.get(ownerId);
+    if(cached&&Date.now()-cached.at<30000){applyProfile(cached.profile);return;}
+    let task=channelPremiumRingPending.get(ownerId);
+    if(!task){
+        task=(async()=>{
+            const server=UPLOAD_SERVERS[0];
+            const controller=new AbortController();
+            const timer=setTimeout(()=>controller.abort(),2500);
+            try{
+                const response=await fetch(server+"/premium/profile/"+encodeURIComponent(ownerId),{cache:"no-store",signal:controller.signal});
+                if(!response.ok)throw new Error("HTTP "+response.status);
+                const profile=await response.json();
+                channelPremiumRingCache.set(ownerId,{profile,at:Date.now()});
+                return profile;
+            }finally{clearTimeout(timer);}
+        })();
+        channelPremiumRingPending.set(ownerId,task);
+        task.finally(()=>{if(channelPremiumRingPending.get(ownerId)===task)channelPremiumRingPending.delete(ownerId);}).catch(()=>{});
     }
-    if(lastError)console.warn("Could not load channel Premium ring from available servers:",lastError.message);
+    try{applyProfile(await task);}
+    catch(error){console.warn("Could not load channel Premium ring:",error.message);}
 }
 function updatePremiumPresentation(){
     // Fail closed while a signed-in account's Premium status is still being checked.
