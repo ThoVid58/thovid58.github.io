@@ -2357,18 +2357,18 @@ import{getDatabase,ref,set,push,onValue,update,get,remove,runTransaction,query,o
 
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
 
-// ThoVid media server failover: Render server 1 is primary.
-// Try thovid-server first, then the remaining Render backups in the listed order.
-// Uppcoder is temporarily removed from the frontend server rotation.
+// ThoVid media server failover: Uppcoder primary plus five Render backups.
+// Try Uppcoder first, then each Render backup in the listed order.
+// Every server must support the same upload/media API and allow this site's CORS origin.
 // All hosts are used for uploads, media failover, livestreams, games and Premium APIs.
 // Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
-    // Strict failover order: server #1, #2, #3, #4, then #5.
-    "https://thovid-server.onrender.com",   // Server 1 (primary)
-    "https://thoserver-2.onrender.com",     // Server 2
-    "https://thovidserver-3.onrender.com",  // Server 3
-    "https://thovidserver4.onrender.com",   // Server 4
-    "https://thovidserver5.onrender.com"    // Server 5 (last backup)
+    "https://cbex3lza-express-thovid-server.apps-6.websson.cloud", // Main server (Uppcoder)
+    "https://thovid-server.onrender.com",   // Backup 1
+    "https://thoserver-2.onrender.com",     // Backup 2
+    "https://thovidserver-3.onrender.com",  // Backup 3
+    "https://thovidserver4.onrender.com",   // Backup 4 (existing preferred protected-route host)
+    "https://thovidserver5.onrender.com"    // Backup 5
 ].map(url=>url.replace(/\/+$/, ""));
 
 
@@ -4415,10 +4415,8 @@ async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
     let lastError=null;
-    const premiumServers=(path==="/premium/remove"||path==="/premium/admin-remove"||path==="/premium/admin-update-expiry")&&UPLOAD_SERVERS.length>=4
-        ?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,index)=>index!==3)]
-        :UPLOAD_SERVERS;
-    for(const server of premiumServers){
+    // Always try the primary server first; continue through backups on failure.
+    for(const server of UPLOAD_SERVERS){
         try{
             const controller=new AbortController();
             const requestTimeout=setTimeout(()=>controller.abort(),30000);
@@ -4523,7 +4521,7 @@ async function openPremium(){
     $("premium-admin-tools").style.display=isAdminUser()?"block":"none";
     if(isAdminUser())void loadPremiumAdminList();
     try{
-        await refreshPremiumStatus(true);
+        await refreshPremiumStatus();
         const removeButton=$("premium-remove-self");
         if(removeButton)removeButton.style.display=(isPremium||!premiumStatusKnown)?"inline-block":"none";
         if(isPremium){
@@ -10459,7 +10457,7 @@ let currentThoVidGameId=null;
 async function gameApi(path, options={}) {
     if(!currentUser) throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
-    const hosts=UPLOAD_SERVERS.length>=4?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,i)=>i!==3)]:UPLOAD_SERVERS;
+    const hosts=UPLOAD_SERVERS;
     let lastError=null;
     for(const host of hosts){
         try{
@@ -13682,57 +13680,6 @@ setupThoVidPreRoll=async function(player){
  });
 })();
 
-
-
-// Keep announcement visibility logic inside the module so it can access
-// renderSiteAnnouncement, thovidDismissAnnouncement, and setMainTab.
-/* Announcement visibility follows the actual page, not only the selected tab. */
-(function(){
- const banner=document.getElementById("site-announcement-banner");
- if(!banner)return;
- const nonHomeViews=["auth","channel-view","video-view","mod-view","ban-view","dashboard-view","playlist-view","settings-view","games-view","game-player-view","trendly-view","live-stream-view","premium-view","forums-view","whats-new-view","channel-directory-view","categories-panel"];
- const visible=el=>{if(!el||el.hidden)return false;const cs=getComputedStyle(el);return cs.display!=="none"&&cs.visibility!=="hidden";};
- const homeActive=()=>{
-  if(!visible(document.getElementById("app")))return false;
-  if(nonHomeViews.some(id=>visible(document.getElementById(id))))return false;
-  const active=document.querySelector("#main-navigation .main-tab.active");
-  return !active||active.id==="nav-home";
- };
- const apply=()=>{
-  const show=homeActive()&&banner.dataset.dismissed!=="1";
-  banner.hidden=!show;
-  if(show){banner.removeAttribute("aria-hidden");banner.style.removeProperty("display");}
-  else{banner.setAttribute("aria-hidden","true");banner.style.setProperty("display","none","important");}
- };
- const originalRender=renderSiteAnnouncement;
- renderSiteAnnouncement=function(entries){
-  const latest=entries&&entries.length?entries[0]:null;
-  banner.dataset.dismissed=latest&&thovidAnnouncementDismissed(String(latest[0]))?"1":"0";
-  originalRender(entries);
-  apply();
- };
- const originalDismiss=thovidDismissAnnouncement;
- thovidDismissAnnouncement=function(id,host){
-  banner.dataset.dismissed="1";
-  originalDismiss(id,host||banner);
-  apply();
- };
- const originalSetMainTab=setMainTab;
- setMainTab=function(id){const result=originalSetMainTab.apply(this,arguments);apply();return result;};
- document.addEventListener("click",event=>{
-  const control=event.target.closest("button,a,[role='tab']");
-  if(!control)return;
-  if(control.id!=="nav-home"){
-   banner.hidden=true;banner.setAttribute("aria-hidden","true");banner.style.setProperty("display","none","important");
-  }
-  requestAnimationFrame(apply);
- },true);
- const observer=new MutationObserver(apply);
- observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["style","class","hidden","aria-hidden"]});
- window.addEventListener("popstate",()=>requestAnimationFrame(apply));
- window.addEventListener("hashchange",()=>requestAnimationFrame(apply));
- apply();
-})();
 </script>
 
 <div style="margin-top:25px;width:45%;">
@@ -13823,6 +13770,54 @@ Ko-fi
 
 
 
-
+<script>
+/* Announcement visibility follows the actual page, not only the selected tab. */
+(function(){
+ const banner=document.getElementById("site-announcement-banner");
+ if(!banner)return;
+ const nonHomeViews=["auth","channel-view","video-view","mod-view","ban-view","dashboard-view","playlist-view","settings-view","games-view","game-player-view","trendly-view","live-stream-view","premium-view","forums-view","whats-new-view","channel-directory-view","categories-panel"];
+ const visible=el=>{if(!el||el.hidden)return false;const cs=getComputedStyle(el);return cs.display!=="none"&&cs.visibility!=="hidden";};
+ const homeActive=()=>{
+  if(!visible(document.getElementById("app")))return false;
+  if(nonHomeViews.some(id=>visible(document.getElementById(id))))return false;
+  const active=document.querySelector("#main-navigation .main-tab.active");
+  return !active||active.id==="nav-home";
+ };
+ const apply=()=>{
+  const show=homeActive()&&banner.dataset.dismissed!=="1";
+  banner.hidden=!show;
+  if(show){banner.removeAttribute("aria-hidden");banner.style.removeProperty("display");}
+  else{banner.setAttribute("aria-hidden","true");banner.style.setProperty("display","none","important");}
+ };
+ const originalRender=renderSiteAnnouncement;
+ renderSiteAnnouncement=function(entries){
+  const latest=entries&&entries.length?entries[0]:null;
+  banner.dataset.dismissed=latest&&thovidAnnouncementDismissed(String(latest[0]))?"1":"0";
+  originalRender(entries);
+  apply();
+ };
+ const originalDismiss=thovidDismissAnnouncement;
+ thovidDismissAnnouncement=function(id,host){
+  banner.dataset.dismissed="1";
+  originalDismiss(id,host||banner);
+  apply();
+ };
+ const originalSetMainTab=setMainTab;
+ setMainTab=function(id){const result=originalSetMainTab.apply(this,arguments);apply();return result;};
+ document.addEventListener("click",event=>{
+  const control=event.target.closest("button,a,[role='tab']");
+  if(!control)return;
+  if(control.id!=="nav-home"){
+   banner.hidden=true;banner.setAttribute("aria-hidden","true");banner.style.setProperty("display","none","important");
+  }
+  requestAnimationFrame(apply);
+ },true);
+ const observer=new MutationObserver(apply);
+ observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["style","class","hidden","aria-hidden"]});
+ window.addEventListener("popstate",()=>requestAnimationFrame(apply));
+ window.addEventListener("hashchange",()=>requestAnimationFrame(apply));
+ apply();
+})();
+</script>
 </body>
 </html>
