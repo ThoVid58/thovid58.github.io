@@ -13775,7 +13775,7 @@ setupThoVidPreRoll=async function(player){
 const thovidReadRouteBeforeAccountPages=thovidReadIncomingRoute;
 thovidReadIncomingRoute=function(){
  const raw=new URLSearchParams(location.search).get("route");
- const path=decodeURIComponent(raw||location.pathname||"/").replace(/\\/+$/,"")||"/";
+ const path=decodeURIComponent(raw||location.pathname||"/").replace(/\/+$/,"")||"/";
  if(path==="/subscriptions")return {type:"subscriptions"};
  if(path==="/watchhistory"||path==="/watch-history")return {type:"watchhistory"};
  return thovidReadRouteBeforeAccountPages.apply(this,arguments);
