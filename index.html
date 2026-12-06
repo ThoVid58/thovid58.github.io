@@ -1584,18 +1584,24 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <button type="button" class="thovid-sidebar-menu-toggle" id="thovid-sidebar-menu-toggle" aria-label="Toggle sidebar" aria-expanded="true">
 <span class="yt-icon-shape style-scope yt-icon ytSpecIconShapeHost"><div style="width:100%;height:100%;display:block;fill:currentColor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%"><path d="M20 5H4a1 1 0 000 2h16a1 1 0 100-2Zm0 6H4a1 1 0 000 2h16a1 1 0 100-2Zm0 6H4a1 1 0 000 2h16a1 1 0 100-2Z"></path></svg></div></span>
 </button>
-<nav class="thovid-sidebar-primary" aria-label="Primary navigation">
+<nav class="thovid-sidebar-primary" aria-label="Main navigation">
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-home"><span class="thovid-sidebar-symbol">⌂</span><span>Home</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-explore"><span class="thovid-sidebar-symbol">⌕</span><span>Explore</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-subscriptions"><span class="thovid-sidebar-symbol">▤</span><span>Subscriptions</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-history"><span class="thovid-sidebar-symbol">◷</span><span>History</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-community"><span class="thovid-sidebar-symbol">♧</span><span>Community</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-games"><span class="thovid-sidebar-symbol">🎮</span><span>ThoGames</span></button>
 </nav>
-<section class="thovid-sidebar-account" aria-label="Account">
-<h3>Account</h3>
+<section class="thovid-sidebar-account" aria-label="Your account">
+<h3>YOUR ACCOUNT</h3>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-my-channel"><span class="thovid-sidebar-symbol">◉</span><span>My Channel</span></button>
-<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-studio"><span class="thovid-sidebar-symbol">▤</span><span>ThoVid Studio</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-studio"><span class="thovid-sidebar-symbol">▤</span><span>Creator Studio</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-premium"><span class="thovid-sidebar-symbol">★</span><span>ThoVid Premium</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-playlists"><span class="thovid-sidebar-symbol">▣</span><span>Playlists</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-settings"><span class="thovid-sidebar-symbol">⚙</span><span>Settings</span></button>
 </section>
-<section class="thovid-sidebar-categories" aria-label="Categories">
-<h3>Categories</h3>
+<section class="thovid-sidebar-categories" aria-label="Explore categories">
+<h3>EXPLORE CATEGORIES</h3>
 <nav aria-label="Video categories">
 <a class="thovid-category-link" data-video-category="all" href="/categories/all">All</a>
 <a class="thovid-category-link" data-video-category="Entertainment" href="/categories/entertainment">Entertainment</a>
@@ -13769,8 +13775,37 @@ Ko-fi
   document.getElementById("thovid-sidebar-menu-toggle")?.setAttribute("aria-expanded",String(!collapsed));
  });
  document.getElementById("thovid-sidebar-home")?.addEventListener("click",()=>clickExisting("nav-home"));
+ document.getElementById("thovid-sidebar-explore")?.addEventListener("click",()=>{
+  const panel=document.getElementById("categories-panel");
+  if(panel){panel.style.display="block";panel.scrollIntoView({behavior:"smooth",block:"start"});}
+  else clickExisting("nav-home");
+ });
+ document.getElementById("thovid-sidebar-subscriptions")?.addEventListener("click",()=>{
+  const target=document.getElementById("channel-directory-view");
+  if(target){target.style.display="block";const heading=target.querySelector("h2");if(heading)heading.textContent="Subscriptions";target.scrollIntoView({behavior:"smooth",block:"start"});}
+ });
+ document.getElementById("thovid-sidebar-history")?.addEventListener("click",()=>{
+  const history=typeof getRecommendationHistory==="function"?getRecommendationHistory():[];
+  const area=document.getElementById("search-area");
+  const results=document.getElementById("search-results");
+  if(area&&results){
+   area.style.display="block";
+   results.innerHTML='<h2>Watch History</h2>';
+   if(!history.length){results.insertAdjacentHTML("beforeend",'<p class="empty">Your watch history will appear here after you watch videos.</p>');}
+   else history.forEach(item=>{
+    const row=document.createElement("div");row.className="video";row.style.cssText="padding:10px;margin:8px 0;border:1px solid #ddd;background:#fff";
+    const link=document.createElement("a");link.href="/video="+encodeURIComponent(item.id);link.textContent=item.title||"Untitled video";link.style.fontWeight="bold";
+    const date=document.createElement("small");date.textContent=item.watchedAt?"Watched "+new Date(item.watchedAt).toLocaleString():"";
+    row.append(link,document.createElement("br"),date);results.appendChild(row);
+   });
+   area.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+ });
+ document.getElementById("thovid-sidebar-community")?.addEventListener("click",()=>clickExisting("nav-forums"));
+ document.getElementById("thovid-sidebar-games")?.addEventListener("click",()=>clickExisting("games-link"));
  document.getElementById("thovid-sidebar-my-channel")?.addEventListener("click",()=>clickExisting("my-channel-btn"));
  document.getElementById("thovid-sidebar-studio")?.addEventListener("click",()=>clickExisting("dashboard-menu-btn"));
+ document.getElementById("thovid-sidebar-premium")?.addEventListener("click",()=>clickExisting("premium-link"));
  document.getElementById("thovid-sidebar-playlists")?.addEventListener("click",()=>clickExisting("playlist-menu-btn"));
  document.getElementById("thovid-sidebar-settings")?.addEventListener("click",()=>clickExisting("settings-shortcut"));
 })();
