@@ -548,6 +548,7 @@ body.dark-mode hr{border-color:#444}
 #channel-directory-view{display:none;margin:10px 0;padding:12px;border:1px solid #ccc;background:#fff}
 #channel-directory-results .channel{cursor:pointer}
 #categories-panel{display:none;border:1px solid #ccc;background:#fff;padding:10px;margin:10px 0}
+#categories-panel.thovid-explore-open{display:block!important}
 #categories-panel .search-category-tab{margin:3px}
 #search-mode{margin:3px 0 3px 5px}
 body.dark-mode #main-navigation{border-color:#555}
@@ -1358,6 +1359,10 @@ body.dark-mode #search-sort{background:#202124;color:#eee;border-color:#555}
 .thovid-sidebar-link{display:flex;align-items:center;gap:13px;width:100%;min-height:40px;margin:0;padding:7px 11px;text-align:left;border:0;background:transparent;color:inherit;font-size:14px;cursor:pointer}
 .thovid-sidebar-symbol{width:24px;flex:0 0 24px;text-align:center;font-size:19px;line-height:1}
 #thovid-left-sidebar .thovid-category-link{display:block;padding:8px 11px;color:inherit;text-decoration:none;border-radius:2px;font-size:14px}
+.thovid-sidebar-extra-links{display:flex;flex-direction:column;gap:7px;border-top:1px solid #ddd;padding:10px 11px;font-size:13px}
+.thovid-sidebar-extra-links a{color:inherit;text-decoration:none}
+.thovid-sidebar-extra-links a:hover{text-decoration:underline}
+body.dark-mode .thovid-sidebar-extra-links{border-color:#444}
 #thovid-left-sidebar .thovid-category-link:hover,#thovid-left-sidebar .thovid-category-link.active{background:#eee}
 #thovid-left-sidebar.sidebar-collapsed{width:64px!important;min-width:64px!important}
 #thovid-left-sidebar.sidebar-collapsed .thovid-sidebar-link{justify-content:center;padding:8px 4px}
@@ -1621,6 +1626,10 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <a class="thovid-category-link" data-video-category="Other" href="/categories/other">Other</a>
 </nav>
 </section>
+<div class="thovid-sidebar-extra-links" aria-label="Information">
+<a href="https://sites.google.com/view/thovid/about" target="_blank" rel="noopener noreferrer">About ThoVid</a>
+<a href="https://sites.google.com/view/thovid/support" target="_blank" rel="noopener noreferrer">Help & Support</a>
+</div>
 </aside>
 <div class="home-main-column">
 <div id="channel-info">Loading channel...</div>
@@ -13777,12 +13786,12 @@ Ko-fi
  document.getElementById("thovid-sidebar-home")?.addEventListener("click",()=>clickExisting("nav-home"));
  document.getElementById("thovid-sidebar-explore")?.addEventListener("click",()=>{
   const panel=document.getElementById("categories-panel");
-  if(panel){panel.style.display="block";panel.scrollIntoView({behavior:"smooth",block:"start"});}
+  if(panel){panel.classList.add("thovid-explore-open");panel.scrollIntoView({behavior:"smooth",block:"start"});}
   else clickExisting("nav-home");
  });
  document.getElementById("thovid-sidebar-subscriptions")?.addEventListener("click",()=>{
   const target=document.getElementById("channel-directory-view");
-  if(target){target.style.display="block";const heading=target.querySelector("h2");if(heading)heading.textContent="Subscriptions";target.scrollIntoView({behavior:"smooth",block:"start"});}
+  if(target){target.style.display="block";const heading=target.querySelector("h2");if(heading)heading.textContent="Subscriptions";const results=document.getElementById("channel-directory-results");if(results)results.innerHTML='<p class="empty">Your followed channels will appear here. Channel following is being connected to your account.</p>';target.scrollIntoView({behavior:"smooth",block:"start"});}
  });
  document.getElementById("thovid-sidebar-history")?.addEventListener("click",()=>{
   const history=typeof getRecommendationHistory==="function"?getRecommendationHistory():[];
