@@ -13771,10 +13771,49 @@ setupThoVidPreRoll=async function(player){
 })();
 
 
+/* Dedicated URL routes for Subscriptions and Watch History. */
+const thovidReadRouteBeforeAccountPages=thovidReadIncomingRoute;
+thovidReadIncomingRoute=function(){
+ const raw=new URLSearchParams(location.search).get("route");
+ const path=decodeURIComponent(raw||location.pathname||"/").replace(/\\/+$/,"")||"/";
+ if(path==="/subscriptions")return {type:"subscriptions"};
+ if(path==="/watchhistory"||path==="/watch-history")return {type:"watchhistory"};
+ return thovidReadRouteBeforeAccountPages.apply(this,arguments);
+};
+const thovidOpenRouteBeforeAccountPages=thovidOpenIncomingRoute;
+thovidOpenIncomingRoute=async function(){
+ const route=thovidReadIncomingRoute();
+ if(route?.type==="subscriptions"||route?.type==="watchhistory"){
+  thovidIncomingRouteHandled=true;
+  ["auth","app","channel-view","video-view","user-area"].forEach(id=>{const node=$(id);if(node)node.style.display="none"});
+  if(route.type==="subscriptions")window.thovidOpenSubscriptions?.(false);
+  else window.thovidOpenHistory?.(false);
+  return;
+ }
+ return thovidOpenRouteBeforeAccountPages.apply(this,arguments);
+};
+window.addEventListener("popstate",()=>{
+ const route=thovidReadIncomingRoute();
+ if(route?.type==="subscriptions"||route?.type==="watchhistory"){
+  thovidIncomingRouteHandled=false;
+  void thovidOpenIncomingRoute();
+ }
+});
+
 /* Public bridge for standalone page scripts outside this Firebase module. */
 window.thovidPageData={
  get:async path=>get(ref(db,path)),
+ set:async(path,value)=>set(ref(db,path),value),
  currentUser:()=>currentUser,
+ getHistory:()=>getRecommendationHistory(),
+ openChannel:(id)=>openChannel(id),
+ openVideo:(video,id)=>openVideo(video,id,true),
+ goHome:()=>{
+  cleanupVideo();cleanupChannel();
+  ["channel-view","video-view","subscriptions-view","history-view","explore-view"].forEach(id=>{const node=$(id);if(node)node.style.display="none"});
+  if(currentUser)showApp();else {showAuth();$("auth").style.display="none";}
+  showHomeTab();
+ },
  renderExplore:async(category,host,requestToken)=>{
   const [vSnap,cSnap]=await Promise.all([get(ref(db,"videos")),get(ref(db,"channels"))]);
   const videos=vSnap.val()||{},channels=cSnap.val()||{},safeSearch=await isSafeSearchEnabled();
@@ -13884,78 +13923,103 @@ Ko-fi
 </script>
 
 <script>
-/* Dedicated Subscriptions and Watch History pages. */
+/* Dedicated Subscriptions and Watch History pages with shareable URLs. */
 (function(){
  "use strict";
  const el=id=>document.getElementById(id);
  const pageIds=["subscriptions-view","history-view","explore-view"];
  const hidePages=()=>pageIds.forEach(id=>{const node=el(id);if(node)node.style.display="none"});
- function showOnlyPage(id){hidePages();const app=el("app");if(app)app.style.display="none";const page=el(id);if(page)page.style.display="block"}
- function backHome(){hidePages();if(typeof showHomeTab==="function")showHomeTab()}
+ let returnToSubscriptions=false;
+ function showOnlyPage(id){
+  hidePages();
+  ["channel-view","video-view","forums-view","premium-view","games-view","settings-view","playlist-view","dashboard-view"].forEach(name=>{const node=el(name);if(node)node.style.display="none"});
+  const app=el("app");if(app)app.style.display="none";
+  const auth=el("auth");if(auth)auth.style.display="none";
+  const page=el(id);if(page)page.style.display="block";
+ }
+ function setPageUrl(path,replace=false){
+  try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:path==="/subscriptions"?"subscriptions":"watchhistory"},"",path)}catch(error){console.warn("ThoVid account page URL:",error)}
+ }
+ function backHome(){
+  setPageUrl("/",false);returnToSubscriptions=false;
+  hidePages();
+  if(window.thovidPageData?.goHome)window.thovidPageData.goHome();
+ }
+ function showEmpty(host,message){const p=document.createElement("p");p.className="empty";p.textContent=message;host.replaceChildren(p)}
  function renderHistory(){
   const host=el("history-video-list");if(!host)return;
-  const history=typeof getRecommendationHistory==="function"?getRecommendationHistory():[];
+  const history=window.thovidPageData?.getHistory?.()||[];
   host.replaceChildren();
-  if(!history.length){const p=document.createElement("p");p.className="empty";p.textContent="Your watch history will appear here after you watch videos.";host.append(p);return}
+  if(!history.length){showEmpty(host,"Your watch history will appear here after you watch videos.");return}
   history.forEach(item=>{
    const row=document.createElement("div");row.className="thovid-history-row";
-   const info=document.createElement("div");info.style.flex="1";
-   const title=document.createElement("button");title.type="button";title.textContent=item.title||"Untitled video";title.style.fontWeight="bold";
-   title.addEventListener("click",async()=>{try{const snap=await window.thovidPageData.get("videos/"+item.id);if(!snap.exists())return showMessage("This video is no longer available.");hidePages();await openVideo(snap.val(),item.id,true)}catch(e){showMessage("Could not open this video: "+e.message)}});
+   const title=document.createElement("a");title.href="/video="+encodeURIComponent(item.id);title.textContent=item.title||"Untitled video";title.style.fontWeight="bold";
+   title.addEventListener("click",async event=>{event.preventDefault();try{const snap=await window.thovidPageData.get("videos/"+item.id);if(!snap.exists())return showMessage("This video is no longer available.");hidePages();await window.thovidPageData.openVideo(snap.val(),item.id)}catch(e){showMessage("Could not open this video: "+e.message)}});
    const date=document.createElement("small");date.textContent=item.watchedAt?"Watched "+new Date(item.watchedAt).toLocaleString():"";
-   info.append(title,date);row.append(info);host.append(row);
+   row.append(title,document.createElement("br"),date);host.append(row);
   });
  }
  async function renderSubscriptions(){
   const host=el("subscriptions-channel-list");if(!host)return;
   host.replaceChildren();
-  if(!window.thovidPageData.currentUser()){const p=document.createElement("p");p.className="empty";p.textContent="Log in to see the channels you follow.";host.append(p);return}
+  const user=window.thovidPageData?.currentUser?.();
+  if(!user){showEmpty(host,"Log in to see the channels you follow.");return}
   const loading=document.createElement("p");loading.className="empty";loading.textContent="Loading your subscriptions...";host.append(loading);
   try{
    const [followsSnap,channelsSnap]=await Promise.all([window.thovidPageData.get("channelLikes"),window.thovidPageData.get("channels")]);
    const follows=followsSnap.val()||{},channels=channelsSnap.val()||{};
-   const ids=Object.keys(follows).filter(id=>follows[id]&&Object.prototype.hasOwnProperty.call(follows[id],window.thovidPageData.currentUser().uid));
+   const ids=Object.keys(follows).filter(id=>follows[id]&&Object.prototype.hasOwnProperty.call(follows[id],user.uid));
    host.replaceChildren();
-   if(!ids.length){const p=document.createElement("p");p.className="empty";p.textContent="You haven't followed any channels yet. Visit a channel and select Follow to add it here.";host.append(p);return}
-   ids.sort((a,b)=>(Number(follows[b][window.thovidPageData.currentUser().uid]?.followedAt)||0)-(Number(follows[a][window.thovidPageData.currentUser().uid]?.followedAt)||0));
+   if(!ids.length){showEmpty(host,"You haven't followed any channels yet. Visit a channel and select Follow to add it here.");return}
+   ids.sort((a,b)=>(Number(follows[b][user.uid]?.followedAt)||0)-(Number(follows[a][user.uid]?.followedAt)||0));
    ids.forEach(id=>{
-    const channel=channels[id]||{},button=document.createElement("button");button.type="button";button.className="thovid-subscription-channel";
-    const img=document.createElement("img");img.alt="";img.src=channel.profilePic||channel.profilePicture||channel.avatar||"";img.onerror=()=>{img.style.visibility="hidden"};
-    const info=document.createElement("span"),name=document.createElement("strong"),username=document.createElement("small");
-    name.textContent=channel.name||channel.channelName||"ThoVid Channel";username.textContent=channel.username?("@"+String(channel.username).replace(/^@/,"")):"";
-    info.append(name,username);button.append(img,info);
-    button.addEventListener("click",async()=>{hidePages();try{await openChannel(id)}catch(e){showMessage("Could not open channel: "+e.message)}});
-    host.append(button);
+    const channel=channels[id]||{},follow=follows[id][user.uid]||{};
+    const row=document.createElement("div");row.className="thovid-subscription-channel";row.style.cssText="display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;border:1px solid #ddd;background:#fff;flex-wrap:wrap";
+    const img=document.createElement("img");img.alt="";img.src=channel.profilePic||channel.profilePicture||channel.avatar||"";img.style.cssText="width:54px;height:54px;border-radius:50%;object-fit:cover;background:#ddd";img.onerror=()=>{img.style.visibility="hidden"};
+    const info=document.createElement("div");info.style.cssText="flex:1;min-width:150px";
+    const link=document.createElement("a");link.href="/channel="+encodeURIComponent(id);link.textContent=channel.name||channel.channelName||"ThoVid Channel";link.style.cssText="display:block;font-weight:bold;color:inherit;text-decoration:none";
+    link.addEventListener("click",async event=>{event.preventDefault();returnToSubscriptions=true;setPageUrl(link.getAttribute("href"));try{hidePages();await window.thovidPageData.openChannel(id)}catch(e){showMessage("Could not open channel: "+e.message)}});
+    const username=document.createElement("small");username.style.cssText="display:block;color:#666;margin-top:3px";username.textContent=channel.username?"@"+String(channel.username).replace(/^@/,""):"";
+    const followerCount=Object.keys(follows[id]||{}).length;
+    const count=document.createElement("small");count.style.cssText="display:block;color:#666;margin-top:4px";count.textContent=followerCount.toLocaleString()+" followers";
+    info.append(link,username,count);
+    const notify=document.createElement("button");notify.type="button";notify.textContent=follow.notificationsEnabled===false?"Notifications off":"Notifications on";notify.setAttribute("aria-pressed",String(follow.notificationsEnabled!==false));
+    notify.addEventListener("click",async()=>{
+     notify.disabled=true;
+     try{const next=follow.notificationsEnabled===false;await window.thovidPageData.set("channelLikes/"+id+"/"+user.uid,{...follow,notificationsEnabled:next,followedAt:Number(follow.followedAt||Date.now())});follow.notificationsEnabled=next;notify.textContent=next?"Notifications on":"Notifications off";notify.setAttribute("aria-pressed",String(next))}
+     catch(error){showMessage("Could not update notifications: "+error.message)}
+     finally{notify.disabled=false}
+    });
+    row.append(img,info,notify);host.append(row);
    });
-  }catch(e){host.replaceChildren();const p=document.createElement("p");p.className="empty";p.textContent="Could not load subscriptions: "+e.message;host.append(p)}
+  }catch(e){showEmpty(host,"Could not load subscriptions: "+e.message)}
  }
- window.thovidOpenSubscriptions=()=>{showOnlyPage("subscriptions-view");renderSubscriptions()};
- window.thovidOpenHistory=()=>{showOnlyPage("history-view");renderHistory()};
-
+ window.thovidOpenSubscriptions=(updateUrl=true)=>{if(updateUrl)setPageUrl("/subscriptions");showOnlyPage("subscriptions-view");void renderSubscriptions()};
+ window.thovidOpenHistory=(updateUrl=true)=>{if(updateUrl)setPageUrl("/watchhistory");showOnlyPage("history-view");renderHistory()};
+ window.thovidOpenExplore=window.thovidOpenExplore;
  let exploreRequest=0;
  async function renderExploreCategory(category){
-  const token=++exploreRequest,host=el("explore-results");
-  window.thovidExploreRequest=token;
-  if(!host)return;
+  const token=++exploreRequest,host=el("explore-results");window.thovidExploreRequest=token;if(!host)return;
   el("explore-results-title").textContent=category==="all"?"All Videos":category+" Videos";
   host.innerHTML='<p class="empty">Loading videos...</p>';
   document.querySelectorAll(".explore-category-button").forEach(b=>b.classList.toggle("active",b.dataset.exploreCategory===category));
-  try{
-   await window.thovidPageData.renderExplore(category,host,token);
-  }catch(error){if(token!==exploreRequest)return;console.error("ThoVid Explore:",error);host.innerHTML='<p class="empty">Could not load videos. Please try again.</p>'}
+  try{await window.thovidPageData.renderExplore(category,host,token)}
+  catch(error){if(token!==exploreRequest)return;console.error("ThoVid Explore:",error);host.innerHTML='<p class="empty">Could not load videos. Please try again.</p>'}
  }
  window.thovidOpenExplore=(category="all")=>{showOnlyPage("explore-view");renderExploreCategory(category)};
  document.querySelectorAll(".explore-category-button").forEach(button=>button.addEventListener("click",()=>renderExploreCategory(button.dataset.exploreCategory||"all")));
  el("explore-back-home")?.addEventListener("click",backHome);
-
  el("subscriptions-back")?.addEventListener("click",backHome);
  el("history-back")?.addEventListener("click",backHome);
  el("history-refresh")?.addEventListener("click",renderHistory);
- el("history-clear")?.addEventListener("click",()=>{
-  if(!confirm("Clear your ThoVid watch history on this device?"))return;
-  try{localStorage.removeItem("thovid_recommendation_history")}catch{}
-  renderHistory();
- });
+ el("history-clear")?.addEventListener("click",()=>{if(!confirm("Clear your ThoVid watch history on this device?"))return;try{localStorage.removeItem("thovid_recommendation_history")}catch{}renderHistory()});
+ document.addEventListener("click",event=>{
+  if(!returnToSubscriptions)return;
+  const back=event.target.closest("#back-channel");
+  if(!back)return;
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+  returnToSubscriptions=false;setPageUrl("/subscriptions",true);window.thovidOpenSubscriptions(false);
+ },true);
 })();
 </script>
 
