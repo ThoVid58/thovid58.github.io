@@ -2357,18 +2357,18 @@ import{getDatabase,ref,set,push,onValue,update,get,remove,runTransaction,query,o
 
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
 
-// ThoVid media server failover: one primary plus four backups.
-// Order matters: try the primary first, then each backup in sequence.
+// ThoVid media server failover: Uppcoder primary plus five Render backups.
+// Try Uppcoder first, then each Render backup in the listed order.
 // Every server must support the same upload/media API and allow this site's CORS origin.
-// All configured hosts are used for uploads, media failover and Premium APIs.
-// Every host must run the same backend version and share Firebase/Drive credentials.
+// All hosts are used for uploads, media failover, livestreams, games and Premium APIs.
+// Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
-    // Strict failover order: server #1, #2, #3, #4, then #5.
-    "https://thovid-server.onrender.com",   // Server 1 (primary)
-    "https://thoserver-2.onrender.com",     // Server 2
-    "https://thovidserver-3.onrender.com",  // Server 3
-    "https://thovidserver4.onrender.com",   // Server 4
-    "https://thovidserver5.onrender.com"    // Server 5 (last backup)
+    "https://cbex3lza-express-thovid-server.apps-6.websson.cloud", // Main server (Uppcoder)
+    "https://thovid-server.onrender.com",   // Backup 1
+    "https://thoserver-2.onrender.com",     // Backup 2
+    "https://thovidserver-3.onrender.com",  // Backup 3
+    "https://thovidserver4.onrender.com",   // Backup 4 (existing preferred protected-route host)
+    "https://thovidserver5.onrender.com"    // Backup 5
 ].map(url=>url.replace(/\/+$/, ""));
 
 
@@ -4415,8 +4415,8 @@ async function premiumApi(path,body){
     if(!currentUser)throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
     let lastError=null;
-    const premiumServers=(path==="/premium/remove"||path==="/premium/admin-remove"||path==="/premium/admin-update-expiry")&&UPLOAD_SERVERS.length>=4
-        ?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,index)=>index!==3)]
+    const premiumServers=(path==="/premium/remove"||path==="/premium/admin-remove"||path==="/premium/admin-update-expiry")&&UPLOAD_SERVERS.length>=5
+        ?[UPLOAD_SERVERS[4],...UPLOAD_SERVERS.filter((_,index)=>index!==4)]
         :UPLOAD_SERVERS;
     for(const server of premiumServers){
         try{
@@ -5736,7 +5736,7 @@ async function deleteTerminatedAccountData(entries,clickedButton=null){
         if(!currentUser)throw new Error("Your moderator session ended. Sign in again.");
         const configuredServers=[...new Set((UPLOAD_SERVERS||[]).map(url=>String(url||"").replace(/\/$/,"")).filter(Boolean))];
         // Server4 is the currently deployed host for the protected deletion route.
-        const preferredDeletionServer=configuredServers[3];
+        const preferredDeletionServer=configuredServers[4];
         const servers=preferredDeletionServer
             ?[preferredDeletionServer,...configuredServers.filter(url=>url!==preferredDeletionServer)]
             :configuredServers;
@@ -10462,7 +10462,7 @@ let currentThoVidGameId=null;
 async function gameApi(path, options={}) {
     if(!currentUser) throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
-    const hosts=UPLOAD_SERVERS.length>=4?[UPLOAD_SERVERS[3],...UPLOAD_SERVERS.filter((_,i)=>i!==3)]:UPLOAD_SERVERS;
+    const hosts=UPLOAD_SERVERS.length>=5?[UPLOAD_SERVERS[4],...UPLOAD_SERVERS.filter((_,i)=>i!==4)]:UPLOAD_SERVERS;
     let lastError=null;
     for(const host of hosts){
         try{
@@ -10531,7 +10531,7 @@ async function openGame(id,game){
     $("game-player-title").textContent=game.title||game.name||"ThoVid Game";
     $("game-player-description").textContent=game.description||"";
     $("game-player-stats").textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
-    const host=UPLOAD_SERVERS[3];
+    const host=UPLOAD_SERVERS[4];
     if(game.driveFileId){$("game-frame").src=host+"/games/"+encodeURIComponent(id)+"/play";try{await gameApi("/games/"+encodeURIComponent(id)+"/view");}catch(e){console.warn("Game view tracking:",e.message);}}
     else if(game.url){$("game-frame").src=game.url;}
     else {$("game-frame").src="about:blank";showMessage("This game has no playable HTML file.");}
