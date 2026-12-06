@@ -6912,29 +6912,40 @@ function thovidRelativeTime(timestamp){
  const months=Math.floor(days/30);if(months<12)return months+" month"+(months===1?"":"s")+" ago";
  const years=Math.floor(days/365);return years+" year"+(years===1?"":"s")+" ago";
 }
-/* ThoVid player keyboard shortcuts (HTML-only). */
+/* ThoVid player keyboard shortcuts: reliable Space handling without stealing form/button input. */
 (function(){
  "use strict";
+ if(window.__thovidPlayerKeyboardV2)return;
+ window.__thovidPlayerKeyboardV2=true;
  document.addEventListener("keydown",event=>{
   const player=document.getElementById("video-player"),page=document.getElementById("video-view");
-  if(!player||!player.isConnected||!page||getComputedStyle(page).display==="none")return;
+  if(!player||!player.isConnected||!page||getComputedStyle(page).display==="none"||!player.getClientRects().length)return;
   const target=event.target;
   if(target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)))return;
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   const key=String(event.key||"").toLowerCase();
+  const isSpace=event.code==="Space"||key===" ";
+  if(isSpace||key==="k"){
+   if(event.repeat)return;
+   event.preventDefault();
+   if(player.paused){
+    try{const result=player.play();if(result&&typeof result.catch==="function")result.catch(error=>console.warn("ThoVid playback shortcut:",error))}
+    catch(error){console.warn("ThoVid playback shortcut:",error)}
+   }else player.pause();
+   return;
+  }
   if(key==="f"){
    event.preventDefault();
    if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen().catch(()=>{});return}
-   const target=player.closest(".thovid-ad-player-wrap")||player.parentElement||player,request=target.requestFullscreen||target.webkitRequestFullscreen;
-   if(request){try{const result=request.call(target);if(result&&result.catch)result.catch(()=>{})}catch(e){console.warn("ThoVid fullscreen shortcut:",e)}}
-  }else if(key===" "||key==="k"){
-   event.preventDefault();if(player.paused){const p=player.play();if(p&&p.catch)p.catch(()=>{})}else player.pause();
+   const fullscreenTarget=player.closest(".thovid-ad-player-wrap")||player.parentElement||player;
+   const request=fullscreenTarget.requestFullscreen||fullscreenTarget.webkitRequestFullscreen;
+   if(request){try{const result=request.call(fullscreenTarget);if(result&&result.catch)result.catch(()=>{})}catch(e){console.warn("ThoVid fullscreen shortcut:",e)}}
   }else if(key==="arrowleft"||key==="arrowright"){
    event.preventDefault();if(Number.isFinite(player.duration))player.currentTime=Math.max(0,Math.min(player.duration,player.currentTime+(key==="arrowleft"?-5:5)));
   }else if(key==="arrowup"||key==="arrowdown"){
    event.preventDefault();player.volume=Math.max(0,Math.min(1,player.volume+(key==="arrowup"?.05:-.05)));
   }else if(key==="m"){event.preventDefault();player.muted=!player.muted}
- });
+ },true);
 })();
 function createVideoElement(v,key){
 const div=document.createElement("div");
