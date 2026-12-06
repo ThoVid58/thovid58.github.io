@@ -13767,54 +13767,6 @@ Ko-fi
 
 
 
-<script>
-/* Announcement visibility follows the actual page, not only the selected tab. */
-(function(){
- const banner=document.getElementById("site-announcement-banner");
- if(!banner)return;
- const nonHomeViews=["auth","channel-view","video-view","mod-view","ban-view","dashboard-view","playlist-view","settings-view","games-view","game-player-view","trendly-view","live-stream-view","premium-view","forums-view","whats-new-view","channel-directory-view","categories-panel"];
- const visible=el=>{if(!el||el.hidden)return false;const cs=getComputedStyle(el);return cs.display!=="none"&&cs.visibility!=="hidden";};
- const homeActive=()=>{
-  if(!visible(document.getElementById("app")))return false;
-  if(nonHomeViews.some(id=>visible(document.getElementById(id))))return false;
-  const active=document.querySelector("#main-navigation .main-tab.active");
-  return !active||active.id==="nav-home";
- };
- const apply=()=>{
-  const show=homeActive()&&banner.dataset.dismissed!=="1";
-  banner.hidden=!show;
-  if(show){banner.removeAttribute("aria-hidden");banner.style.removeProperty("display");}
-  else{banner.setAttribute("aria-hidden","true");banner.style.setProperty("display","none","important");}
- };
- const originalRender=renderSiteAnnouncement;
- renderSiteAnnouncement=function(entries){
-  const latest=entries&&entries.length?entries[0]:null;
-  banner.dataset.dismissed=latest&&thovidAnnouncementDismissed(String(latest[0]))?"1":"0";
-  originalRender(entries);
-  apply();
- };
- const originalDismiss=thovidDismissAnnouncement;
- thovidDismissAnnouncement=function(id,host){
-  banner.dataset.dismissed="1";
-  originalDismiss(id,host||banner);
-  apply();
- };
- const originalSetMainTab=setMainTab;
- setMainTab=function(id){const result=originalSetMainTab.apply(this,arguments);apply();return result;};
- document.addEventListener("click",event=>{
-  const control=event.target.closest("button,a,[role='tab']");
-  if(!control)return;
-  if(control.id!=="nav-home"){
-   banner.hidden=true;banner.setAttribute("aria-hidden","true");banner.style.setProperty("display","none","important");
-  }
-  requestAnimationFrame(apply);
- },true);
- const observer=new MutationObserver(apply);
- observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["style","class","hidden","aria-hidden"]});
- window.addEventListener("popstate",()=>requestAnimationFrame(apply));
- window.addEventListener("hashchange",()=>requestAnimationFrame(apply));
- apply();
-})();
-</script>
+
 </body>
 </html>
