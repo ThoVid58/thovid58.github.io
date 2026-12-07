@@ -14161,6 +14161,10 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
   if(typeof baseOpen==="function")window.thovidOpenIncomingRoute=async function(){const r=readRoute();if(r){openRoute(r,true);return}return baseOpen.apply(this,arguments)};
  }
  window.addEventListener("popstate",()=>{const r=readRoute();if(r)openRoute(r,true);else{restoreLive();restoreNotifications();}});
+ // Replace legacy sidebar controls before binding the new route actions, so an old click handler cannot open a second page.
+ ["thovid-sidebar-home","thovid-sidebar-explore","thovid-sidebar-subscriptions","thovid-sidebar-history","thovid-sidebar-community","thovid-sidebar-games","thovid-sidebar-my-channel","thovid-sidebar-studio","thovid-sidebar-premium","thovid-sidebar-playlists","thovid-sidebar-settings"].forEach(id=>{const old=$(id);if(old){const fresh=old.cloneNode(true);old.replaceWith(fresh)}});
+ $("thovid-sidebar-my-channel")?.addEventListener("click",()=> $("my-channel-btn")?.click());
+ $("thovid-sidebar-studio")?.addEventListener("click",()=> $("dashboard-menu-btn")?.click());
  $("thovid-sidebar-live")?.addEventListener("click",()=>openLive(true));
  $("thovid-sidebar-community")?.addEventListener("click",()=>openCommunity(true));
  $("thovid-sidebar-notifications")?.addEventListener("click",()=>openNotifications(true));
