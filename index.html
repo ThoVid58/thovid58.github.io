@@ -14094,7 +14094,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  function openLive(push=true){
   restoreNotifications();
   const page=showPage("thovid-live-page","/live","thovid-sidebar-live");
-  if(!liveNode){liveNode=$("live-directory");if(liveNode){liveHomeParent=liveNode.parentNode;liveHomeNext=liveNode.nextSibling;}}
+  if(!liveNode)liveNode=$("live-directory");if(liveNode&&liveNode.parentNode!==$("thovid-live-directory-host")){liveHomeParent=liveNode.parentNode;liveHomeNext=liveNode.nextSibling;}
   if(liveNode&&page){$("thovid-live-directory-host").replaceChildren();$("thovid-live-directory-host").appendChild(liveNode);liveNode.style.display="grid";}
   if(!push)setUrl("/live",true);
  }
@@ -14115,7 +14115,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  }
  function openNotifications(push=true){
   restoreLive();showPage("thovid-notifications-page","/notifications","thovid-sidebar-notifications");
-  const host=$("thovid-notifications-host");if(!notificationsNode){notificationsNode=$("notifications-panel");if(notificationsNode){notificationsParent=notificationsNode.parentNode;notificationsNext=notificationsNode.nextSibling;}}
+  const host=$("thovid-notifications-host");if(!notificationsNode)notificationsNode=$("notifications-panel");if(notificationsNode&&notificationsNode.parentNode!==host){notificationsParent=notificationsNode.parentNode;notificationsNext=notificationsNode.nextSibling;}
   if(notificationsNode&&host){host.replaceChildren();host.appendChild(notificationsNode);notificationsNode.style.display="block";}
   if(!push)setUrl("/notifications",true);
  }
