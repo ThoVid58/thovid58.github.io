@@ -1623,7 +1623,6 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-history"><span class="thovid-sidebar-symbol">◷</span><span>Watch History</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-watchlater"><span class="thovid-sidebar-symbol">◷</span><span>Watch Later</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-liked"><span class="thovid-sidebar-symbol">♥</span><span>Liked Videos</span></button>
-<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-playlists"><span class="thovid-sidebar-symbol">▣</span><span>Playlists</span></button>
 </section>
 <section class="thovid-sidebar-account" aria-label="Community">
 <h3>COMMUNITY</h3>
@@ -1631,8 +1630,10 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-forums"><span class="thovid-sidebar-symbol">☷</span><span>Forums</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-notifications"><span class="thovid-sidebar-symbol">♧</span><span>Notifications</span></button>
 </section>
-<section class="thovid-sidebar-account" aria-label="Your account">
-<h3>YOUR ACCOUNT</h3>
+<section class="thovid-sidebar-account" aria-label="More">
+<h3>MORE</h3>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-games"><span class="thovid-sidebar-symbol">🎮</span><span>ThoGames</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-whatsnew"><span class="thovid-sidebar-symbol">✦</span><span>What’s New</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-my-channel"><span class="thovid-sidebar-symbol">◉</span><span>My Channel</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-studio"><span class="thovid-sidebar-symbol">▤</span><span>Creator Studio</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-premium"><span class="thovid-sidebar-symbol">★</span><span>ThoVid Premium</span></button>
@@ -14170,6 +14171,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  ["thovid-sidebar-home","thovid-sidebar-explore","thovid-sidebar-subscriptions","thovid-sidebar-history","thovid-sidebar-community","thovid-sidebar-games","thovid-sidebar-my-channel","thovid-sidebar-studio","thovid-sidebar-premium","thovid-sidebar-playlists","thovid-sidebar-settings"].forEach(id=>{const old=$(id);if(old){const fresh=old.cloneNode(true);old.replaceWith(fresh)}});
  $("thovid-sidebar-my-channel")?.addEventListener("click",()=> $("my-channel-btn")?.click());
  $("thovid-sidebar-studio")?.addEventListener("click",()=> $("dashboard-menu-btn")?.click());
+ $("thovid-sidebar-whatsnew")?.addEventListener("click",()=>openExisting("whatsnew",true));
  $("thovid-sidebar-live")?.addEventListener("click",()=>openLive(true));
  $("thovid-sidebar-community")?.addEventListener("click",()=>openCommunity(true));
  $("thovid-sidebar-notifications")?.addEventListener("click",()=>openNotifications(true));
