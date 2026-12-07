@@ -655,6 +655,75 @@ body.dark-mode #masthead-search-form .masthead-search-button{background:#35363a;
   }
 }
 
+
+/* Keep the grouped navigation beside the search controls in the masthead. */
+@media (min-width: 651px) {
+  #masthead-bar-contents {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 8px;
+  }
+  #masthead-bar-contents #main-navigation {
+    display: flex !important;
+    flex: 1 1 560px;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: 6px;
+    margin: 0;
+    padding: 0 0 2px;
+    border-bottom: 0;
+    overflow: visible;
+  }
+  #masthead-bar-contents #main-navigation .thovid-top-tab-group {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  #masthead-bar-contents #main-navigation .thovid-top-tab-label {
+    font-size: 9px;
+    padding-left: 4px;
+  }
+  #masthead-bar-contents #main-navigation .main-tab {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  #masthead-bar-contents #masthead-search-form {
+    flex: 0 1 470px !important;
+    max-width: 470px;
+    margin-left: 0;
+  }
+  #masthead-bar-contents .masthead-upload-wrap {
+    flex: 0 0 auto;
+  }
+}
+@media (max-width: 650px) {
+  #masthead-bar-contents {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  #masthead-bar-contents #main-navigation {
+    order: 0;
+    display: flex !important;
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    border-bottom: 1px solid #777;
+    overflow-x: auto;
+  }
+  #masthead-bar-contents #masthead-search-form {
+    order: 1;
+  }
+  #masthead-bar-contents .masthead-upload-wrap {
+    order: 2;
+  }
+}
+
 /* ThoVid automatic AI moderation monitor */
 .ai-moderation-panel{border:1px solid #ccc;padding:14px;background:#f7f9fc;margin:14px 0}
 .ai-moderation-panel .ai-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -1493,29 +1562,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 
 <hr style="margin:8px 0 5px 0">
 
-<nav id="main-navigation" aria-label="Main navigation">
- <div class="thovid-top-tab-group" aria-label="Watch">
-  <span class="thovid-top-tab-label">WATCH</span>
-  <button type="button" class="main-tab active" id="nav-home">Home</button>
-  <button type="button" class="main-tab" id="top-explore">Explore</button>
-  <button type="button" class="main-tab" id="top-trending">Trending</button>
-  <button type="button" class="main-tab" id="top-live">Live</button>
- </div>
- <span class="thovid-top-tab-divider" aria-hidden="true"></span>
- <div class="thovid-top-tab-group" aria-label="Community">
-  <span class="thovid-top-tab-label">COMMUNITY</span>
-  <button type="button" class="main-tab" id="top-community">Community</button>
-  <button type="button" class="main-tab" id="nav-forums">Forums</button>
-  <button type="button" class="main-tab" id="nav-whats-new">What's New</button>
- </div>
- <span class="thovid-top-tab-divider" aria-hidden="true"></span>
- <div class="thovid-top-tab-group" aria-label="More">
-  <span class="thovid-top-tab-label">MORE</span>
-  <button type="button" class="main-tab" id="games-link" aria-label="ThoVid Games">ThoVid Games</button>
-  <button type="button" class="main-tab" id="premium-link">Premium</button>
- </div>
- <button type="button" class="main-tab" id="nav-channels" style="display:none" aria-hidden="true" tabindex="-1">Channels</button>
-</nav>
+
 <section id="whats-new-view" style="display:none;position:fixed;inset:0;z-index:32000;background:#fafafa;overflow:auto;padding:16px">
 <div style="max-width:900px;margin:auto">
 <button id="whats-new-back" type="button">Back to ThoVid</button>
@@ -1543,6 +1590,30 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 </div>
 </section>
 <div id="masthead-bar-contents" aria-label="Search and upload">
+  <nav id="main-navigation" aria-label="Main navigation">
+ <div class="thovid-top-tab-group" aria-label="Watch">
+  <span class="thovid-top-tab-label">WATCH</span>
+  <button type="button" class="main-tab active" id="nav-home">Home</button>
+  <button type="button" class="main-tab" id="top-explore">Explore</button>
+  <button type="button" class="main-tab" id="top-trending">Trending</button>
+  <button type="button" class="main-tab" id="top-live">Live</button>
+ </div>
+ <span class="thovid-top-tab-divider" aria-hidden="true"></span>
+ <div class="thovid-top-tab-group" aria-label="Community">
+  <span class="thovid-top-tab-label">COMMUNITY</span>
+  <button type="button" class="main-tab" id="top-community">Community</button>
+  <button type="button" class="main-tab" id="nav-forums">Forums</button>
+  <button type="button" class="main-tab" id="nav-whats-new">What's New</button>
+ </div>
+ <span class="thovid-top-tab-divider" aria-hidden="true"></span>
+ <div class="thovid-top-tab-group" aria-label="More">
+  <span class="thovid-top-tab-label">MORE</span>
+  <button type="button" class="main-tab" id="games-link" aria-label="ThoVid Games">ThoVid Games</button>
+  <button type="button" class="main-tab" id="premium-link">Premium</button>
+ </div>
+ <button type="button" class="main-tab" id="nav-channels" style="display:none" aria-hidden="true" tabindex="-1">Channels</button>
+</nav>
+
   <form id="masthead-search-form" class="search-form" autocomplete="off">
     <select id="search-mode" aria-label="Search type">
       <option value="videos">Videos</option>
