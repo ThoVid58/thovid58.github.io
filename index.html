@@ -14048,6 +14048,15 @@ Ko-fi
 #thovid-left-sidebar{gap:7px}
 #thovid-left-sidebar .thovid-sidebar-primary h3,#thovid-left-sidebar .thovid-sidebar-account h3{font-size:12px;letter-spacing:.04em;color:#666;margin:5px 0 3px;padding:0 11px}
 #thovid-left-sidebar .thovid-sidebar-link[aria-current="page"]{background:#e9e9e9;font-weight:bold}
+.thovid-navigation-layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:18px;align-items:start}
+.thovid-navigation-sidebar{display:flex!important;flex-direction:column;gap:7px;position:sticky;top:10px;max-height:calc(100vh - 30px);overflow-y:auto;align-self:start;min-width:0}
+.thovid-navigation-sidebar .thovid-sidebar-link{display:flex;align-items:center;gap:12px;width:100%;min-height:39px;padding:7px 10px;text-align:left;border:0;background:transparent;color:inherit;font-size:14px;cursor:pointer}
+.thovid-navigation-sidebar .thovid-sidebar-account,.thovid-navigation-sidebar .thovid-sidebar-categories{border-top:1px solid #ddd;padding-top:8px}
+.thovid-navigation-sidebar.sidebar-collapsed{width:64px;min-width:64px}
+.thovid-navigation-sidebar.sidebar-collapsed .thovid-sidebar-link{justify-content:center;padding:8px 4px}
+.thovid-navigation-sidebar.sidebar-collapsed .thovid-sidebar-link>span:last-child,.thovid-navigation-sidebar.sidebar-collapsed h3,.thovid-navigation-sidebar.sidebar-collapsed .thovid-sidebar-categories nav{display:none!important}
+@media(max-width:760px){.thovid-navigation-layout{grid-template-columns:1fr}.thovid-navigation-sidebar{position:relative;top:auto;max-height:none;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}.thovid-navigation-sidebar .thovid-sidebar-link{justify-content:center;font-size:12px;padding:6px 3px;min-height:36px}.thovid-navigation-sidebar .thovid-sidebar-link>span:last-child{display:inline!important}.thovid-navigation-sidebar .thovid-sidebar-symbol{display:none}.thovid-navigation-sidebar .thovid-sidebar-account,.thovid-navigation-sidebar .thovid-sidebar-categories{display:none}}
+
 body.dark-mode #thovid-left-sidebar .thovid-sidebar-link[aria-current="page"]{background:#333}
 .thovid-navigation-page{display:none;position:fixed;inset:0;z-index:36020;overflow-y:auto;background:#fafafa;color:#111;padding:18px;box-sizing:border-box}
 .thovid-navigation-inner{max-width:1100px;margin:0 auto}
@@ -14091,7 +14100,21 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  }
  function setUrl(path,replace=false){try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"navigation",path},"",path)}catch(e){console.warn("ThoVid navigation URL:",e)}}
  function active(id){document.querySelectorAll("#thovid-left-sidebar .thovid-sidebar-link").forEach(b=>{b.removeAttribute("aria-current")});$(id)?.setAttribute("aria-current","page")}
- function showPage(id,path,buttonId,replace=false){hideAll();const n=$(id);if(n)n.style.display="block";setUrl(path,replace);active(buttonId);return n}
+ function mountSidebar(page){
+  const inner=page?.querySelector(".thovid-navigation-inner");if(!inner||inner.querySelector(".thovid-navigation-layout"))return;
+  const source=$("thovid-left-sidebar");if(!source)return;
+  const layout=document.createElement("div");layout.className="thovid-navigation-layout";
+  const slot=document.createElement("div"),content=document.createElement("div");slot.className="thovid-navigation-sidebar-slot";content.className="thovid-navigation-content";
+  const clone=source.cloneNode(true);clone.removeAttribute("id");clone.classList.add("thovid-navigation-sidebar");
+  clone.querySelectorAll("[id]").forEach(node=>{node.dataset.thovidTarget=node.id;node.removeAttribute("id")});
+  clone.querySelectorAll("button[data-thovid-target]").forEach(button=>button.addEventListener("click",()=>{
+   const target=button.dataset.thovidTarget;
+   if(target==="thovid-sidebar-menu-toggle"){const collapsed=clone.classList.toggle("sidebar-collapsed");button.setAttribute("aria-expanded",String(!collapsed));return}
+   $(target)?.click();
+  }));
+  slot.append(clone);while(inner.firstChild)content.append(inner.firstChild);layout.append(slot,content);inner.append(layout);
+ }
+ function showPage(id,path,buttonId,replace=false){hideAll();const n=$(id);if(n){n.style.display="block";mountSidebar(n)}setUrl(path,replace);active(buttonId);return n}
  function restoreLive(){if(liveNode&&liveHomeParent){liveHomeParent.insertBefore(liveNode,liveHomeNext);liveHomeParent=null;liveHomeNext=null}}
  function restoreNotifications(){if(notificationsNode&&notificationsParent){notificationsParent.insertBefore(notificationsNode,notificationsNext);notificationsNode.style.display="none";notificationsParent=null;notificationsNext=null}}
  function openLive(push=true){
