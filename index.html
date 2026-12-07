@@ -724,6 +724,139 @@ body.dark-mode #masthead-search-form .masthead-search-button{background:#35363a;
   }
 }
 
+
+/* Stabilize the masthead: search on the left, grouped tabs on the right. */
+#masthead-bar-contents,
+#masthead-bar-contents * {
+  box-sizing: border-box;
+}
+@media (min-width: 651px) {
+  #masthead-bar-contents {
+    display: grid !important;
+    grid-template-columns: minmax(300px, 370px) minmax(0, 1fr) auto;
+    grid-template-areas: "search navigation upload";
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 100%;
+    padding: 10px 0;
+    overflow: hidden;
+  }
+  #masthead-bar-contents #main-navigation {
+    grid-area: navigation;
+    display: flex !important;
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+  }
+  #masthead-bar-contents #main-navigation .thovid-top-tab-group {
+    display: flex;
+    flex: 0 1 auto;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #masthead-bar-contents #main-navigation .thovid-top-tab-label {
+    flex: 0 0 100%;
+    font-size: 10px;
+    line-height: 1.2;
+    padding: 0 5px 3px;
+  }
+  #masthead-bar-contents #main-navigation .thovid-top-tab-divider {
+    align-self: stretch;
+    flex: 0 0 1px;
+    width: 1px;
+    margin: 4px 1px;
+  }
+  #masthead-bar-contents #main-navigation .main-tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.25;
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+  #masthead-bar-contents #masthead-search-form {
+    grid-area: search;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: initial !important;
+    margin: 0;
+  }
+  #masthead-bar-contents #masthead-search-form #search-mode {
+    min-width: 82px;
+  }
+  #masthead-bar-contents #masthead-search-form .search-term {
+    flex: 1 1 auto;
+    width: 1%;
+    min-width: 55px;
+  }
+  #masthead-bar-contents #masthead-search-form #search-sort {
+    max-width: 105px;
+    min-width: 0;
+  }
+  #masthead-bar-contents #masthead-search-form .masthead-search-button {
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+  #masthead-bar-contents .masthead-upload-wrap {
+    grid-area: upload;
+    min-width: 0;
+  }
+}
+@media (min-width: 651px) and (max-width: 950px) {
+  #masthead-bar-contents {
+    grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+    grid-template-areas:
+      "navigation navigation"
+      "search upload";
+    row-gap: 10px;
+  }
+  #masthead-bar-contents #main-navigation {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 650px) {
+  #masthead-bar-contents {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 8px;
+    overflow: visible;
+  }
+  #masthead-bar-contents #main-navigation {
+    order: 0;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  #masthead-bar-contents #masthead-search-form {
+    order: 1;
+    flex: 1 1 100% !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #masthead-bar-contents .masthead-upload-wrap {
+    order: 2;
+    margin-left: auto;
+  }
+}
+
 /* ThoVid automatic AI moderation monitor */
 .ai-moderation-panel{border:1px solid #ccc;padding:14px;background:#f7f9fc;margin:14px 0}
 .ai-moderation-panel .ai-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
