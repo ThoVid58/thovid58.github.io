@@ -14090,19 +14090,19 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  }
  function setUrl(path,replace=false){try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"navigation",path},"",path)}catch(e){console.warn("ThoVid navigation URL:",e)}}
  function active(id){document.querySelectorAll("#thovid-left-sidebar .thovid-sidebar-link").forEach(b=>{b.removeAttribute("aria-current")});$(id)?.setAttribute("aria-current","page")}
- function showPage(id,path,buttonId){hideAll();const n=$(id);if(n)n.style.display="block";setUrl(path);active(buttonId);return n}
+ function showPage(id,path,buttonId,replace=false){hideAll();const n=$(id);if(n)n.style.display="block";setUrl(path,replace);active(buttonId);return n}
  function restoreLive(){if(liveNode&&liveHomeParent){liveHomeParent.insertBefore(liveNode,liveHomeNext);liveHomeParent=null;liveHomeNext=null}}
  function restoreNotifications(){if(notificationsNode&&notificationsParent){notificationsParent.insertBefore(notificationsNode,notificationsNext);notificationsNode.style.display="none";notificationsParent=null;notificationsNext=null}}
  function openLive(push=true){
   restoreNotifications();
-  const page=showPage("thovid-live-page","/live","thovid-sidebar-live");
+  const page=showPage("thovid-live-page","/live","thovid-sidebar-live",!push);
   if(!liveNode)liveNode=$("live-directory");if(liveNode&&liveNode.parentNode!==$("thovid-live-directory-host")){liveHomeParent=liveNode.parentNode;liveHomeNext=liveNode.nextSibling;}
   if(liveNode&&page){$("thovid-live-directory-host").replaceChildren();$("thovid-live-directory-host").appendChild(liveNode);liveNode.style.display="grid";}
-  if(!push)setUrl("/live",true);
+
  }
  function openCommunity(push=true){
-  restoreLive();restoreNotifications();showPage("thovid-community-page","/community","thovid-sidebar-community");
-  if(!push)setUrl("/community",true);void renderCommunity();
+  restoreLive();restoreNotifications();showPage("thovid-community-page","/community","thovid-sidebar-community",!push);
+  void renderCommunity();
  }
  async function renderCommunity(){
   const host=$("thovid-community-feed");if(!host)return;
@@ -14116,10 +14116,10 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
   }catch(e){host.innerHTML="";const p=document.createElement("p");p.className="empty";p.textContent="Could not load community posts: "+e.message;host.append(p)}
  }
  function openNotifications(push=true){
-  restoreLive();showPage("thovid-notifications-page","/notifications","thovid-sidebar-notifications");
+  restoreLive();showPage("thovid-notifications-page","/notifications","thovid-sidebar-notifications",!push);
   const host=$("thovid-notifications-host");if(!notificationsNode)notificationsNode=$("notifications-panel");if(notificationsNode&&notificationsNode.parentNode!==host){notificationsParent=notificationsNode.parentNode;notificationsNext=notificationsNode.nextSibling;}
   if(notificationsNode&&host){host.replaceChildren();host.appendChild(notificationsNode);notificationsNode.style.display="block";}
-  if(!push)setUrl("/notifications",true);
+
  }
  async function renderVideoList(hostId,kind){
   const host=$(hostId);if(!host)return;host.innerHTML='<p class="empty">Loading videos...</p>';
@@ -14133,8 +14133,8 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
    rows.forEach(([id,v])=>{const row=document.createElement("div");row.className="thovid-navigation-row";const img=document.createElement("img");img.alt="";img.src=v.thumbnail||v.thumbnailUrl||"";img.onerror=()=>{img.style.visibility="hidden"};const info=document.createElement("div");info.className="info";const title=document.createElement("div");title.className="title";title.textContent=v.title||"Untitled video";const meta=document.createElement("small");meta.textContent=Number(v.views||0).toLocaleString()+" views";info.append(title,meta);row.append(img,info);row.addEventListener("click",async()=>{try{const fresh=await window.thovidPageData.get("videos/"+id);if(!fresh.exists())return;hideAll();setUrl("/video="+encodeURIComponent(id));await window.thovidPageData.openVideo(fresh.val(),id)}catch(e){alert("Could not open video: "+e.message)}});host.append(row)});
   }catch(e){host.innerHTML='<p class="empty">Could not load videos: '+String(e.message||e)+'</p>'}
  }
- function openLiked(push=true){restoreLive();restoreNotifications();showPage("thovid-liked-page","/likedvideos","thovid-sidebar-liked");if(!push)setUrl("/likedvideos",true);void renderVideoList("thovid-liked-list","liked")}
- function openWatchLater(push=true){restoreLive();restoreNotifications();showPage("thovid-watchlater-page","/watchlater","thovid-sidebar-watchlater");if(!push)setUrl("/watchlater",true);void renderVideoList("thovid-watchlater-list","later")}
+ function openLiked(push=true){restoreLive();restoreNotifications();showPage("thovid-liked-page","/likedvideos","thovid-sidebar-liked",!push);void renderVideoList("thovid-liked-list","liked")}
+ function openWatchLater(push=true){restoreLive();restoreNotifications();showPage("thovid-watchlater-page","/watchlater","thovid-sidebar-watchlater",!push);void renderVideoList("thovid-watchlater-list","later")}
  function openTrending(push=true){restoreLive();restoreNotifications();if(push)setUrl("/trending");active("thovid-sidebar-trending");$("trendly-open")?.click();if(!push)setUrl("/trending",true)}
  function openExisting(type,push=true){
   restoreLive();restoreNotifications();
