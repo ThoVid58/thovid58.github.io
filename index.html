@@ -11570,6 +11570,8 @@ thovidReadIncomingRoute=function(){
 
 thovidOpenIncomingRoute=async function(){
  if(thovidIncomingRouteHandled)return;
+ const customRoute=window.thovidNavigationReadRoute?.();
+ if(customRoute&&window.thovidNavigationOpenRoute?.(customRoute)){thovidIncomingRouteHandled=true;return;}
  const route=thovidReadIncomingRoute();if(!route)return;
  thovidIncomingRouteHandled=true;
  try{
@@ -14195,7 +14197,8 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  const observer=new MutationObserver(addWatchLater);if($("video-content"))observer.observe($("video-content"),{childList:true,subtree:true});
  // Restore relocated shared UI before the existing home page is shown.
  const originalShowApp=window.showApp;if(typeof originalShowApp==="function")window.showApp=function(){restoreLive();restoreNotifications();return originalShowApp.apply(this,arguments)};
- const initial=readRoute();if(initial){openRoute(initial,true)}
+ window.thovidNavigationReadRoute=readRoute;
+ window.thovidNavigationOpenRoute=route=>{if(!route)return false;openRoute(route,true);return true};
 })();
 </script>
 </body>
