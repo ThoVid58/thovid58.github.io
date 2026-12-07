@@ -13122,7 +13122,7 @@ async function thovidEnableMic(){if(!navigator.mediaDevices?.getUserMedia)return
  catch(e){if(e.name!=="NotAllowedError")showMessage("Microphone unavailable: "+e.message);}}
 function thovidToggleCamera(){const t=thovidCameraSource?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
 function thovidToggleMic(){const t=thovidMicSource?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
-function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");thovidSetSimpleUrl(streamId?"/live="+encodeURIComponent(streamId):"/live",false,{thovidRoute:true,type:"live",id:streamId||null});if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
+function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");thovidSetSimpleUrl(streamId?"/live="+encodeURIComponent(streamId):"/live/create",false,{thovidRoute:true,type:"live",id:streamId||null});if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
  if(thovidRecorder&&streamId)return showMessage("End your own stream before watching another.");
  thovidLiveMadeForKids=false;thovidIsViewer=!!streamId;showMainView("live-stream-view");
  thovid$("live-creator-settings").style.display=streamId?"none":"block";thovid$("live-creator-buttons").style.display=streamId?"none":"flex";thovid$("live-share-area").style.display="none";
@@ -14142,7 +14142,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  }
  function readRoute(){
   const raw=new URLSearchParams(location.search).get("route");const path=decodeURIComponent(raw||location.pathname||"/").replace(/\/+$/,"")||"/";
-  if(routePaths[path])return {type:routePaths[path]};
+  if(path==="/live/create")return {type:"livecreate"};if(routePaths[path])return {type:routePaths[path]};
   if(path==="/explore")return {type:"explore"};
   if(path==="/forums")return {type:"forums"};
   if(path==="/playlists")return {type:"playlists"};
@@ -14153,7 +14153,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  function openRoute(route,replace=false){
   if(!route)return false;
   switch(route.type){
-   case "live":openLive(false);break;case "community":openCommunity(false);break;case "notifications":openNotifications(false);break;case "likedvideos":openLiked(false);break;case "watchlater":openWatchLater(false);break;case "trending":openTrending(false);break;case "explore":openExisting("explore",false);break;case "forums":openExisting("forums",false);break;case "playlists":openExisting("playlists",false);break;case "settings":openExisting("settings",false);break;case "whatsnew":openExisting("whatsnew",false);break;default:return false;
+   case "live":openLive(false);break;case "livecreate":restoreLive();restoreNotifications();window.thovidOpenLive?.();break;case "community":openCommunity(false);break;case "notifications":openNotifications(false);break;case "likedvideos":openLiked(false);break;case "watchlater":openWatchLater(false);break;case "trending":openTrending(false);break;case "explore":openExisting("explore",false);break;case "forums":openExisting("forums",false);break;case "playlists":openExisting("playlists",false);break;case "settings":openExisting("settings",false);break;case "whatsnew":openExisting("whatsnew",false);break;default:return false;
   }
   if(replace)setUrl(location.pathname,true);return true;
  }
