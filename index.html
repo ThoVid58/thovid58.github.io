@@ -1467,12 +1467,27 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <hr style="margin:8px 0 5px 0">
 
 <nav id="main-navigation" aria-label="Main navigation">
-<button type="button" class="main-tab active" id="nav-home">Home</button>
-<button type="button" class="main-tab" id="nav-channels" style="display:none" aria-hidden="true" tabindex="-1">Channels</button>
-<button type="button" class="main-tab" id="games-link" aria-label="ThoVid Games">ThoVid Games</button>
-<button type="button" class="main-tab" id="nav-forums">Forums</button>
-<button type="button" class="main-tab" id="nav-whats-new">What's New</button>
-<button type="button" class="main-tab" id="premium-link">Premium</button>
+ <div class="thovid-top-tab-group" aria-label="Watch">
+  <span class="thovid-top-tab-label">WATCH</span>
+  <button type="button" class="main-tab active" id="nav-home">Home</button>
+  <button type="button" class="main-tab" id="top-explore">Explore</button>
+  <button type="button" class="main-tab" id="top-trending">Trending</button>
+  <button type="button" class="main-tab" id="top-live">Live</button>
+ </div>
+ <span class="thovid-top-tab-divider" aria-hidden="true"></span>
+ <div class="thovid-top-tab-group" aria-label="Community">
+  <span class="thovid-top-tab-label">COMMUNITY</span>
+  <button type="button" class="main-tab" id="top-community">Community</button>
+  <button type="button" class="main-tab" id="nav-forums">Forums</button>
+  <button type="button" class="main-tab" id="nav-whats-new">What's New</button>
+ </div>
+ <span class="thovid-top-tab-divider" aria-hidden="true"></span>
+ <div class="thovid-top-tab-group" aria-label="More">
+  <span class="thovid-top-tab-label">MORE</span>
+  <button type="button" class="main-tab" id="games-link" aria-label="ThoVid Games">ThoVid Games</button>
+  <button type="button" class="main-tab" id="premium-link">Premium</button>
+ </div>
+ <button type="button" class="main-tab" id="nav-channels" style="display:none" aria-hidden="true" tabindex="-1">Channels</button>
 </nav>
 <section id="whats-new-view" style="display:none;position:fixed;inset:0;z-index:32000;background:#fafafa;overflow:auto;padding:16px">
 <div style="max-width:900px;margin:auto">
@@ -14044,7 +14059,15 @@ Ko-fi
 
 
 <style id="thovid-organized-navigation-css">
-#main-navigation{display:none!important}
+#main-navigation{display:flex!important;align-items:flex-end;gap:10px;flex-wrap:wrap;border-bottom:2px solid #777;margin:8px 0 12px;padding:0 4px 0}
+#main-navigation .thovid-top-tab-group{display:flex;align-items:flex-end;gap:4px;flex-wrap:wrap;min-width:0}
+#main-navigation .thovid-top-tab-label{display:block;flex:0 0 100%;font-size:10px;font-weight:700;letter-spacing:.09em;color:#777;padding:0 5px 2px}
+#main-navigation .thovid-top-tab-divider{align-self:stretch;width:1px;background:#bbb;margin:4px 2px 3px}
+#main-navigation .main-tab{font-size:14px;padding:8px 12px}
+#main-navigation .main-tab.active{background:#fff;border-bottom:2px solid #fff}
+body.dark-mode #main-navigation .thovid-top-tab-label{color:#aaa}
+body.dark-mode #main-navigation .thovid-top-tab-divider{background:#555}
+@media(max-width:650px){#main-navigation{gap:6px;align-items:stretch;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}#main-navigation .thovid-top-tab-group{flex:0 0 auto;flex-wrap:nowrap;align-items:center}#main-navigation .thovid-top-tab-label{display:none}#main-navigation .thovid-top-tab-divider{flex:0 0 1px}#main-navigation .main-tab{font-size:13px;padding:8px 10px}}
 #thovid-left-sidebar{gap:7px}
 #thovid-left-sidebar .thovid-sidebar-primary h3,#thovid-left-sidebar .thovid-sidebar-account h3{font-size:12px;letter-spacing:.04em;color:#666;margin:5px 0 3px;padding:0 11px}
 #thovid-left-sidebar .thovid-sidebar-link[aria-current="page"]{background:#e9e9e9;font-weight:bold}
@@ -14195,6 +14218,10 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  $("thovid-sidebar-my-channel")?.addEventListener("click",()=> $("my-channel-btn")?.click());
  $("thovid-sidebar-studio")?.addEventListener("click",()=> $("dashboard-menu-btn")?.click());
  $("thovid-sidebar-whatsnew")?.addEventListener("click",()=>openExisting("whatsnew",true));
+ $("top-explore")?.addEventListener("click",()=>{$("thovid-sidebar-explore")?.click();});
+ $("top-trending")?.addEventListener("click",()=>{$("thovid-sidebar-trending")?.click();});
+ $("top-live")?.addEventListener("click",()=>{$("thovid-sidebar-live")?.click();});
+ $("top-community")?.addEventListener("click",()=>{$("thovid-sidebar-community")?.click();});
  $("thovid-sidebar-live")?.addEventListener("click",()=>openLive(true));
  $("thovid-sidebar-community")?.addEventListener("click",()=>openCommunity(true));
  $("thovid-sidebar-notifications")?.addEventListener("click",()=>openNotifications(true));
