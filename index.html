@@ -14153,7 +14153,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  function openRoute(route,replace=false){
   if(!route)return false;
   switch(route.type){
-   case "live":openLive(false);break;case "livecreate":restoreLive();restoreNotifications();window.thovidOpenLive?.();break;case "community":openCommunity(false);break;case "notifications":openNotifications(false);break;case "likedvideos":openLiked(false);break;case "watchlater":openWatchLater(false);break;case "trending":openTrending(false);break;case "explore":openExisting("explore",false);break;case "forums":openExisting("forums",false);break;case "playlists":openExisting("playlists",false);break;case "settings":openExisting("settings",false);break;case "whatsnew":openExisting("whatsnew",false);break;default:return false;
+   case "live":openLive(false);break;case "livecreate":restoreLive();restoreNotifications();$("live-stream-btn")?.click();break;case "community":openCommunity(false);break;case "notifications":openNotifications(false);break;case "likedvideos":openLiked(false);break;case "watchlater":openWatchLater(false);break;case "trending":openTrending(false);break;case "explore":openExisting("explore",false);break;case "forums":openExisting("forums",false);break;case "playlists":openExisting("playlists",false);break;case "settings":openExisting("settings",false);break;case "whatsnew":openExisting("whatsnew",false);break;default:return false;
   }
   if(replace)setUrl(location.pathname,true);return true;
  }
