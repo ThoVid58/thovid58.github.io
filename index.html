@@ -628,6 +628,23 @@ body.dark-mode #masthead-search-form .masthead-search-button{background:#35363a;
 @media(max-width:600px){#masthead-bar-contents{gap:6px;flex-wrap:wrap}#masthead-search-form{flex-basis:100%;order:1} .masthead-upload-wrap{margin-left:auto}#masthead-search-form #search-mode{min-width:88px;padding:7px 3px}#masthead-search-form .masthead-search-button{padding:0 12px}.masthead-upload-button{height:34px}.masthead-upload-arrow{height:34px}}
 
 
+/* Keep the desktop search controls compact without changing mobile layout. */
+@media (min-width: 601px) {
+  #masthead-search-form {
+    flex: 0 1 650px !important;
+    width: 100%;
+    max-width: 650px;
+  }
+  #masthead-search-form .search-term { min-width: 120px; }
+}
+@media (max-width: 600px) {
+  #masthead-search-form {
+    flex: 1 1 100% !important;
+    width: 100%;
+    max-width: none;
+  }
+}
+
 /* ThoVid automatic AI moderation monitor */
 .ai-moderation-panel{border:1px solid #ccc;padding:14px;background:#f7f9fc;margin:14px 0}
 .ai-moderation-panel .ai-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
