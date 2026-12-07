@@ -2386,7 +2386,7 @@ allowfullscreen
 
 
 <section id="trendly-view" style="display:none;position:fixed;inset:0;background:#fafafa;z-index:37000;padding:10px;overflow-y:auto">
-<div style="max-width:900px;margin:auto;border:1px solid #ddd;background:#fff;padding:14px">
+<div class="thovid-navigation-inner" style="max-width:1100px;margin:auto;border:1px solid #ddd;background:#fff;padding:14px">
 <button type="button" id="trendly-back">← Back</button>
 <h2>ThoVid Trendly</h2>
 <p style="color:#666">Videos gaining attention on ThoVid, ranked using available views, likes, and upload recency.</p>
@@ -14159,7 +14159,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
  }
  function openLiked(push=true){restoreLive();restoreNotifications();showPage("thovid-liked-page","/likedvideos","thovid-sidebar-liked",!push);void renderVideoList("thovid-liked-list","liked")}
  function openWatchLater(push=true){restoreLive();restoreNotifications();showPage("thovid-watchlater-page","/watchlater","thovid-sidebar-watchlater",!push);void renderVideoList("thovid-watchlater-list","later")}
- function openTrending(push=true){restoreLive();restoreNotifications();if(push)setUrl("/trending");active("thovid-sidebar-trending");$("trendly-open")?.click();if(!push)setUrl("/trending",true)}
+ function openTrending(push=true){restoreLive();restoreNotifications();mountSidebar($("trendly-view"));if(push)setUrl("/trending");active("thovid-sidebar-trending");$("trendly-open")?.click();if(!push)setUrl("/trending",true)}
  function openExisting(type,push=true){
   restoreLive();restoreNotifications();
   const actions={subscriptions:()=>window.thovidOpenSubscriptions?.(false),watchhistory:()=>window.thovidOpenHistory?.(false),explore:()=>window.thovidOpenExplore?.("all"),forums:()=>$("nav-forums")?.click(),premium:()=>$("premium-link")?.click(),games:()=>$("games-link")?.click(),settings:()=>$("settings-shortcut")?.click(),playlists:()=>$("playlist-menu-btn")?.click(),whatsnew:()=>$("nav-whats-new")?.click()};
