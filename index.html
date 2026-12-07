@@ -1611,13 +1611,26 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <span class="yt-icon-shape style-scope yt-icon ytSpecIconShapeHost"><div style="width:100%;height:100%;display:block;fill:currentColor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%"><path d="M20 5H4a1 1 0 000 2h16a1 1 0 100-2Zm0 6H4a1 1 0 000 2h16a1 1 0 100-2Zm0 6H4a1 1 0 000 2h16a1 1 0 100-2Z"></path></svg></div></span>
 </button>
 <nav class="thovid-sidebar-primary" aria-label="Main navigation">
+<h3>MAIN</h3>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-home"><span class="thovid-sidebar-symbol">⌂</span><span>Home</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-trending"><span class="thovid-sidebar-symbol">↗</span><span>Trending</span></button>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-explore"><span class="thovid-sidebar-symbol">⌕</span><span>Explore</span></button>
-<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-subscriptions"><span class="thovid-sidebar-symbol">▤</span><span>Subscriptions</span></button>
-<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-history"><span class="thovid-sidebar-symbol">◷</span><span>History</span></button>
-<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-community"><span class="thovid-sidebar-symbol">♧</span><span>Community</span></button>
-<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-games"><span class="thovid-sidebar-symbol">🎮</span><span>ThoGames</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-live"><span class="thovid-sidebar-symbol">●</span><span>Live</span></button>
 </nav>
+<section class="thovid-sidebar-account" aria-label="Your stuff">
+<h3>YOUR STUFF</h3>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-subscriptions"><span class="thovid-sidebar-symbol">▤</span><span>Subscriptions</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-history"><span class="thovid-sidebar-symbol">◷</span><span>Watch History</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-watchlater"><span class="thovid-sidebar-symbol">◷</span><span>Watch Later</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-liked"><span class="thovid-sidebar-symbol">♥</span><span>Liked Videos</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-playlists"><span class="thovid-sidebar-symbol">▣</span><span>Playlists</span></button>
+</section>
+<section class="thovid-sidebar-account" aria-label="Community">
+<h3>COMMUNITY</h3>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-community"><span class="thovid-sidebar-symbol">♧</span><span>Community</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-forums"><span class="thovid-sidebar-symbol">☷</span><span>Forums</span></button>
+<button type="button" class="thovid-sidebar-link" id="thovid-sidebar-notifications"><span class="thovid-sidebar-symbol">♧</span><span>Notifications</span></button>
+</section>
 <section class="thovid-sidebar-account" aria-label="Your account">
 <h3>YOUR ACCOUNT</h3>
 <button type="button" class="thovid-sidebar-link" id="thovid-sidebar-my-channel"><span class="thovid-sidebar-symbol">◉</span><span>My Channel</span></button>
@@ -14026,5 +14039,157 @@ Ko-fi
 
 
 
+
+<style id="thovid-organized-navigation-css">
+#main-navigation{display:none!important}
+#thovid-left-sidebar{gap:7px}
+#thovid-left-sidebar .thovid-sidebar-primary h3,#thovid-left-sidebar .thovid-sidebar-account h3{font-size:12px;letter-spacing:.04em;color:#666;margin:5px 0 3px;padding:0 11px}
+#thovid-left-sidebar .thovid-sidebar-link[aria-current="page"]{background:#e9e9e9;font-weight:bold}
+body.dark-mode #thovid-left-sidebar .thovid-sidebar-link[aria-current="page"]{background:#333}
+.thovid-navigation-page{display:none;position:fixed;inset:0;z-index:36020;overflow-y:auto;background:#fafafa;color:#111;padding:18px;box-sizing:border-box}
+.thovid-navigation-inner{max-width:1100px;margin:0 auto}
+.thovid-navigation-inner h1{margin:12px 0 6px;text-align:left}
+.thovid-navigation-page .empty{padding:12px;color:#666}
+.thovid-navigation-row{display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;border:1px solid #ddd;background:#fff;cursor:pointer}
+.thovid-navigation-row img{width:150px;height:84px;object-fit:cover;background:#ddd}
+.thovid-navigation-row .info{min-width:0;flex:1}
+.thovid-navigation-row .title{font-weight:bold;overflow-wrap:anywhere}
+.thovid-navigation-row small{display:block;color:#666;margin-top:5px}
+body.dark-mode .thovid-navigation-page{background:#111;color:#eee}
+body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
+@media(max-width:650px){.thovid-navigation-page{padding:10px}.thovid-navigation-row img{width:112px;height:63px}}
+</style>
+<section id="thovid-live-page" class="thovid-navigation-page" aria-label="Live">
+ <div class="thovid-navigation-inner"><button type="button" data-thovid-home>← Back to Home</button><h1>Live</h1><p>Watch live streams from ThoVid creators.</p><button type="button" id="thovid-live-start">Start a live stream</button><div id="thovid-live-directory-host"><p class="empty">Loading live streams...</p></div></div>
+</section>
+<section id="thovid-community-page" class="thovid-navigation-page" aria-label="Community">
+ <div class="thovid-navigation-inner"><button type="button" data-thovid-home>← Back to Home</button><h1>Community</h1><p>Recent posts from ThoVid channels.</p><div id="thovid-community-feed"><p class="empty">Loading community posts...</p></div></div>
+</section>
+<section id="thovid-notifications-page" class="thovid-navigation-page" aria-label="Notifications">
+ <div class="thovid-navigation-inner"><button type="button" data-thovid-home>← Back to Home</button><h1>Notifications</h1><p>Your ThoVid notifications and announcements.</p><div id="thovid-notifications-host"></div></div>
+</section>
+<section id="thovid-liked-page" class="thovid-navigation-page" aria-label="Liked videos">
+ <div class="thovid-navigation-inner"><button type="button" data-thovid-home>← Back to Home</button><h1>Liked Videos</h1><p>Videos you have liked.</p><div id="thovid-liked-list"><p class="empty">Loading liked videos...</p></div></div>
+</section>
+<section id="thovid-watchlater-page" class="thovid-navigation-page" aria-label="Watch later">
+ <div class="thovid-navigation-inner"><button type="button" data-thovid-home>← Back to Home</button><h1>Watch Later</h1><p>Videos saved to watch later.</p><div id="thovid-watchlater-list"><p class="empty">Loading your saved videos...</p></div></div>
+</section>
+<script id="thovid-organized-navigation-script">
+(function(){
+ "use strict";
+ const $=id=>document.getElementById(id);
+ const pages=["thovid-live-page","thovid-community-page","thovid-notifications-page","thovid-liked-page","thovid-watchlater-page","subscriptions-view","history-view","explore-view","trendly-view","forums-view","premium-view","games-view","settings-view","playlist-view","dashboard-view","live-stream-view","channel-view","video-view","mod-view","ban-view","game-player-view","whats-new-view"];
+ const routePaths={"/live":"live","/trending":"trending","/community":"community","/notifications":"notifications","/likedvideos":"likedvideos","/watchlater":"watchlater"};
+ let liveNode=null,liveHomeParent=null,liveHomeNext=null,notificationsNode=null,notificationsParent=null,notificationsNext=null;
+ function hideAll(){
+  pages.forEach(id=>{const n=$(id);if(n)n.style.display="none"});
+  ["auth","app","user-area"].forEach(id=>{const n=$(id);if(n)n.style.display="none"});
+  document.querySelectorAll(".thovid-standalone-page").forEach(n=>n.style.display="none");
+ }
+ function setUrl(path,replace=false){try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"navigation",path},"",path)}catch(e){console.warn("ThoVid navigation URL:",e)}}
+ function active(id){document.querySelectorAll("#thovid-left-sidebar .thovid-sidebar-link").forEach(b=>{b.removeAttribute("aria-current")});$(id)?.setAttribute("aria-current","page")}
+ function showPage(id,path,buttonId){hideAll();const n=$(id);if(n)n.style.display="block";setUrl(path);active(buttonId);return n}
+ function restoreLive(){if(liveNode&&liveHomeParent){liveHomeParent.insertBefore(liveNode,liveHomeNext);liveHomeParent=null;liveHomeNext=null}}
+ function restoreNotifications(){if(notificationsNode&&notificationsParent){notificationsParent.insertBefore(notificationsNode,notificationsNext);notificationsNode.style.display="none";notificationsParent=null;notificationsNext=null}}
+ function openLive(push=true){
+  restoreNotifications();
+  const page=showPage("thovid-live-page","/live","thovid-sidebar-live");
+  if(!liveNode){liveNode=$("live-directory");if(liveNode){liveHomeParent=liveNode.parentNode;liveHomeNext=liveNode.nextSibling;}}
+  if(liveNode&&page){$("thovid-live-directory-host").replaceChildren();$("thovid-live-directory-host").appendChild(liveNode);liveNode.style.display="grid";}
+  if(!push)setUrl("/live",true);
+ }
+ function openCommunity(push=true){
+  restoreLive();restoreNotifications();showPage("thovid-community-page","/community","thovid-sidebar-community");
+  if(!push)setUrl("/community",true);void renderCommunity();
+ }
+ async function renderCommunity(){
+  const host=$("thovid-community-feed");if(!host)return;
+  host.innerHTML='<p class="empty">Loading community posts...</p>';
+  try{
+   const [cs]=await Promise.all([window.thovidPageData.get("channels")]);const channels=cs.val()||{},all=[];
+   await Promise.all(Object.keys(channels).map(async id=>{try{const snap=await window.thovidPageData.get("communityPosts/"+id);Object.entries(snap.val()||{}).forEach(([postId,p])=>{if(p&&typeof p==="object")all.push({id,postId,p,channel:channels[id]||{}})})}catch(e){console.warn("Community post read failed:",id,e)}}));
+   all.sort((a,b)=>Number(b.p.createdAt||0)-Number(a.p.createdAt||0));host.replaceChildren();
+   if(!all.length){host.innerHTML='<p class="empty">No community posts have been published yet.</p>';return}
+   all.slice(0,100).forEach(item=>{const card=document.createElement("article");card.className="community-post";const head=document.createElement("div");head.className="community-post-head";const link=document.createElement("a");link.href="/channel="+encodeURIComponent(item.id);link.textContent=item.channel.name||item.channel.channelName||"ThoVid Channel";link.style.fontWeight="bold";link.addEventListener("click",async e=>{e.preventDefault();setUrl(link.getAttribute("href"));hideAll();await window.thovidPageData.openChannel(item.id)});const date=document.createElement("small");date.textContent=item.p.createdAt?new Date(Number(item.p.createdAt)).toLocaleString():"";head.append(link,date);const body=document.createElement("p");body.className="community-post-body";body.textContent=String(item.p.text||"");card.append(head,body);host.append(card)});
+  }catch(e){host.innerHTML="";const p=document.createElement("p");p.className="empty";p.textContent="Could not load community posts: "+e.message;host.append(p)}
+ }
+ function openNotifications(push=true){
+  restoreLive();showPage("thovid-notifications-page","/notifications","thovid-sidebar-notifications");
+  const host=$("thovid-notifications-host");if(!notificationsNode){notificationsNode=$("notifications-panel");if(notificationsNode){notificationsParent=notificationsNode.parentNode;notificationsNext=notificationsNode.nextSibling;}}
+  if(notificationsNode&&host){host.replaceChildren();host.appendChild(notificationsNode);notificationsNode.style.display="block";}
+  if(!push)setUrl("/notifications",true);
+ }
+ async function renderVideoList(hostId,kind){
+  const host=$(hostId);if(!host)return;host.innerHTML='<p class="empty">Loading videos...</p>';
+  const user=window.thovidPageData?.currentUser?.();if(!user){host.innerHTML='<p class="empty">Please sign in to view this list.</p>';return}
+  try{
+   const snap=await window.thovidPageData.get("videos"),videos=snap.val()||{},rows=Object.entries(videos).filter(([id,v])=>v&&!v.terminated&&!(v.banned&&v.ban)&& (kind==="liked"?!!v.likedBy?.[user.uid]:!!v.watchLaterBy?.[user.uid]));rows.sort((a,b)=>Number(b[1].publishedAt||Date.parse(b[1].uploaded)||0)-Number(a[1].publishedAt||Date.parse(a[1].uploaded)||0));host.replaceChildren();
+   if(!rows.length){host.innerHTML='<p class="empty">'+(kind==="liked"?"You have not liked any videos yet.":"Your Watch Later list is empty. Use the Watch Later button on a video to save it here.")+'</p>';return}
+   rows.forEach(([id,v])=>{const row=document.createElement("div");row.className="thovid-navigation-row";const img=document.createElement("img");img.alt="";img.src=v.thumbnail||v.thumbnailUrl||"";img.onerror=()=>{img.style.visibility="hidden"};const info=document.createElement("div");info.className="info";const title=document.createElement("div");title.className="title";title.textContent=v.title||"Untitled video";const meta=document.createElement("small");meta.textContent=Number(v.views||0).toLocaleString()+" views";info.append(title,meta);row.append(img,info);row.addEventListener("click",async()=>{try{const fresh=await window.thovidPageData.get("videos/"+id);if(!fresh.exists())return;hideAll();setUrl("/video="+encodeURIComponent(id));await window.thovidPageData.openVideo(fresh.val(),id)}catch(e){alert("Could not open video: "+e.message)}});host.append(row)});
+  }catch(e){host.innerHTML='<p class="empty">Could not load videos: '+String(e.message||e)+'</p>'}
+ }
+ function openLiked(push=true){restoreLive();restoreNotifications();showPage("thovid-liked-page","/likedvideos","thovid-sidebar-liked");if(!push)setUrl("/likedvideos",true);void renderVideoList("thovid-liked-list","liked")}
+ function openWatchLater(push=true){restoreLive();restoreNotifications();showPage("thovid-watchlater-page","/watchlater","thovid-sidebar-watchlater");if(!push)setUrl("/watchlater",true);void renderVideoList("thovid-watchlater-list","later")}
+ function openTrending(push=true){restoreLive();restoreNotifications();if(push)setUrl("/trending");active("thovid-sidebar-trending");$("trendly-open")?.click();if(!push)setUrl("/trending",true)}
+ function openExisting(type,push=true){
+  restoreLive();restoreNotifications();
+  const actions={subscriptions:()=>window.thovidOpenSubscriptions?.(false),watchhistory:()=>window.thovidOpenHistory?.(false),explore:()=>window.thovidOpenExplore?.("all"),forums:()=>$("nav-forums")?.click(),premium:()=>$("premium-link")?.click(),games:()=>$("games-link")?.click(),settings:()=>$("settings-shortcut")?.click(),playlists:()=>$("playlist-menu-btn")?.click(),whatsnew:()=>$("nav-whats-new")?.click()};
+  if(push){const paths={subscriptions:"/subscriptions",watchhistory:"/watchhistory",explore:"/explore",forums:"/forums",premium:"/premium",games:"/games",settings:"/settings",playlists:"/playlists",whatsnew:"/whats-new"};if(paths[type])setUrl(paths[type])}
+  active("thovid-sidebar-"+type);actions[type]?.();
+ }
+ function readRoute(){
+  const path=decodeURIComponent(location.pathname||"/").replace(/\/+$/,"")||"/";
+  if(routePaths[path])return {type:routePaths[path]};
+  if(path==="/explore")return {type:"explore"};
+  if(path==="/forums")return {type:"forums"};
+  if(path==="/playlists")return {type:"playlists"};
+  if(path==="/settings")return {type:"settings"};
+  if(path==="/whats-new")return {type:"whatsnew"};
+  return null;
+ }
+ function openRoute(route,replace=false){
+  if(!route)return false;
+  switch(route.type){
+   case "live":openLive(false);break;case "community":openCommunity(false);break;case "notifications":openNotifications(false);break;case "likedvideos":openLiked(false);break;case "watchlater":openWatchLater(false);break;case "trending":openTrending(false);break;case "explore":openExisting("explore",false);break;case "forums":openExisting("forums",false);break;case "playlists":openExisting("playlists",false);break;case "settings":openExisting("settings",false);break;case "whatsnew":openExisting("whatsnew",false);break;default:return false;
+  }
+  if(replace)setUrl(location.pathname,true);return true;
+ }
+ const baseRead=window.thovidReadIncomingRoute;
+ if(typeof baseRead==="function"){
+  window.thovidReadIncomingRoute=function(){return readRoute()||baseRead.apply(this,arguments)};
+  const baseOpen=window.thovidOpenIncomingRoute;
+  if(typeof baseOpen==="function")window.thovidOpenIncomingRoute=async function(){const r=readRoute();if(r){openRoute(r,true);return}return baseOpen.apply(this,arguments)};
+ }
+ window.addEventListener("popstate",()=>{const r=readRoute();if(r)openRoute(r,true);else{restoreLive();restoreNotifications();}});
+ $("thovid-sidebar-live")?.addEventListener("click",()=>openLive(true));
+ $("thovid-sidebar-community")?.addEventListener("click",()=>openCommunity(true));
+ $("thovid-sidebar-notifications")?.addEventListener("click",()=>openNotifications(true));
+ $("thovid-sidebar-liked")?.addEventListener("click",()=>openLiked(true));
+ $("thovid-sidebar-watchlater")?.addEventListener("click",()=>openWatchLater(true));
+ $("thovid-sidebar-trending")?.addEventListener("click",()=>openTrending(true));
+ $("thovid-sidebar-home")?.addEventListener("click",()=>{restoreLive();restoreNotifications();setUrl("/",false);document.querySelectorAll(".thovid-navigation-page,.thovid-standalone-page").forEach(n=>n.style.display="none");if(window.thovidPageData?.goHome)window.thovidPageData.goHome();else $("nav-home")?.click();active("thovid-sidebar-home")});
+ $("thovid-sidebar-explore")?.addEventListener("click",()=>openExisting("explore",true));
+ $("thovid-sidebar-subscriptions")?.addEventListener("click",()=>openExisting("subscriptions",true));
+ $("thovid-sidebar-history")?.addEventListener("click",()=>openExisting("watchhistory",true));
+ $("thovid-sidebar-games")?.addEventListener("click",()=>openExisting("games",true));
+ $("thovid-sidebar-premium")?.addEventListener("click",()=>openExisting("premium",true));
+ $("thovid-sidebar-playlists")?.addEventListener("click",()=>openExisting("playlists",true));
+ $("thovid-sidebar-settings")?.addEventListener("click",()=>openExisting("settings",true));
+ $("thovid-sidebar-forums")?.addEventListener("click",()=>openExisting("forums",true));
+ $("thovid-live-start")?.addEventListener("click",()=>{$("live-stream-btn")?.click()});
+ document.querySelectorAll("[data-thovid-home]").forEach(b=>b.addEventListener("click",()=>$("thovid-sidebar-home")?.click()));
+ // Add a Watch Later control to each video action bar without changing the existing Like/Favorite controls.
+ const addWatchLater=()=>{
+  const actions=$("video-content")?.querySelector(".video-actions");if(!actions||actions.querySelector("#thovid-watch-later-action"))return;
+  const button=document.createElement("button");button.id="thovid-watch-later-action";button.type="button";button.textContent="Watch Later";
+  button.addEventListener("click",async()=>{const user=window.thovidPageData?.currentUser?.();const id=window.thovidCurrentVideoId||new URLSearchParams(location.search).get("video")||location.pathname.match(/^\/video=(.+)$/)?.[1];if(!user)return alert("Sign in to save videos to Watch Later.");if(!id)return alert("Could not identify this video.");try{const snap=await window.thovidPageData.get("videos/"+decodeURIComponent(id));if(!snap.exists())return;const v=snap.val()||{};v.watchLaterBy=v.watchLaterBy||{};v.watchLaterBy[user.uid]=!v.watchLaterBy[user.uid];await window.thovidPageData.set("videos/"+decodeURIComponent(id)+"/watchLaterBy",v.watchLaterBy);button.textContent=v.watchLaterBy[user.uid]?"Remove from Watch Later":"Watch Later"}catch(e){alert("Could not update Watch Later: "+e.message)}});
+  actions.append(button);
+ };
+ const observer=new MutationObserver(addWatchLater);if($("video-content"))observer.observe($("video-content"),{childList:true,subtree:true});
+ // Restore relocated shared UI before the existing home page is shown.
+ const originalShowApp=window.showApp;if(typeof originalShowApp==="function")window.showApp=function(){restoreLive();restoreNotifications();return originalShowApp.apply(this,arguments)};
+ const initial=readRoute();if(initial){openRoute(initial,true)}
+})();
+</script>
 </body>
 </html>
