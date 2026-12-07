@@ -14138,7 +14138,7 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
   active("thovid-sidebar-"+type);actions[type]?.();
  }
  function readRoute(){
-  const path=decodeURIComponent(location.pathname||"/").replace(/\/+$/,"")||"/";
+  const raw=new URLSearchParams(location.search).get("route");const path=decodeURIComponent(raw||location.pathname||"/").replace(/\/+$/,"")||"/";
   if(routePaths[path])return {type:routePaths[path]};
   if(path==="/explore")return {type:"explore"};
   if(path==="/forums")return {type:"forums"};
