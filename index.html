@@ -14325,38 +14325,30 @@ body.dark-mode .thovid-navigation-page{background:#111;color:#eee}
 body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
 @media(max-width:650px){.thovid-navigation-page{padding:10px}.thovid-navigation-row img{width:112px;height:63px}}
 
-/* Final masthead alignment: preserve the search position and let tabs use only the remaining space. */
+/* Navigation stays on the LEFT; search, relevance controls, and upload stay on the RIGHT. */
 @media (min-width: 951px) {
   #masthead-bar-contents {
     display: flex !important;
     flex-flow: row nowrap !important;
-    justify-content: flex-start !important;
+    justify-content: space-between !important;
     align-items: center !important;
     gap: 12px !important;
     width: 100% !important;
     max-width: 100% !important;
     overflow: visible !important;
   }
-  #masthead-bar-contents #masthead-search-form {
-    order: 1 !important;
-    flex: 0 1 420px !important;
-    width: 420px !important;
-    min-width: 300px !important;
-    max-width: 420px !important;
-    margin: 0 !important;
-  }
   #masthead-bar-contents #main-navigation {
-    order: 2 !important;
+    order: 1 !important;
     display: flex !important;
-    flex: 1 1 0 !important;
+    flex: 1 1 auto !important;
     width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
-    justify-content: flex-end !important;
-    align-items: center !important;
+    justify-content: flex-start !important;
+    align-items: flex-end !important;
     flex-wrap: wrap !important;
     gap: 6px !important;
-    margin: 0 0 0 auto !important;
+    margin: 0 auto 0 0 !important;
     padding: 0 !important;
     border: 0 !important;
     overflow: visible !important;
@@ -14365,12 +14357,20 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
     flex: 0 1 auto !important;
     min-width: 0 !important;
     flex-wrap: wrap !important;
-    justify-content: flex-end !important;
+    justify-content: flex-start !important;
     gap: 2px !important;
   }
   #masthead-bar-contents #main-navigation .main-tab {
     font-size: 13px !important;
     padding: 8px 9px !important;
+  }
+  #masthead-bar-contents #masthead-search-form {
+    order: 2 !important;
+    flex: 0 1 420px !important;
+    width: 420px !important;
+    min-width: 300px !important;
+    max-width: 420px !important;
+    margin: 0 0 0 auto !important;
   }
   #masthead-bar-contents .masthead-upload-wrap {
     order: 3 !important;
@@ -14382,29 +14382,29 @@ body.dark-mode .thovid-navigation-row{background:#202124;border-color:#444}
   #masthead-bar-contents {
     display: flex !important;
     flex-flow: row wrap !important;
-    justify-content: flex-start !important;
+    justify-content: space-between !important;
     align-items: center !important;
     gap: 10px !important;
     overflow: visible !important;
   }
-  #masthead-bar-contents #masthead-search-form {
-    order: 1 !important;
-    flex: 1 1 360px !important;
-    width: auto !important;
-    min-width: 260px !important;
-    max-width: 470px !important;
-    margin: 0 !important;
-  }
   #masthead-bar-contents #main-navigation {
-    order: 2 !important;
+    order: 1 !important;
     flex: 1 1 100% !important;
     width: 100% !important;
     justify-content: flex-start !important;
     margin: 0 !important;
   }
+  #masthead-bar-contents #masthead-search-form {
+    order: 2 !important;
+    flex: 1 1 360px !important;
+    width: auto !important;
+    min-width: 260px !important;
+    max-width: 470px !important;
+    margin: 0 0 0 auto !important;
+  }
   #masthead-bar-contents .masthead-upload-wrap {
     order: 3 !important;
-    margin-left: auto !important;
+    margin: 0 0 0 auto !important;
   }
 }
 @media (max-width: 650px) {
