@@ -628,6 +628,16 @@ body.dark-mode #masthead-search-form .masthead-search-button{background:#35363a;
 @media(max-width:600px){#masthead-bar-contents{gap:6px;flex-wrap:wrap}#masthead-search-form{flex-basis:100%;order:1} .masthead-upload-wrap{margin-left:auto}#masthead-search-form #search-mode{min-width:88px;padding:7px 3px}#masthead-search-form .masthead-search-button{padding:0 12px}.masthead-upload-button{height:34px}.masthead-upload-arrow{height:34px}}
 
 
+/* Align the compact search bar and its Upload button to the right on desktop. */
+@media (min-width: 601px) {
+  #masthead-bar-contents {
+    justify-content: flex-end;
+  }
+  #masthead-search-form {
+    margin-left: auto;
+  }
+}
+
 /* Keep the desktop search controls compact without changing mobile layout. */
 @media (min-width: 601px) {
   #masthead-search-form {
