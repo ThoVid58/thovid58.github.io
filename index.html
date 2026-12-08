@@ -8192,12 +8192,7 @@ const owner=$("video-channel-owner");
 
 pic.src=c.profilePic||NO_PROFILE;
 pic.onerror=()=>pic.src=NO_PROFILE;
-const channelBannerEl=$("channel-banner");
-if(channelBannerEl){
-    channelBannerEl.src=c.banner||"";
-    channelBannerEl.style.display=c.banner?"block":"none";
-    channelBannerEl.onerror=()=>{channelBannerEl.removeAttribute("src");channelBannerEl.style.display="none";};
-}
+
 
 name.textContent=c.name||"Unnamed Channel";
 owner.textContent="";
@@ -10239,7 +10234,12 @@ likes.textContent=Number(c.likes||0);
 
 pic.src=c.profilePic||NO_PROFILE;
 pic.onerror=()=>pic.src=NO_PROFILE;
-
+const channelBannerEl=$("channel-banner");
+if(channelBannerEl){
+    channelBannerEl.src=c.banner||"";
+    channelBannerEl.style.display=c.banner?"block":"none";
+    channelBannerEl.onerror=()=>{channelBannerEl.removeAttribute("src");channelBannerEl.style.display="none";};
+}
 
 const description = String(c.description || "").trim();
 
