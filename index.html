@@ -10453,7 +10453,8 @@ async function uploadChannelArtwork(kind,fileInputId,buttonId){
     if(!/^image\/(jpeg|png|gif|webp|avif)$/i.test(file.type))return showMessage("Choose a JPG, PNG, GIF, WebP, or AVIF image.");
     if(file.size>10*1024*1024)return showMessage("Images must be 10 MB or smaller.");
     if(kind==="profile"&&file.type.toLowerCase()==="image/gif"){
-        await refreshPremiumStatus();
+        try{await refreshPremiumStatus();}
+        catch(error){return showMessage("Could not verify Premium status: "+error.message);}
         if(!isPremium)return showMessage("Animated GIF profile pictures require ThoVid Premium.");
     }
     const form=new FormData();
