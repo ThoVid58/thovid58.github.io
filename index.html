@@ -1896,8 +1896,14 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
         <button id="save-channel-username" type="button">Save Username</button>
         <h3>Profile picture</h3>
         <img id="settings-profile-pic" src="" alt="Profile picture" style="width:80px;height:80px;object-fit:cover;border-radius:50%;">
-        <br><input id="settings-profile-pic-url" type="url" placeholder="Profile picture URL"><p style="font-size:12px;color:#666">Premium members can use animated .GIF profile pictures. Regular accounts can use static images.</p>
-        <button id="save-profile-pic">Save Profile Picture</button>
+        <br><input id="settings-profile-pic-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
+        <p style="font-size:12px;color:#666">Upload a JPG, PNG, GIF, WebP, or AVIF image (10 MB maximum). Animated GIF profile pictures require Premium.</p>
+        <button id="save-profile-pic" type="button">Upload Profile Picture</button>
+        <h3>Channel banner</h3>
+        <img id="settings-banner-preview" src="" alt="Channel banner preview" style="display:none;width:100%;max-width:650px;max-height:180px;object-fit:cover;border:1px solid #ccc;">
+        <br><input id="settings-banner-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif">
+        <p style="font-size:12px;color:#666">Upload a JPG, PNG, GIF, WebP, or AVIF banner (10 MB maximum).</p>
+        <button id="save-channel-banner" type="button">Upload Channel Banner</button>
         <h3>Channel description</h3>
         <textarea id="settings-channel-description" maxlength="5000" placeholder="Describe your channel..." rows="5" style="width:100%;max-width:600px;display:block"></textarea>
         <div style="font-size:13px;color:#666;margin:4px 0">Tell viewers what your channel is about. Maximum 5,000 characters.</div>
@@ -1936,6 +1942,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 
 <section id="channel-view">
 <button id="back-channel">Back</button>
+<img id="channel-banner" src="" alt="Channel banner" style="display:none;width:100%;max-height:230px;object-fit:cover;border:1px solid #ddd;margin:10px 0;">
 <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
 <img id="channel-profile-pic" src="" style="width:80px;height:80px;border-radius:50%;object-fit:cover">
 <div>
@@ -2988,6 +2995,8 @@ let dashboardChannelId=null;
 let dashboardLikesInterval=null;
 
 $("channel-profile-pic").src=NO_PROFILE;
+const channelBannerEl=$("channel-banner");
+if(channelBannerEl){channelBannerEl.src=channel.banner||"";channelBannerEl.style.display=channel.banner?"block":"none";channelBannerEl.onerror=()=>{channelBannerEl.removeAttribute("src");channelBannerEl.style.display="none";};}
 
 function normalizeEmail(v){
 return String(v||"").trim().toLowerCase()
@@ -4853,9 +4862,11 @@ $("settings-channel-description").value =
         ? channel.description
         : "";
 
-$("settings-profile-pic-url").value=channel.profilePic||"";
-
 const settingsPic=$("settings-profile-pic");
+const settingsBanner=$("settings-banner-preview");
+settingsBanner.src=channel.banner||"";
+settingsBanner.style.display=channel.banner?"block":"none";
+settingsBanner.onerror=()=>{settingsBanner.removeAttribute("src");settingsBanner.style.display="none";};
 
 settingsPic.src=channel.profilePic||NO_PROFILE;
 
@@ -6084,13 +6095,22 @@ try{
     }
 
     await update(ref(db),changes);
+    let artworkCleanupWarning="";
+    if(type==="channel"&&channelAction==="terminated"){
+        try{
+            await gameApi("/moderation/cleanup-terminated-channel-artwork",{body:{channelId:target}});
+        }catch(cleanupError){
+            console.error("TERMINATED CHANNEL ARTWORK CLEANUP:",cleanupError);
+            artworkCleanupWarning=" The channel is terminated, but its profile/banner Drive folder could not be deleted yet: "+cleanupError.message;
+        }
+    }
     $("ban-reason").value="";
     $("ban-days").value="3";
     $("ban-target").value="";
     showMessage(type==="video"
         ?"Video permanently removed from Firebase; owner notified."
         :(channelAction==="terminated"
-            ?"Channel terminated. "+matchedVideos+" video(s) hidden; their Drive files and thumbnails were preserved. The account is listed for manual deletion in Moderation."
+            ?"Channel terminated. "+matchedVideos+" video(s) hidden. Its profile picture, banner, and artwork folder were deleted from Google Drive; video files remain available for the separate account-deletion process."+artworkCleanupWarning
             :"Channel banned for "+days+" day"+(days===1?"":"s")+". The owner must accept the Terms of Service after the ban expires."));
     await loadModerationTargets();
 }catch(e){
@@ -10422,54 +10442,46 @@ void loadProfileButton();
 
 }
 
-const saveProfilePic=$("save-profile-pic");
-
-if(saveProfilePic){
-
-saveProfilePic.onclick=async()=>{
-if(!currentUser||!currentChannelId){
-return showMessage("You don't have a channel.")
+async function uploadChannelArtwork(kind,fileInputId,buttonId){
+    if(!currentUser||!currentChannelId)return showMessage("You don't have a channel.");
+    const input=$(fileInputId),file=input?.files?.[0],button=$(buttonId);
+    if(!file)return showMessage("Choose an image file first.");
+    if(!/^image\/(jpeg|png|gif|webp|avif)$/i.test(file.type))return showMessage("Choose a JPG, PNG, GIF, WebP, or AVIF image.");
+    if(file.size>10*1024*1024)return showMessage("Images must be 10 MB or smaller.");
+    if(kind==="profile"&&file.type.toLowerCase()==="image/gif"){
+        await refreshPremiumStatus();
+        if(!isPremium)return showMessage("Animated GIF profile pictures require ThoVid Premium.");
+    }
+    const form=new FormData();
+    form.append("channelId",currentChannelId);
+    form.append("kind",kind);
+    form.append("image",file,file.name);
+    button.disabled=true;
+    const originalText=button.textContent;
+    button.textContent="Uploading...";
+    try{
+        const result=await gameApi("/profile/upload-artwork",{body:form});
+        if(kind==="profile"){
+            $("settings-profile-pic").src=result.data.url;
+            $("settings-profile-pic").onerror=()=>{$("settings-profile-pic").src=NO_PROFILE;};
+            await loadProfileButton();
+        }else{
+            const preview=$("settings-banner-preview");
+            preview.src=result.data.url;
+            preview.style.display="block";
+        }
+        input.value="";
+        showMessage((kind==="profile"?"Profile picture":"Channel banner")+" uploaded to Google Drive as "+result.data.fileName+".");
+    }catch(error){
+        console.error("CHANNEL ARTWORK UPLOAD:",error);
+        showMessage("Could not upload "+kind+": "+error.message);
+    }finally{
+        button.disabled=false;
+        button.textContent=originalText;
+    }
 }
-
-const url=$("settings-profile-pic-url").value.trim();
-
-if(!url){
-return showMessage("Enter an image URL.")
-}
-
-try{
-const u=new URL(url);
-
-if(!["http:","https:"].includes(u.protocol)){
-throw new Error(
-"Only HTTP and HTTPS URLs are allowed."
-)
-}
-
-const isGif=/\.gif$/i.test(u.pathname);
-if(isGif){await refreshPremiumStatus();if(!isPremium){return showMessage("Animated GIF profile pictures are a ThoVid Premium feature. Upgrade to Premium to use a GIF.");}}
-await gameApi("/profile/update-picture",{body:{channelId:currentChannelId,profilePic:url}});
-
-const settingsPic=$("settings-profile-pic");
-
-settingsPic.src=url;
-
-settingsPic.onerror=()=>{
-settingsPic.src=NO_PROFILE
-};
-
-await loadProfileButton();
-
-showMessage("Profile picture updated!")
-}catch(e){
-showMessage(
-"Could not update profile picture: "+
-e.message
-)
-}
-};
-
-}
+$("save-profile-pic")?.addEventListener("click",()=>uploadChannelArtwork("profile","settings-profile-pic-file","save-profile-pic"));
+$("save-channel-banner")?.addEventListener("click",()=>uploadChannelArtwork("banner","settings-banner-file","save-channel-banner"));
 
 function isGameAdmin(){
 return normalizeEmail(currentUser?.email)===ADMIN_EMAIL
