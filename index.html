@@ -2995,8 +2995,6 @@ let dashboardChannelId=null;
 let dashboardLikesInterval=null;
 
 $("channel-profile-pic").src=NO_PROFILE;
-const channelBannerEl=$("channel-banner");
-if(channelBannerEl){channelBannerEl.src=channel.banner||"";channelBannerEl.style.display=channel.banner?"block":"none";channelBannerEl.onerror=()=>{channelBannerEl.removeAttribute("src");channelBannerEl.style.display="none";};}
 
 function normalizeEmail(v){
 return String(v||"").trim().toLowerCase()
@@ -8194,6 +8192,12 @@ const owner=$("video-channel-owner");
 
 pic.src=c.profilePic||NO_PROFILE;
 pic.onerror=()=>pic.src=NO_PROFILE;
+const channelBannerEl=$("channel-banner");
+if(channelBannerEl){
+    channelBannerEl.src=c.banner||"";
+    channelBannerEl.style.display=c.banner?"block":"none";
+    channelBannerEl.onerror=()=>{channelBannerEl.removeAttribute("src");channelBannerEl.style.display="none";};
+}
 
 name.textContent=c.name||"Unnamed Channel";
 owner.textContent="";
