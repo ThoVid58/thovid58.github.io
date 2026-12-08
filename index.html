@@ -628,233 +628,44 @@ body.dark-mode #masthead-search-form .masthead-search-button{background:#35363a;
 @media(max-width:600px){#masthead-bar-contents{gap:6px;flex-wrap:wrap}#masthead-search-form{flex-basis:100%;order:1} .masthead-upload-wrap{margin-left:auto}#masthead-search-form #search-mode{min-width:88px;padding:7px 3px}#masthead-search-form .masthead-search-button{padding:0 12px}.masthead-upload-button{height:34px}.masthead-upload-arrow{height:34px}}
 
 
-/* Align the compact search bar and its Upload button to the right on desktop. */
-@media (min-width: 601px) {
-  #masthead-bar-contents {
-    justify-content: flex-end;
-  }
-  #masthead-search-form {
-    margin-left: auto;
-  }
+/* Unified masthead layout: navigation stays left; search and Upload stay right. */
+#masthead-bar-contents, #masthead-bar-contents * { box-sizing:border-box; }
+@media (min-width:1200px) {
+ #masthead-bar-contents { display:grid!important; grid-template-columns:minmax(0,1fr) minmax(440px,.9fr) auto; grid-template-areas:"navigation search upload"; align-items:center; gap:12px; width:100%; max-width:100%; overflow:visible; }
+ #masthead-bar-contents #main-navigation { grid-area:navigation; display:flex!important; flex-flow:row nowrap; justify-content:flex-start; align-items:center; gap:7px; min-width:0; width:100%; max-width:100%; margin:0; padding:0; border:0; overflow-x:auto; overflow-y:hidden; }
+ #masthead-bar-contents #main-navigation .thovid-top-tab-group { display:flex; flex:0 0 auto; flex-flow:row wrap; align-items:center; justify-content:flex-start; gap:3px; min-width:0; }
+ #masthead-bar-contents #main-navigation .thovid-top-tab-label { flex:0 0 100%; font-size:10px; line-height:1.2; padding:0 5px 3px; }
+ #masthead-bar-contents #main-navigation .thovid-top-tab-divider { flex:0 0 1px; width:1px; align-self:stretch; margin:4px 1px; }
+ #masthead-bar-contents #main-navigation .main-tab { flex:0 0 auto; min-width:0; font-size:13px; line-height:1.25; padding:8px 9px; white-space:nowrap; }
+ #masthead-bar-contents #masthead-search-form { grid-area:search; display:flex; align-items:stretch; width:100%; min-width:0; max-width:none; flex:initial!important; margin:0; }
+ #masthead-bar-contents #masthead-search-form #search-mode { flex:0 0 92px; width:92px; min-width:92px; margin:0; }
+ #masthead-bar-contents #masthead-search-form .search-term { flex:1 1 auto; width:1%; min-width:120px; height:40px; }
+ #masthead-bar-contents #masthead-search-form #search-sort { flex:0 0 112px; width:112px; max-width:112px; min-width:0; margin:0; }
+ #masthead-bar-contents #masthead-search-form .masthead-search-button { flex:0 0 auto; height:40px; padding:0 15px; }
+ #masthead-bar-contents .masthead-upload-wrap { grid-area:upload; flex:0 0 auto; min-width:0; }
 }
-
-/* Keep the desktop search controls compact without changing mobile layout. */
-@media (min-width: 601px) {
-  #masthead-search-form {
-    flex: 0 1 650px !important;
-    width: 100%;
-    max-width: 650px;
-  }
-  #masthead-search-form .search-term { min-width: 120px; }
+@media (min-width:651px) and (max-width:1199px) {
+ #masthead-bar-contents { display:grid!important; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"navigation navigation" "search upload"; align-items:center; gap:9px 12px; width:100%; overflow:visible; }
+ #masthead-bar-contents #main-navigation { grid-area:navigation; display:flex!important; flex-flow:row nowrap; justify-content:flex-start; align-items:center; gap:7px; width:100%; min-width:0; max-width:100%; margin:0; padding:0 0 5px; border-bottom:1px solid #777; overflow-x:auto; }
+ #masthead-bar-contents #main-navigation .thovid-top-tab-group { flex:0 0 auto; flex-wrap:wrap; gap:3px; }
+ #masthead-bar-contents #main-navigation .thovid-top-tab-label { flex:0 0 100%; font-size:10px; padding:0 4px 2px; }
+ #masthead-bar-contents #main-navigation .main-tab { font-size:13px; padding:7px 9px; }
+ #masthead-bar-contents #masthead-search-form { grid-area:search; display:flex; width:100%; min-width:0; max-width:none; flex:initial!important; margin:0; }
+ #masthead-bar-contents #masthead-search-form #search-mode { flex:0 0 90px; width:90px; min-width:90px; }
+ #masthead-bar-contents #masthead-search-form .search-term { flex:1 1 auto; width:1%; min-width:65px; }
+ #masthead-bar-contents #masthead-search-form #search-sort { flex:0 0 105px; width:105px; max-width:105px; }
+ #masthead-bar-contents .masthead-upload-wrap { grid-area:upload; flex:0 0 auto; }
 }
-@media (max-width: 600px) {
-  #masthead-search-form {
-    flex: 1 1 100% !important;
-    width: 100%;
-    max-width: none;
-  }
-}
-
-
-/* Keep the grouped navigation beside the search controls in the masthead. */
-@media (min-width: 651px) {
-  #masthead-bar-contents {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    column-gap: 10px;
-    row-gap: 8px;
-  }
-  #masthead-bar-contents #main-navigation {
-    display: flex !important;
-    flex: 1 1 560px;
-    min-width: 0;
-    max-width: 100%;
-    justify-content: flex-end;
-    align-items: flex-end;
-    gap: 6px;
-    margin: 0;
-    padding: 0 0 2px;
-    border-bottom: 0;
-    overflow: visible;
-  }
-  #masthead-bar-contents #main-navigation .thovid-top-tab-group {
-    flex-wrap: nowrap;
-    gap: 2px;
-  }
-  #masthead-bar-contents #main-navigation .thovid-top-tab-label {
-    font-size: 9px;
-    padding-left: 4px;
-  }
-  #masthead-bar-contents #main-navigation .main-tab {
-    font-size: 12px;
-    padding: 7px 8px;
-  }
-  #masthead-bar-contents #masthead-search-form {
-    flex: 0 1 470px !important;
-    max-width: 470px;
-    margin-left: 0;
-  }
-  #masthead-bar-contents .masthead-upload-wrap {
-    flex: 0 0 auto;
-  }
-}
-@media (max-width: 650px) {
-  #masthead-bar-contents {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  #masthead-bar-contents #main-navigation {
-    order: 0;
-    display: flex !important;
-    flex: 1 1 100%;
-    width: 100%;
-    max-width: 100%;
-    margin: 0;
-    border-bottom: 1px solid #777;
-    overflow-x: auto;
-  }
-  #masthead-bar-contents #masthead-search-form {
-    order: 1;
-  }
-  #masthead-bar-contents .masthead-upload-wrap {
-    order: 2;
-  }
-}
-
-
-/* Stabilize the masthead: search on the left, grouped tabs on the right. */
-#masthead-bar-contents,
-#masthead-bar-contents * {
-  box-sizing: border-box;
-}
-@media (min-width: 651px) {
-  #masthead-bar-contents {
-    display: grid !important;
-    grid-template-columns: minmax(300px, 370px) minmax(0, 1fr) auto;
-    grid-template-areas: "search navigation upload";
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    max-width: 100%;
-    padding: 10px 0;
-    overflow: hidden;
-  }
-  #masthead-bar-contents #main-navigation {
-    grid-area: navigation;
-    display: flex !important;
-    flex-flow: row wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    overflow: visible;
-  }
-  #masthead-bar-contents #main-navigation .thovid-top-tab-group {
-    display: flex;
-    flex: 0 1 auto;
-    flex-flow: row wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 3px;
-    min-width: 0;
-    max-width: 100%;
-  }
-  #masthead-bar-contents #main-navigation .thovid-top-tab-label {
-    flex: 0 0 100%;
-    font-size: 10px;
-    line-height: 1.2;
-    padding: 0 5px 3px;
-  }
-  #masthead-bar-contents #main-navigation .thovid-top-tab-divider {
-    align-self: stretch;
-    flex: 0 0 1px;
-    width: 1px;
-    margin: 4px 1px;
-  }
-  #masthead-bar-contents #main-navigation .main-tab {
-    flex: 0 1 auto;
-    min-width: 0;
-    font-size: 13px;
-    line-height: 1.25;
-    padding: 8px 10px;
-    white-space: nowrap;
-  }
-  #masthead-bar-contents #masthead-search-form {
-    grid-area: search;
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    flex: initial !important;
-    margin: 0;
-  }
-  #masthead-bar-contents #masthead-search-form #search-mode {
-    min-width: 82px;
-  }
-  #masthead-bar-contents #masthead-search-form .search-term {
-    flex: 1 1 auto;
-    width: 1%;
-    min-width: 55px;
-  }
-  #masthead-bar-contents #masthead-search-form #search-sort {
-    max-width: 105px;
-    min-width: 0;
-  }
-  #masthead-bar-contents #masthead-search-form .masthead-search-button {
-    flex: 0 0 auto;
-    padding: 0 12px;
-  }
-  #masthead-bar-contents .masthead-upload-wrap {
-    grid-area: upload;
-    min-width: 0;
-  }
-}
-@media (min-width: 651px) and (max-width: 950px) {
-  #masthead-bar-contents {
-    grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
-    grid-template-areas:
-      "navigation navigation"
-      "search upload";
-    row-gap: 10px;
-  }
-  #masthead-bar-contents #main-navigation {
-    justify-content: flex-start;
-  }
-}
-@media (max-width: 650px) {
-  #masthead-bar-contents {
-    display: flex !important;
-    flex-wrap: wrap;
-    gap: 8px;
-    overflow: visible;
-  }
-  #masthead-bar-contents #main-navigation {
-    order: 0;
-    flex: 1 1 100%;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  #masthead-bar-contents #masthead-search-form {
-    order: 1;
-    flex: 1 1 100% !important;
-    min-width: 0;
-    max-width: 100%;
-  }
-  #masthead-bar-contents .masthead-upload-wrap {
-    order: 2;
-    margin-left: auto;
-  }
+@media (max-width:650px) {
+ #masthead-bar-contents { display:flex!important; flex-flow:row wrap; align-items:center; gap:8px; overflow:visible; }
+ #masthead-bar-contents #main-navigation { order:0; display:flex!important; flex:1 1 100%; width:100%; min-width:0; max-width:100%; margin:0; padding:0 0 5px; border-bottom:1px solid #777; overflow-x:auto; overflow-y:hidden; flex-wrap:nowrap; }
+ #masthead-bar-contents #main-navigation .thovid-top-tab-group { flex:0 0 auto; flex-wrap:wrap; }
+ #masthead-bar-contents #masthead-search-form { order:1; display:flex; flex:1 1 100%!important; width:100%; min-width:0; max-width:100%; margin:0; }
+ #masthead-bar-contents #masthead-search-form #search-mode { flex:0 0 82px; width:82px; min-width:82px; padding:7px 3px; }
+ #masthead-bar-contents #masthead-search-form .search-term { flex:1 1 auto; width:1%; min-width:45px; }
+ #masthead-bar-contents #masthead-search-form #search-sort { flex:0 0 92px; width:92px; max-width:92px; min-width:0; }
+ #masthead-bar-contents #masthead-search-form .masthead-search-button { flex:0 0 auto; padding:0 11px; }
+ #masthead-bar-contents .masthead-upload-wrap { order:2; margin-left:auto; }
 }
 
 /* ThoVid automatic AI moderation monitor */
