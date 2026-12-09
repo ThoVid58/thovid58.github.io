@@ -14433,6 +14433,108 @@ body.dark-mode #main-navigation .main-tab.active{
   #main-navigation .main-tab{min-height:38px!important;padding:8px 11px!important;font-size:13px!important}
 }
 
+
+/* Final masthead overrides: this stylesheet is intentionally last so older
+   navigation rules cannot force fixed widths or squeeze the Chromebook layout. */
+#masthead-bar-contents{
+ display:grid!important;
+ grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr) auto!important;
+ grid-template-areas:"navigation search upload"!important;
+ align-items:center!important;gap:10px!important;width:100%!important;max-width:100%!important;
+ min-width:0!important;overflow:visible!important;flex-flow:initial!important
+}
+#masthead-bar-contents #main-navigation{
+ grid-area:navigation!important;order:0!important;display:flex!important;flex:initial!important;
+ flex-flow:row nowrap!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;
+ gap:7px!important;min-width:0!important;width:100%!important;max-width:100%!important;
+ margin:0!important;padding:0 0 5px!important;border:0!important;border-bottom:1px solid #777!important;
+ overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin;overscroll-behavior-x:contain
+}
+#masthead-bar-contents #main-navigation .thovid-top-tab-group{
+ display:flex!important;flex:0 0 auto!important;flex-flow:row nowrap!important;flex-wrap:nowrap!important;
+ align-items:center!important;justify-content:flex-start!important;gap:3px!important;min-width:max-content!important
+}
+#masthead-bar-contents #main-navigation .thovid-top-tab-label{
+ display:inline-block!important;flex:0 0 auto!important;font-size:10px!important;line-height:1.2!important;
+ letter-spacing:.45px!important;padding:0 3px!important;color:#666!important;white-space:nowrap!important
+}
+#masthead-bar-contents #main-navigation .thovid-top-tab-divider{
+ display:block!important;flex:0 0 1px!important;width:1px!important;min-width:1px!important;
+ align-self:stretch!important;margin:5px 2px!important;background:#bbb!important
+}
+#masthead-bar-contents #main-navigation .main-tab{
+ display:inline-flex!important;flex:0 0 auto!important;min-width:max-content!important;
+ min-height:40px!important;margin:0 2px 0 0!important;padding:8px 10px!important;
+ font-size:13px!important;line-height:1.2!important;white-space:nowrap!important
+}
+#masthead-bar-contents #masthead-search-form{
+ grid-area:search!important;order:0!important;display:flex!important;flex:1 1 auto!important;
+ width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;
+ align-items:stretch!important
+}
+#masthead-bar-contents #masthead-search-form #search-mode{
+ flex:0 0 82px!important;width:82px!important;min-width:82px!important;margin:0!important
+}
+#masthead-bar-contents #masthead-search-form .search-term{
+ flex:1 1 180px!important;width:1%!important;min-width:0!important;height:40px!important;margin:0!important;padding:8px 10px!important
+}
+#masthead-bar-contents #masthead-search-form #search-sort{
+ display:block!important;flex:0 1 105px!important;width:105px!important;max-width:105px!important;min-width:75px!important;margin:0!important
+}
+#masthead-bar-contents #masthead-search-form .masthead-search-button{
+ flex:0 0 auto!important;height:40px!important;margin:0!important;padding:0 13px!important;white-space:nowrap!important
+}
+#masthead-bar-contents .masthead-upload-wrap{
+ grid-area:upload!important;order:0!important;display:block!important;flex:0 0 auto!important;
+ min-width:0!important;margin:0!important
+}
+#masthead-bar-contents .masthead-upload-button{height:40px!important;padding:0 17px!important;white-space:nowrap!important}
+#masthead-bar-contents .masthead-upload-arrow{height:40px!important}
+@media(min-width:1200px){
+ #masthead-bar-contents{grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr) auto!important;grid-template-areas:"navigation search upload"!important}
+}
+@media(min-width:651px) and (max-width:1199px){
+ #masthead-bar-contents{
+  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-areas:"navigation navigation" "search upload"!important;gap:9px 12px!important
+ }
+ #masthead-bar-contents #main-navigation{padding:0 0 6px!important}
+}
+@media(max-width:900px){
+ #masthead-bar-contents #masthead-search-form #search-sort{display:none!important}
+ #masthead-bar-contents #masthead-search-form .search-term{min-width:0!important}
+ .home-page-layout{grid-template-columns:190px minmax(0,1fr)!important;gap:12px!important}
+ .home-page-layout>.home-sidebar{display:block!important;grid-column:2!important;min-width:0!important}
+ .thovid-category-sidebar{width:190px!important;max-width:100%!important;position:static!important}
+}
+@media(max-width:760px){
+ #masthead-bar-contents{
+  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-areas:"navigation navigation" "search upload"!important;gap:8px!important
+ }
+ #masthead-bar-contents #main-navigation{padding-bottom:6px!important}
+ #masthead-bar-contents #main-navigation .main-tab{padding:8px 9px!important;font-size:13px!important}
+ .home-page-layout{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ .home-page-layout>.home-sidebar{grid-column:1!important}
+ .thovid-category-sidebar{width:100%!important;position:static!important}
+ .thovid-category-sidebar nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #recommendations{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))!important}
+}
+@media(max-width:520px){
+ body{padding:6px!important}
+ header{gap:7px!important;flex-wrap:wrap!important}
+ #masthead-bar-contents{grid-template-columns:minmax(0,1fr) auto!important;gap:7px!important;padding:8px 0!important}
+ #masthead-bar-contents #main-navigation{grid-column:1/-1!important}
+ #masthead-bar-contents #main-navigation .thovid-top-tab-label{font-size:9px!important;padding:0 2px!important}
+ #masthead-bar-contents #main-navigation .main-tab{padding:7px 8px!important;font-size:12px!important}
+ #masthead-bar-contents #masthead-search-form #search-mode{flex-basis:70px!important;width:70px!important;min-width:70px!important;padding:7px 2px!important}
+ #masthead-bar-contents #masthead-search-form .masthead-search-button{padding:0 9px!important}
+ #masthead-bar-contents .masthead-upload-button{height:36px!important;padding:0 11px!important}
+ #masthead-bar-contents .masthead-upload-arrow{height:36px!important}
+}
+html,body{max-width:100%!important;overflow-x:hidden!important}
+.home-page-layout,.home-page-layout>*{min-width:0!important}
+
 </style>
 <section id="thovid-live-page" class="thovid-navigation-page" aria-label="Live">
  <div class="thovid-navigation-inner"><button type="button" data-thovid-home>← Back to Home</button><h1>Live</h1><p>Watch live streams from ThoVid creators.</p><button type="button" id="thovid-live-start">Start a live stream</button><div id="thovid-live-directory-host"><p class="empty">Loading live streams...</p></div></div>
