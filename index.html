@@ -14535,6 +14535,30 @@ body.dark-mode #main-navigation .main-tab.active{
 html,body{max-width:100%!important;overflow-x:hidden!important}
 .home-page-layout,.home-page-layout>*{min-width:0!important}
 
+
+/* Compact top tabs: smaller labels/padding while keeping every word visible. */
+#masthead-bar-contents #main-navigation{gap:4px!important}
+#masthead-bar-contents #main-navigation .thovid-top-tab-group{gap:2px!important}
+#masthead-bar-contents #main-navigation .main-tab{
+ flex:0 0 auto!important;width:auto!important;min-width:max-content!important;max-width:none!important;
+ padding:6px 7px!important;font-size:12px!important;line-height:1.25!important;
+ white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important
+}
+#masthead-bar-contents #main-navigation .thovid-top-tab-label{
+ flex:0 0 auto!important;width:auto!important;max-width:none!important;white-space:nowrap!important;
+ overflow:visible!important;text-overflow:clip!important;font-size:9px!important
+}
+@media(max-width:760px){
+ #masthead-bar-contents #main-navigation .main-tab{
+  padding:5px 6px!important;font-size:11px!important;letter-spacing:0!important
+ }
+ #masthead-bar-contents #main-navigation .thovid-top-tab-label{font-size:8px!important}
+}
+@media(max-width:520px){
+ #masthead-bar-contents #main-navigation{gap:3px!important}
+ #masthead-bar-contents #main-navigation .main-tab{padding:5px 6px!important;font-size:11px!important}
+}
+
 </style>
 <section id="thovid-live-page" class="thovid-navigation-page" aria-label="Live">
  <div class="thovid-navigation-inner"><button type="button" data-thovid-home>← Back to Home</button><h1>Live</h1><p>Watch live streams from ThoVid creators.</p><button type="button" id="thovid-live-start">Start a live stream</button><div id="thovid-live-directory-host"><p class="empty">Loading live streams...</p></div></div>
