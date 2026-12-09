@@ -628,45 +628,90 @@ body.dark-mode #masthead-search-form .masthead-search-button{background:#35363a;
 @media(max-width:600px){#masthead-bar-contents{gap:6px;flex-wrap:wrap}#masthead-search-form{flex-basis:100%;order:1} .masthead-upload-wrap{margin-left:auto}#masthead-search-form #search-mode{min-width:88px;padding:7px 3px}#masthead-search-form .masthead-search-button{padding:0 12px}.masthead-upload-button{height:34px}.masthead-upload-arrow{height:34px}}
 
 
-/* Unified masthead layout: navigation stays left; search and Upload stay right. */
-#masthead-bar-contents, #masthead-bar-contents * { box-sizing:border-box; }
-@media (min-width:1200px) {
- #masthead-bar-contents { display:grid!important; grid-template-columns:minmax(0,1fr) minmax(440px,.9fr) auto; grid-template-areas:"navigation search upload"; align-items:center; gap:12px; width:100%; max-width:100%; overflow:visible; }
- #masthead-bar-contents #main-navigation { grid-area:navigation; display:flex!important; flex-flow:row nowrap; justify-content:flex-start; align-items:center; gap:7px; min-width:0; width:100%; max-width:100%; margin:0; padding:0; border:0; overflow-x:auto; overflow-y:hidden; }
- #masthead-bar-contents #main-navigation .thovid-top-tab-group { display:flex; flex:0 0 auto; flex-flow:row wrap; align-items:center; justify-content:flex-start; gap:3px; min-width:0; }
- #masthead-bar-contents #main-navigation .thovid-top-tab-label { flex:0 0 100%; font-size:10px; line-height:1.2; padding:0 5px 3px; }
- #masthead-bar-contents #main-navigation .thovid-top-tab-divider { flex:0 0 1px; width:1px; align-self:stretch; margin:4px 1px; }
- #masthead-bar-contents #main-navigation .main-tab { flex:0 0 auto; min-width:0; font-size:13px; line-height:1.25; padding:8px 9px; white-space:nowrap; }
- #masthead-bar-contents #masthead-search-form { grid-area:search; display:flex; align-items:stretch; width:100%; min-width:0; max-width:none; flex:initial!important; margin:0; }
- #masthead-bar-contents #masthead-search-form #search-mode { flex:0 0 92px; width:92px; min-width:92px; margin:0; }
- #masthead-bar-contents #masthead-search-form .search-term { flex:1 1 auto; width:1%; min-width:120px; height:40px; }
- #masthead-bar-contents #masthead-search-form #search-sort { flex:0 0 112px; width:112px; max-width:112px; min-width:0; margin:0; }
- #masthead-bar-contents #masthead-search-form .masthead-search-button { flex:0 0 auto; height:40px; padding:0 15px; }
- #masthead-bar-contents .masthead-upload-wrap { grid-area:upload; flex:0 0 auto; min-width:0; }
+/* Responsive ThoVid masthead: preserve full-size tabs and give search its own usable space. */
+#masthead-bar-contents,
+#masthead-bar-contents *{box-sizing:border-box}
+#masthead-bar-contents{
+ display:grid!important;
+ grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr) auto;
+ grid-template-areas:"navigation search upload";
+ align-items:center;gap:10px;width:100%;max-width:100%;min-width:0;overflow:visible
 }
-@media (min-width:651px) and (max-width:1199px) {
- #masthead-bar-contents { display:grid!important; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"navigation navigation" "search upload"; align-items:center; gap:9px 12px; width:100%; overflow:visible; }
- #masthead-bar-contents #main-navigation { grid-area:navigation; display:flex!important; flex-flow:row nowrap; justify-content:flex-start; align-items:center; gap:7px; width:100%; min-width:0; max-width:100%; margin:0; padding:0 0 5px; border-bottom:1px solid #777; overflow-x:auto; }
- #masthead-bar-contents #main-navigation .thovid-top-tab-group { flex:0 0 auto; flex-wrap:wrap; gap:3px; }
- #masthead-bar-contents #main-navigation .thovid-top-tab-label { flex:0 0 100%; font-size:10px; padding:0 4px 2px; }
- #masthead-bar-contents #main-navigation .main-tab { font-size:13px; padding:7px 9px; }
- #masthead-bar-contents #masthead-search-form { grid-area:search; display:flex; width:100%; min-width:0; max-width:none; flex:initial!important; margin:0; }
- #masthead-bar-contents #masthead-search-form #search-mode { flex:0 0 90px; width:90px; min-width:90px; }
- #masthead-bar-contents #masthead-search-form .search-term { flex:1 1 auto; width:1%; min-width:65px; }
- #masthead-bar-contents #masthead-search-form #search-sort { flex:0 0 105px; width:105px; max-width:105px; }
- #masthead-bar-contents .masthead-upload-wrap { grid-area:upload; flex:0 0 auto; }
+#masthead-bar-contents #main-navigation{
+ grid-area:navigation;display:flex!important;flex-flow:row nowrap;align-items:center;justify-content:flex-start;
+ gap:7px;min-width:0;width:100%;max-width:100%;margin:0;padding:0;border:0;overflow-x:auto;overflow-y:hidden;
+ scrollbar-width:thin;overscroll-behavior-x:contain
 }
-@media (max-width:650px) {
- #masthead-bar-contents { display:flex!important; flex-flow:row wrap; align-items:center; gap:8px; overflow:visible; }
- #masthead-bar-contents #main-navigation { order:0; display:flex!important; flex:1 1 100%; width:100%; min-width:0; max-width:100%; margin:0; padding:0 0 5px; border-bottom:1px solid #777; overflow-x:auto; overflow-y:hidden; flex-wrap:nowrap; }
- #masthead-bar-contents #main-navigation .thovid-top-tab-group { flex:0 0 auto; flex-wrap:wrap; }
- #masthead-bar-contents #masthead-search-form { order:1; display:flex; flex:1 1 100%!important; width:100%; min-width:0; max-width:100%; margin:0; }
- #masthead-bar-contents #masthead-search-form #search-mode { flex:0 0 82px; width:82px; min-width:82px; padding:7px 3px; }
- #masthead-bar-contents #masthead-search-form .search-term { flex:1 1 auto; width:1%; min-width:45px; }
- #masthead-bar-contents #masthead-search-form #search-sort { flex:0 0 92px; width:92px; max-width:92px; min-width:0; }
- #masthead-bar-contents #masthead-search-form .masthead-search-button { flex:0 0 auto; padding:0 11px; }
- #masthead-bar-contents .masthead-upload-wrap { order:2; margin-left:auto; }
+#masthead-bar-contents #main-navigation .thovid-top-tab-group{
+ display:flex;flex:0 0 auto;flex-flow:row nowrap;align-items:center;gap:3px;min-width:max-content
 }
+#masthead-bar-contents #main-navigation .thovid-top-tab-label{
+ flex:0 0 auto;font-size:10px;line-height:1.2;letter-spacing:.45px;padding:0 3px;color:#666;white-space:nowrap
+}
+#masthead-bar-contents #main-navigation .thovid-top-tab-divider{
+ flex:0 0 1px;width:1px;align-self:stretch;margin:5px 2px;background:#ccc
+}
+#masthead-bar-contents #main-navigation .main-tab{
+ flex:0 0 auto;min-width:max-content;margin:0;padding:9px 10px;font-size:13px;line-height:1.2;white-space:nowrap
+}
+#masthead-bar-contents #masthead-search-form{
+ grid-area:search;display:flex;align-items:stretch;width:100%;min-width:0;max-width:none;flex:initial!important;margin:0
+}
+#masthead-bar-contents #masthead-search-form #search-mode{flex:0 0 82px;width:82px;min-width:82px;margin:0}
+#masthead-bar-contents #masthead-search-form .search-term{
+ flex:1 1 180px;width:1%;min-width:70px;height:40px;margin:0;padding:8px 10px
+}
+#masthead-bar-contents #masthead-search-form #search-sort{
+ flex:0 1 105px;width:105px;max-width:105px;min-width:75px;margin:0
+}
+#masthead-bar-contents #masthead-search-form .masthead-search-button{
+ flex:0 0 auto;height:40px;margin:0;padding:0 13px;white-space:nowrap
+}
+#masthead-bar-contents .masthead-upload-wrap{grid-area:upload;flex:0 0 auto;min-width:0}
+#masthead-bar-contents .masthead-upload-button{height:40px;padding:0 17px;white-space:nowrap}
+#masthead-bar-contents .masthead-upload-arrow{height:40px}
+@media(min-width:1200px){
+ #masthead-bar-contents{grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr) auto}
+}
+@media(min-width:651px) and (max-width:1199px){
+ #masthead-bar-contents{
+  grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"navigation navigation" "search upload";
+  gap:9px 12px
+ }
+ #masthead-bar-contents #main-navigation{padding:0 0 6px;border-bottom:1px solid #aaa}
+ #masthead-bar-contents #masthead-search-form{width:100%}
+}
+@media(max-width:900px){
+ #masthead-bar-contents #masthead-search-form #search-sort{display:none}
+ #masthead-bar-contents #masthead-search-form .search-term{min-width:0}
+ .home-page-layout{grid-template-columns:190px minmax(0,1fr)!important;gap:12px!important}
+ .home-page-layout>.home-sidebar{display:block!important;grid-column:2!important;min-width:0}
+ .thovid-category-sidebar{width:190px!important;max-width:100%;position:static!important}
+}
+@media(max-width:760px){
+ #masthead-bar-contents{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"navigation navigation" "search upload";gap:8px}
+ #masthead-bar-contents #main-navigation{padding-bottom:6px}
+ #masthead-bar-contents #main-navigation .main-tab{padding:8px 9px;font-size:13px}
+ .home-page-layout{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ .home-page-layout>.home-sidebar{grid-column:1!important}
+ .thovid-category-sidebar{width:100%!important;position:static!important}
+ .thovid-category-sidebar nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #recommendations{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))!important}
+}
+@media(max-width:520px){
+ body{padding:6px}
+ header{gap:7px!important;flex-wrap:wrap}
+ #masthead-bar-contents{grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:8px 0}
+ #masthead-bar-contents #main-navigation{grid-column:1/-1}
+ #masthead-bar-contents #main-navigation .thovid-top-tab-label{font-size:9px;padding:0 2px}
+ #masthead-bar-contents #main-navigation .main-tab{padding:7px 8px;font-size:12px}
+ #masthead-bar-contents #masthead-search-form #search-mode{flex-basis:70px;width:70px;min-width:70px;padding:7px 2px}
+ #masthead-bar-contents #masthead-search-form .masthead-search-button{padding:0 9px}
+ #masthead-bar-contents .masthead-upload-button{height:36px;padding:0 11px}
+ #masthead-bar-contents .masthead-upload-arrow{height:36px}
+}
+html,body{max-width:100%;overflow-x:hidden}
+.home-page-layout,.home-page-layout>*{min-width:0}
 
 /* ThoVid automatic AI moderation monitor */
 .ai-moderation-panel{border:1px solid #ccc;padding:14px;background:#f7f9fc;margin:14px 0}
@@ -2563,7 +2608,7 @@ async function uploadToAvailableServer(form, onProgress) {
     const configuredServers = [...new Set(UPLOAD_SERVERS.map(url => String(url).replace(/\/+$/, "")))];
     const video = form.get("video");
     const fileSize = video && typeof video.size === "number" ? video.size : 0;
-    const timeoutMs = Math.max(5 * 60 * 1000, Math.ceil(fileSize / (512 * 1024) * 1000) + 3 * 60 * 1000);
+    const timeoutMs = Math.max(60 * 60 * 1000, Math.ceil(fileSize / (512 * 1024) * 1000) + 10 * 60 * 1000);
     const uploadId = String(form.get("uploadId") || "");
     let lastError = null;
 
@@ -2686,7 +2731,7 @@ async function uploadToAvailableServer(form, onProgress) {
             // the first host is still encoding it wastes bandwidth and CPU.
             if (requestBodySent && !permanentClientError) {
                 if (onProgress) onProgress(100, server, "checking");
-                const confirmed = await checkCompletedUpload(server, 15 * 60 * 1000);
+                const confirmed = await checkCompletedUpload(server, 60 * 60 * 1000);
                 if (confirmed) {
                     console.log("ThoVid: recovered completed upload from status endpoint:", server);
                     return { data: confirmed, server };
@@ -10658,28 +10703,41 @@ let currentThoVidGameId=null;
 async function gameApi(path, options={}) {
     if(!currentUser) throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
-    const hosts=UPLOAD_SERVERS;
     let lastError=null;
-    for(const host of hosts){
+    for(const host of UPLOAD_SERVERS){
         try{
             const headers={Authorization:"Bearer "+token,...(options.body instanceof FormData?{}:{"Content-Type":"application/json"})};
             const response=await fetch(host+path,{method:options.method||"POST",headers,body:options.body instanceof FormData?options.body:(options.body===undefined?undefined:JSON.stringify(options.body)),cache:"no-store"});
             const data=await response.json().catch(()=>({}));
             if(response.ok&&data.success!==false)return {data,host};
             const error=new Error(data.error||"Game request failed (HTTP "+response.status+").");
-            if([404,405,501].includes(response.status)){lastError=error;continue;}
+            error.status=response.status;
+            // Retry unavailable/outdated hosts and rate limits. A real account,
+            // permission, or validation error should be shown instead of hidden.
+            if([404,405,408,425,429,501].includes(response.status)||response.status>=500){
+                lastError=error;continue;
+            }
             throw error;
-        }catch(error){lastError=error;if(/HTTP 4(?!04|05)/.test(error.message))throw error;}
+        }catch(error){
+            lastError=error;
+            if(error.status&&![404,405,408,425,429,501].includes(error.status)&&error.status<500)throw error;
+            // Browser network/CORS failures and server errors move to the next host.
+        }
     }
-    throw lastError||new Error("ThoVid Games service is unavailable.");
+    throw lastError||new Error("ThoVid Games is unavailable on all configured servers.");
 }
 async function openGames(){
-    await refreshPremiumStatus();
     setMainTab("games-link");
     cleanupDashboard();cleanupVideo();cleanupChannel();cleanupVideos();
     ["auth","app","user-area","channel-view","video-view","mod-view","ban-view","dashboard-view","settings-view","game-player-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
     $("games-view").style.display="block";
-    $("game-upload-box").style.display=isPremium?"block":"none";
+    $("game-upload-box").style.display=(premiumStatusKnown&&isPremium)?"block":"none";
+    // Premium lookup must never block the public Games directory or make it
+    // appear unavailable when the subscription API is asleep or offline.
+    void refreshPremiumStatus().then(()=>{
+        const page=$("games-view"),uploadBox=$("game-upload-box");
+        if(page&&page.style.display!=="none"&&uploadBox)uploadBox.style.display=isPremium?"block":"none";
+    }).catch(error=>console.warn("Games Premium refresh:",error));
     await loadGames();
 }
 async function loadGames(){
@@ -10720,6 +10778,18 @@ async function loadGames(){
         });
     }catch(e){console.error("Games:",e);list.innerHTML='<p class="empty">Could not load games.</p>';showMessage("Could not load games: "+e.message);}
 }
+async function findPlayableGameHost(gameId){
+    const path="/games/"+encodeURIComponent(gameId)+"/play";
+    const checks=UPLOAD_SERVERS.map(async host=>{
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+        try{
+            const response=await fetch(host+path,{method:"HEAD",cache:"no-store",signal:controller.signal});
+            if(!response.ok)throw new Error("HTTP "+response.status);
+            return host;
+        }finally{clearTimeout(timer);}
+    });
+    return await Promise.any(checks);
+}
 async function openGame(id,game){
     if(!id||!game)return;
     currentThoVidGameId=id;
@@ -10727,9 +10797,17 @@ async function openGame(id,game){
     $("game-player-title").textContent=game.title||game.name||"ThoVid Game";
     $("game-player-description").textContent=game.description||"";
     $("game-player-stats").textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
-    const host=UPLOAD_SERVERS[0];
-    if(game.driveFileId){$("game-frame").src=host+"/games/"+encodeURIComponent(id)+"/play";try{await gameApi("/games/"+encodeURIComponent(id)+"/view");}catch(e){console.warn("Game view tracking:",e.message);}}
-    else if(game.url){$("game-frame").src=game.url;}
+    if(game.driveFileId){
+        $("game-frame").src="about:blank";
+        try{
+            const host=await findPlayableGameHost(id);
+            $("game-frame").src=host+"/games/"+encodeURIComponent(id)+"/play";
+        }catch(error){
+            console.error("ThoVid game playback failed on every configured server:",error);
+            showMessage("This game server is currently unavailable. ThoVid checked all configured game servers; please try again shortly.");
+        }
+        try{await gameApi("/games/"+encodeURIComponent(id)+"/view");}catch(e){console.warn("Game view tracking:",e.message);}
+    }else if(game.url){$("game-frame").src=game.url;}
     else {$("game-frame").src="about:blank";showMessage("This game has no playable HTML file.");}
     await loadGameComments(id);
 }
