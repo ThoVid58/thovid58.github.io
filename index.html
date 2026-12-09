@@ -2751,6 +2751,14 @@ function loadThumbnailWithServerFallback(img,video){
 }
 
 const NO_PROFILE="data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#ddd"/><circle cx="40" cy="31" r="14" fill="#999"/><path d="M15 70c3-16 12-24 25-24s22 8 25 24" fill="#999"/></svg>');
+function channelArtworkImageUrl(channel,kind="profile"){
+    if(!channel||typeof channel!=="object")return kind==="profile"?NO_PROFILE:"";
+    const fileId=String(channel[kind==="profile"?"profilePicDriveFileId":"bannerDriveFileId"]||"").trim();
+    if(/^[A-Za-z0-9_-]{10,}$/.test(fileId))return "https://drive.google.com/thumbnail?id="+encodeURIComponent(fileId)+"&sz="+(kind==="profile"?"w512-h512":"w1600-h600");
+    const saved=String(kind==="profile"?(channel.profilePic||channel.profilePicture||channel.avatar||""):(channel.banner||channel.bannerUrl||"")).trim();
+    return saved||(kind==="profile"?NO_PROFILE:"");
+}
+
 
 const firebaseApp=initializeApp(firebaseConfig);
 const auth=getAuth(firebaseApp);
@@ -3697,7 +3705,7 @@ return
 wrap.style.display="inline-block";
 
 const button=$("profile-button");
-const pic=String(channel.profilePic||"").trim();
+const pic=channelArtworkImageUrl(channel,"profile");
 
 if(pic){
 button.classList.remove("no-pic");
@@ -3903,7 +3911,7 @@ async function loadDashboard(){
         if(profilePic){
 
             profilePic.src=
-                channel.profilePic||NO_PROFILE;
+                channelArtworkImageUrl(channel,"profile");
 
             profilePic.onerror=()=>{
                 profilePic.src=NO_PROFILE;
@@ -4870,11 +4878,11 @@ $("settings-channel-description").value =
 
 const settingsPic=$("settings-profile-pic");
 const settingsBanner=$("settings-banner-preview");
-settingsBanner.src=channel.banner||"";
-settingsBanner.style.display=channel.banner?"block":"none";
+settingsBanner.src=channelArtworkImageUrl(channel,"banner");
+settingsBanner.style.display=channelArtworkImageUrl(channel,"banner")?"block":"none";
 settingsBanner.onerror=()=>{settingsBanner.removeAttribute("src");settingsBanner.style.display="none";};
 
-settingsPic.src=channel.profilePic||NO_PROFILE;
+settingsPic.src=channelArtworkImageUrl(channel,"profile");
 
 settingsPic.onerror=()=>{
 settingsPic.src=NO_PROFILE
@@ -8198,7 +8206,7 @@ const pic=$("video-channel-pic");
 const name=$("video-channel-name");
 const owner=$("video-channel-owner");
 
-pic.src=c.profilePic||NO_PROFILE;
+pic.src=channelArtworkImageUrl(c,"profile");
 pic.onerror=()=>pic.src=NO_PROFILE;
 
 
@@ -9803,8 +9811,8 @@ if(channel){
 void applyChannelPremiumRing(img,{ownerId:c.uid});
 user.textContent=channel.name||"Unnamed Channel";
 
-if(channel.profilePic){
-img.src=channel.profilePic
+if(channelArtworkImageUrl(channel,"profile")){
+img.src=channelArtworkImageUrl(channel,"profile")
 }
 
 const open=()=>{
@@ -9871,8 +9879,8 @@ if(channel){
 void applyChannelPremiumRing(ri,{ownerId:r.uid});
 ru.textContent=channel.name||"Unnamed Channel";
 
-if(channel.profilePic){
-ri.src=channel.profilePic
+if(channelArtworkImageUrl(channel,"profile")){
+ri.src=channelArtworkImageUrl(channel,"profile")
 }
 
 const open=()=>{
@@ -10240,12 +10248,12 @@ name.textContent=c.name||"Unnamed Channel";
 $("channel-username").textContent=c.username?"@"+c.username:"";
 likes.textContent=Number(c.likes||0);
 
-pic.src=c.profilePic||NO_PROFILE;
+pic.src=channelArtworkImageUrl(c,"profile");
 pic.onerror=()=>pic.src=NO_PROFILE;
 const channelBannerEl=$("channel-banner");
 if(channelBannerEl){
-    channelBannerEl.src=c.banner||"";
-    channelBannerEl.style.display=c.banner?"block":"none";
+    channelBannerEl.src=channelArtworkImageUrl(c,"banner");
+    channelBannerEl.style.display=channelArtworkImageUrl(c,"banner")?"block":"none";
     channelBannerEl.onerror=()=>{channelBannerEl.removeAttribute("src");channelBannerEl.style.display="none";};
 }
 
@@ -10924,7 +10932,7 @@ if(!terms.every(term=>hay.includes(term)))continue;
 found=true;
 const row=document.createElement("div");row.className="channel";row.style.cursor="pointer";
 const head=document.createElement("div");head.style.display="flex";head.style.alignItems="center";head.style.gap="10px";
-const pic=document.createElement("img");pic.className="video-channel-pic";pic.src=c.profilePic||NO_PROFILE;pic.alt="";
+const pic=document.createElement("img");pic.className="video-channel-pic";pic.src=channelArtworkImageUrl(c,"profile");pic.alt="";
 pic.onerror=()=>{pic.src=NO_PROFILE};
 const info=document.createElement("div");
 const name=document.createElement("strong");name.textContent=c.name||"Unnamed channel";
@@ -10994,7 +11002,7 @@ const hay=[c.name,c.username,c.description].join(" ").toLocaleLowerCase();
 if(!terms.every(t=>hay.includes(t)))continue;
 count++;
 const row=document.createElement("div");row.className="channel";row.style.cursor="pointer";
-const pic=document.createElement("img");pic.className="directory-profile";pic.src=c.profilePic||NO_PROFILE;pic.alt=(c.name||"Channel")+" profile picture";
+const pic=document.createElement("img");pic.className="directory-profile";pic.src=channelArtworkImageUrl(c,"profile");pic.alt=(c.name||"Channel")+" profile picture";
 void applyChannelPremiumRing(pic,c);
 pic.onerror=()=>{if(pic.src!==NO_PROFILE)pic.src=NO_PROFILE};
 const details=document.createElement("div");details.className="directory-details";
@@ -11500,7 +11508,7 @@ let thovidForumGroup=null,thovidForumUnsub=null;
 function thovidForumName(){return currentUser?.displayName||currentUser?.email?.split("@")[0]||"ThoVid user";}
 async function thovidForumProfile(){
  let name=thovidForumName(),avatar="";
- if(currentChannelId){try{const snap=await get(ref(db,"channels/"+currentChannelId));const c=snap.val()||{};name=String(c.name||c.username||name);avatar=String(c.profilePic||"");}catch(e){console.warn("Forum profile lookup:",e);}}
+ if(currentChannelId){try{const snap=await get(ref(db,"channels/"+currentChannelId));const c=snap.val()||{};name=String(c.name||c.username||name);avatar=channelArtworkImageUrl(c,"profile");}catch(e){console.warn("Forum profile lookup:",e);}}
  if(name.includes("@"))name="ThoVid user";
  return {name,avatar};
 }
@@ -12397,9 +12405,9 @@ $("studio-profile-name").value=channel.name||"";
 $("studio-profile-username").value=channel.username||"";
 $("studio-profile-description").value=channel.description||"";
 const studioProfilePreview=$("studio-profile-picture-preview");
-if(studioProfilePreview){studioProfilePreview.src=channel.profilePic||NO_PROFILE;studioProfilePreview.onerror=()=>{studioProfilePreview.src=NO_PROFILE;};}
+if(studioProfilePreview){studioProfilePreview.src=channelArtworkImageUrl(channel,"profile");studioProfilePreview.onerror=()=>{studioProfilePreview.src=NO_PROFILE;};}
 const studioBannerPreview=$("studio-profile-banner-preview-image");
-if(studioBannerPreview&&channel.banner){studioBannerPreview.src=channel.banner;$("studio-profile-banner-preview").style.display="block";}
+if(studioBannerPreview&&channelArtworkImageUrl(channel,"banner")){studioBannerPreview.src=channelArtworkImageUrl(channel,"banner");$("studio-profile-banner-preview").style.display="block";}
 else if($("studio-profile-banner-preview"))$("studio-profile-banner-preview").style.display="none";
 if($("studio-profile-picture-file"))$("studio-profile-picture-file").value="";
 if($("studio-profile-banner-file"))$("studio-profile-banner-file").value="";
@@ -14078,7 +14086,7 @@ Ko-fi
    ids.forEach(id=>{
     const channel=channels[id]||{},follow=follows[id][user.uid]||{};
     const row=document.createElement("div");row.className="thovid-subscription-channel";row.style.cssText="display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;border:1px solid #ddd;background:#fff;flex-wrap:wrap";
-    const img=document.createElement("img");img.alt="";img.src=channel.profilePic||channel.profilePicture||channel.avatar||"";img.style.cssText="width:54px;height:54px;border-radius:50%;object-fit:cover;background:#ddd";img.onerror=()=>{img.style.visibility="hidden"};
+    const img=document.createElement("img");img.alt="";img.src=channelArtworkImageUrl(channel,"profile");img.style.cssText="width:54px;height:54px;border-radius:50%;object-fit:cover;background:#ddd";img.onerror=()=>{img.style.visibility="hidden"};
     const info=document.createElement("div");info.style.cssText="flex:1;min-width:150px";
     const link=document.createElement("a");link.href="/channel="+encodeURIComponent(id);link.textContent=channel.name||channel.channelName||"ThoVid Channel";link.style.cssText="display:block;font-weight:bold;color:inherit;text-decoration:none";
     link.addEventListener("click",async event=>{event.preventDefault();returnToSubscriptions=true;setPageUrl(link.getAttribute("href"));try{hidePages();await window.thovidPageData.openChannel(id)}catch(e){showMessage("Could not open channel: "+e.message)}});
