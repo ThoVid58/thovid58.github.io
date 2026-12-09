@@ -2333,8 +2333,16 @@ Warnings do not ban or remove a video.
 <div class="studio-section"><h2>Channel Profile</h2>
 <label for="studio-profile-name">Channel name</label><br><input id="studio-profile-name" maxlength="50" style="width:100%;max-width:500px"><br>
 <label for="studio-profile-username">Username</label><br><input id="studio-profile-username" maxlength="30" placeholder="username" style="width:100%;max-width:500px"><br>
-<label for="studio-profile-picture">Profile picture URL</label><br><input id="studio-profile-picture" type="url" style="width:100%;max-width:500px"><br>
-<label for="studio-profile-banner">Channel banner image URL</label><br><input id="studio-profile-banner" type="text" placeholder="Paste an https:// image URL or upload below" style="width:100%;max-width:500px"><br><label for="studio-profile-banner-file">Or upload a banner image</label><br><input id="studio-profile-banner-file" type="file" accept="image/*" style="width:100%;max-width:500px"><div id="studio-profile-banner-preview" style="display:none;margin:8px 0;max-width:600px"><img id="studio-profile-banner-preview-image" alt="Banner preview" style="display:block;width:100%;max-height:150px;object-fit:cover;border:1px solid #ccc"></div><br>
+<h3>Profile picture</h3><img id="studio-profile-picture-preview" src="" alt="Current profile picture" style="width:84px;height:84px;object-fit:cover;border-radius:50%;border:1px solid #ccc">
+<br><input id="studio-profile-picture-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif" style="margin:8px 0">
+<p style="font-size:12px;color:#666">Upload JPG, PNG, GIF, WebP, or AVIF. Maximum 10 MB. Animated GIF profile pictures require Premium.</p>
+<button id="studio-profile-picture-upload" type="button">Upload Profile Picture</button>
+<h3 style="margin-top:22px">Channel banner</h3>
+<div id="studio-profile-banner-preview" style="display:none;margin:8px 0;max-width:600px"><img id="studio-profile-banner-preview-image" alt="Current channel banner" style="display:block;width:100%;max-height:170px;object-fit:cover;border:1px solid #ccc"></div>
+<input id="studio-profile-banner-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif" style="margin:8px 0">
+<p style="font-size:12px;color:#666">Upload JPG, PNG, GIF, WebP, or AVIF. Maximum 10 MB.</p>
+<button id="studio-profile-banner-upload" type="button">Upload Channel Banner</button>
+<hr style="margin:18px 0">
 <label for="studio-profile-description">Channel description</label><br><textarea id="studio-profile-description" maxlength="5000" rows="5" style="width:100%;max-width:600px"></textarea><br>
 <button id="studio-profile-save" type="button">Save Channel Profile</button>
 </div></div>
@@ -10446,7 +10454,7 @@ void loadProfileButton();
 
 }
 
-async function uploadChannelArtwork(kind,fileInputId,buttonId){
+async function uploadChannelArtwork(kind,fileInputId,buttonId,previewId){
     if(!currentUser||!currentChannelId)return showMessage("You don't have a channel.");
     const input=$(fileInputId),file=input?.files?.[0],button=$(buttonId);
     if(!file)return showMessage("Choose an image file first.");
@@ -10467,13 +10475,18 @@ async function uploadChannelArtwork(kind,fileInputId,buttonId){
     try{
         const result=await gameApi("/profile/upload-artwork",{body:form});
         if(kind==="profile"){
-            $("settings-profile-pic").src=result.data.url;
-            $("settings-profile-pic").onerror=()=>{$("settings-profile-pic").src=NO_PROFILE;};
+            const settingsPreview=$("settings-profile-pic");
+            if(settingsPreview){settingsPreview.src=result.data.url;settingsPreview.onerror=()=>{settingsPreview.src=NO_PROFILE;};}
+            const studioPreview=$("studio-profile-picture-preview");
+            if(studioPreview){studioPreview.src=result.data.url;studioPreview.onerror=()=>{studioPreview.src=NO_PROFILE;};}
             await loadProfileButton();
         }else{
-            const preview=$("settings-banner-preview");
-            preview.src=result.data.url;
-            preview.style.display="block";
+            ["settings-banner-preview","studio-profile-banner-preview"].forEach(id=>{
+                const preview=$(id);
+                if(preview){preview.src=result.data.url;preview.style.display="block";}
+            });
+            const studioImage=$("studio-profile-banner-preview-image");
+            if(studioImage)studioImage.src=result.data.url;
         }
         input.value="";
         showMessage((kind==="profile"?"Profile picture":"Channel banner")+" uploaded to Google Drive as "+result.data.fileName+".");
@@ -10487,6 +10500,8 @@ async function uploadChannelArtwork(kind,fileInputId,buttonId){
 }
 $("save-profile-pic")?.addEventListener("click",()=>uploadChannelArtwork("profile","settings-profile-pic-file","save-profile-pic"));
 $("save-channel-banner")?.addEventListener("click",()=>uploadChannelArtwork("banner","settings-banner-file","save-channel-banner"));
+$("studio-profile-picture-upload")?.addEventListener("click",()=>uploadChannelArtwork("profile","studio-profile-picture-file","studio-profile-picture-upload"));
+$("studio-profile-banner-upload")?.addEventListener("click",()=>uploadChannelArtwork("banner","studio-profile-banner-file","studio-profile-banner-upload"));
 
 function isGameAdmin(){
 return normalizeEmail(currentUser?.email)===ADMIN_EMAIL
@@ -11803,10 +11818,7 @@ $("studio-profile-save")?.addEventListener("click",async()=>{
     if(!currentUser||!currentChannelId)return showMessage("You must have a channel.");
     const name=$("studio-profile-name").value.trim();
     const username=$("studio-profile-username").value.trim().replace(/^@+/,"").toLowerCase();
-    const profilePic=$("studio-profile-picture").value.trim();
     const description=$("studio-profile-description").value.trim();
-    const bannerUrl=$("studio-profile-banner")?.value.trim()||"";
-    if(bannerUrl&&!(/^https:\/\//i.test(bannerUrl)||/^data:image\/jpeg;base64,/i.test(bannerUrl)))return showMessage("Use an https:// image URL or choose an image file.");
     if(!name||name.length>50)return showMessage("Enter a channel name of 1–50 characters.");
     if(!/^[a-z0-9_]{3,30}$/.test(username))return showMessage("Username must be 3–30 characters using letters, numbers, or underscores.");
     if(description.length>5000)return showMessage("Description is too long.");
@@ -11814,13 +11826,10 @@ $("studio-profile-save")?.addEventListener("click",async()=>{
         const allChannelsSnap=await get(ref(db,"channels"));
         const usernameTaken=Object.entries(allChannelsSnap.val()||{}).some(([id,c])=>id!==currentChannelId&&String(c?.username||"").toLowerCase()===username);
         if(usernameTaken)return showMessage("That username is already taken. Choose another one.");
-        await update(ref(db,"channels/"+currentChannelId),{name,username,profilePic,description,bannerUrl});
-        const savedBannerSnap=await get(ref(db,"channels/"+currentChannelId+"/bannerUrl"));
-        if(String(savedBannerSnap.val()||"")!==bannerUrl)throw new Error("The banner was not confirmed as saved. Check your Firebase channel write rules and try again.");
+        await update(ref(db,"channels/"+currentChannelId),{name,username,description});
         await update(ref(db,"users/"+currentUser.uid),{channelName:name,channelUsername:username});
         await loadProfileButton();
-        if(bannerPreviewImage&&bannerUrl){bannerPreviewImage.src=bannerUrl;if(bannerPreview)bannerPreview.style.display="block"}
-        showMessage("Channel profile updated. Banner save confirmed.");
+        showMessage("Channel name, username, and description saved. Profile picture and banner are managed with the upload buttons above.");
     }catch(e){showMessage("Could not save channel profile: "+e.message);}
 });
 
@@ -12386,10 +12395,13 @@ if(!channelSnap.exists())return;
 const channel=channelSnap.val()||{};
 $("studio-profile-name").value=channel.name||"";
 $("studio-profile-username").value=channel.username||"";
-$("studio-profile-picture").value=channel.profilePic||"";
 $("studio-profile-description").value=channel.description||"";
-if($("studio-profile-banner"))$("studio-profile-banner").value=channel.bannerUrl||"";
-if($("studio-profile-banner-preview-image")&&channel.bannerUrl){$("studio-profile-banner-preview-image").src=channel.bannerUrl;$("studio-profile-banner-preview").style.display="block"}else if($("studio-profile-banner-preview"))$("studio-profile-banner-preview").style.display="none";
+const studioProfilePreview=$("studio-profile-picture-preview");
+if(studioProfilePreview){studioProfilePreview.src=channel.profilePic||NO_PROFILE;studioProfilePreview.onerror=()=>{studioProfilePreview.src=NO_PROFILE;};}
+const studioBannerPreview=$("studio-profile-banner-preview-image");
+if(studioBannerPreview&&channel.banner){studioBannerPreview.src=channel.banner;$("studio-profile-banner-preview").style.display="block";}
+else if($("studio-profile-banner-preview"))$("studio-profile-banner-preview").style.display="none";
+if($("studio-profile-picture-file"))$("studio-profile-picture-file").value="";
 if($("studio-profile-banner-file"))$("studio-profile-banner-file").value="";
 
 const likes=Number(channel.likes||0);
