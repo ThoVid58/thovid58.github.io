@@ -8944,6 +8944,10 @@ rememberVideoForRecommendations(video,key);
 cleanupVideo();
 
 closeProfileMenu();
+// Category/Explore is a fixed overlay above the video player. Hide it before
+// showing the player, otherwise the URL changes but the video stays covered.
+const explorePage=$("explore-view");
+if(explorePage)explorePage.style.display="none";
 $("app").style.display="none";
 $("channel-view").style.display="none";
 $("video-view").style.display="block";
