@@ -2608,7 +2608,7 @@ async function uploadToAvailableServer(form, onProgress) {
     const configuredServers = [...new Set(UPLOAD_SERVERS.map(url => String(url).replace(/\/+$/, "")))];
     const video = form.get("video");
     const fileSize = video && typeof video.size === "number" ? video.size : 0;
-    const timeoutMs = Math.max(60 * 60 * 1000, Math.ceil(fileSize / (512 * 1024) * 1000) + 10 * 60 * 1000);
+    const timeoutMs = 0; // No browser-side deadline: large uploads must not be aborted while the server is saving them.
     const uploadId = String(form.get("uploadId") || "");
     let lastError = null;
 
@@ -13478,7 +13478,7 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
  // Prefer WebM with Opus so microphone and desktop audio are encoded with the video.
  const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
  thovidRecordedChunks=[];
- const recorderOptions={videoBitsPerSecond:1800000,audioBitsPerSecond:128000};if(mime)recorderOptions.mimeType=mime;
+ const recorderOptions={videoBitsPerSecond:2000000,audioBitsPerSecond:160000};if(mime)recorderOptions.mimeType=mime;
  thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
  thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};
  thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);
@@ -13500,7 +13500,7 @@ async function thovidSaveRecording(){const recorder=thovidRecorder;thovidRecorde
  const c=document.createElement("canvas");c.width=640;c.height=360;c.getContext("2d").drawImage(vid,0,0,640,360);
  const thumbBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));if(!thumbBlob)throw new Error("Cannot create thumbnail");
  const liveExtension=/mp4/i.test(blob.type)?"mp4":"webm";const videoFile=new File([blob],"thovid-live."+liveExtension,{type:blob.type||"video/webm"}),thumbFile=new File([thumbBlob],"thovid-live-thumbnail.jpg",{type:"image/jpeg"});const form=new FormData();form.append("video",videoFile,videoFile.name);form.append("name",videoFile.name);form.append("thumbnail",thumbFile,thumbFile.name);form.append("thumbnailName",thumbFile.name);form.append("uploadId",crypto.randomUUID?.()||String(Date.now()));
- const result=await uploadToAvailableServer(form,(percent,server,stage)=>{thovid$("live-upload-progress-bar").style.width=Math.round(percent)+"%";const host=server?new URL(server).hostname:"server";thovid$("live-upload-text").textContent=stage==="processing"?"Recording sent to "+host+"; converting and saving on server...":stage==="checking"?"Checking whether "+host+" finished saving the recording...":stage==="complete"?"Recording saved successfully.":"Uploading recording to "+host+": "+Math.round(percent)+"%";});const data=result.data,serverBase=result.server.replace(/\/$/,""),fileId=data.fileId||"";if(!fileId&&!data.downloadUrl)throw new Error("No playable video URL returned.");
+ const result=await uploadToAvailableServer(form,(percent,server,stage)=>{thovid$("live-upload-progress-bar").style.width=Math.round(percent)+"%";const host=server?new URL(server).hostname:"server";thovid$("live-upload-text").textContent=stage==="processing"?"Recording received by "+host+"; saving without unnecessary re-encoding...":stage==="checking"?"Checking whether "+host+" finished saving the recording...":stage==="complete"?"Recording saved successfully.":"Uploading recording to "+host+": "+Math.round(percent)+"%";});const data=result.data,serverBase=result.server.replace(/\/$/,""),fileId=data.fileId||"";if(!fileId&&!data.downloadUrl)throw new Error("No playable video URL returned.");
  const videoRef=push(ref(db,"videos"));await set(videoRef,{title:thovidLiveTitle||"Live stream",description:thovidLiveDescription||"Recorded live stream",thumbnail:thovidThumbnail||data.thumbnailPreviewUrl||"",thumbnailFileId:thovidThumbnail?"":data.thumbnailFileId||"",videoUrl:fileId?serverBase+"/stream/"+encodeURIComponent(fileId):data.downloadUrl,serverBase,driveFileId:fileId,driveUrl:data.driveUrl||"",previewUrl:data.previewUrl||"",premiumOnly:false,views:0,likes:0,dislikes:0,likedBy:{},dislikedBy:{},channelId:currentChannelId,ownerId:currentUser.uid,ownerEmail:currentUser.email||"",uploaded:new Date().toISOString(),publishedAt:Date.now(),scheduledAt:null,liveStream:true,liveStartedAt:thovidLiveStartedAt,endedAt:Date.now(),liveDurationMs:Math.max(0,Date.now()-thovidLiveStartedAt),sourceMode:thovidLiveMode});
  void thovidAiWakeAfterUpload();
  thovidStatus("Stream ended. Your recording is ready on ThoVid.");thovid$("live-upload-progress-bar").style.width="100%";thovid$("live-upload-text").textContent="Recording uploaded successfully.";
