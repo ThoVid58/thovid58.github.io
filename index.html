@@ -3148,6 +3148,7 @@ async function createNotification(recipientUid, notification) {
             channelId: notification.channelId || "",
             forumGroup: notification.forumGroup || "",
             postId: notification.postId || "",
+            collaboratorChannelId: notification.collaboratorChannelId || "",
 
             senderUid: currentUser?.uid || "",
             senderChannelId: currentChannelId || "",
@@ -5004,9 +5005,9 @@ if(!name){
 return showMessage("Enter a channel name.")
 }
 
-if(name.length>50){
+if(name.length>60){
 return showMessage(
-"Channel name must be 50 characters or less."
+"Channel name must be 60 characters or less."
 )
 }
 
@@ -6642,6 +6643,7 @@ m.textContent="Choose a name for your channel.";
 
 const input=document.createElement("input");
 input.placeholder="Channel name";
+input.maxLength=60;
 
 const bs=document.createElement("div");
 bs.className="site-box-buttons";
@@ -6661,6 +6663,7 @@ if(!name){
 m.textContent="Enter a channel name.";
 return
 }
+if(name.length>60){m.textContent="Channel names must be 60 characters or less.";return}
 
 create.disabled=true;
 cancel.disabled=true;
@@ -7226,7 +7229,8 @@ uploadedDate.textContent=v.liveStream
 
 const channel=document.createElement("span");
 channel.className="channel-link";
-channel.textContent="Channel";
+channel.textContent=String(v.channelName||"Channel");
+if(v.channelId){void get(ref(db,"channels/"+v.channelId+"/name")).then(snap=>{if(snap.exists()&&channel.isConnected)channel.textContent=String(snap.val()||v.channelName||"Channel")}).catch(()=>{});}
 
 channel.onclick=e=>{
 e.stopPropagation();
@@ -7241,6 +7245,16 @@ showMessage("This video has no channel.")
 
 
 meta.appendChild(channel);
+(Array.isArray(v.collaboratorChannelIds)?v.collaboratorChannelIds:[]).forEach(collaboratorId=>{
+ if(!collaboratorId||collaboratorId===v.channelId)return;
+ const collaboratorLink=document.createElement("span");
+ collaboratorLink.className="channel-link";
+ collaboratorLink.textContent="Collaborator";
+ collaboratorLink.style.marginLeft="7px";
+ collaboratorLink.onclick=e=>{e.stopPropagation();stopVideoPlayback();openChannel(collaboratorId)};
+ void get(ref(db,"channels/"+collaboratorId+"/name")).then(snap=>{if(snap.exists()&&collaboratorLink.isConnected)collaboratorLink.textContent=String(snap.val()||"Collaborator")}).catch(()=>{});
+ meta.appendChild(collaboratorLink);
+});
 info.append(title,meta,uploadedDate);
 div.append(img,info);
 
@@ -7549,6 +7563,21 @@ playlistLabel.style.margin="10px 0 3px";
 const playlistHelp=document.createElement("div");
 playlistHelp.className="playlist-meta";
 playlistHelp.textContent="Choose one or more playlists for this video.";
+
+const collaborationLabel=document.createElement("strong");
+collaborationLabel.textContent="Collaborate with a channel (optional)";
+collaborationLabel.style.display="block";
+collaborationLabel.style.margin="10px 0 3px";
+const collaborationSelect=document.createElement("select");
+collaborationSelect.style.display="block";
+collaborationSelect.style.width="100%";
+collaborationSelect.innerHTML='<option value="">No collaboration</option>';
+const collaborationHelp=document.createElement("small");
+collaborationHelp.textContent="The other channel must accept the invitation in Notifications before it appears as a collaborator.";
+collaborationHelp.style.display="block";
+collaborationHelp.style.color="#666";
+collaborationHelp.style.marginBottom="8px";
+void (async()=>{try{const snap=await get(ref(db,"channels"));const channels=snap.val()||{};Object.entries(channels).forEach(([id,c])=>{if(!id||!c||id===currentChannelId||c.ownerId===currentUser?.uid||channelIsUnavailable(c))return;const option=document.createElement("option");option.value=id;option.textContent=String(c.name||"Unnamed Channel").slice(0,60);collaborationSelect.appendChild(option)});}catch(e){console.warn("Could not load collaboration channels:",e);collaborationHelp.textContent="Could not load channels. You can publish without a collaborator.";}})();
 const uploadPlaylistChoices=document.createElement("div");
 uploadPlaylistChoices.id="upload-playlist-choices";
 uploadPlaylistChoices.style.border="1px solid #ddd";
@@ -7833,8 +7862,21 @@ if(data.mimeType!=="video/mp4"||!/\.mp4$/i.test(String(data.name||""))){
     throw new Error("The server did not confirm that this upload was converted to MP4. The video details were not published.");
 }
 
+const publishingChannelSnap=await get(ref(db,"channels/"+currentChannelId));
+const publishingChannel=publishingChannelSnap.val()||{};
+const selectedCollaboratorId=String(collaborationSelect.value||"").trim();
+let collaborationInvite=null;
+if(selectedCollaboratorId){
+ const collaboratorSnap=await get(ref(db,"channels/"+selectedCollaboratorId));
+ if(!collaboratorSnap.exists())throw new Error("The selected collaboration channel no longer exists.");
+ const collaborator=collaboratorSnap.val()||{};
+ if(!collaborator.ownerId||collaborator.ownerId===currentUser.uid)throw new Error("Choose another creator’s channel.");
+ collaborationInvite={channelId:selectedCollaboratorId,channelName:String(collaborator.name||"Unnamed Channel"),ownerId:collaborator.ownerId,invitedUid:collaborator.ownerId,status:"pending",invitedAt:Date.now()};
+}
+
 const videoRecord={
  title:t,
+ channelName:String(publishingChannel.name||"Unnamed Channel"),
  thumbnail:thumbnailUrl,
  thumbnailFileId:thumbnailFileId,
  videoUrl:playableUrl,
@@ -7859,6 +7901,8 @@ const videoRecord={
  likedBy:{},
  dislikedBy:{},
  channelId:currentChannelId,
+ collaboratorChannelIds:[],
+ collaborationInvites:collaborationInvite?{[selectedCollaboratorId]:collaborationInvite}:{},
  ownerId:currentUser.uid,
  ownerEmail:currentUser.email||"",
  uploaded:new Date().toISOString(),
@@ -7880,6 +7924,16 @@ try{
 }finally{clearTimeout(saveTimer);}
 
 progressText.textContent="Video details saved. Finishing publication...";
+if(collaborationInvite){
+    void createNotification(collaborationInvite.invitedUid,{
+        title:"Video collaboration invitation",
+        message:String(publishingChannel.name||"A creator")+" invited your channel to collaborate on “"+t+"”. Accept to show the video on both channels.",
+        type:"collaboration_invite",
+        videoId:r.key,
+        channelId:currentChannelId,
+        collaboratorChannelId:selectedCollaboratorId
+    });
+}
 
 const selectedPlaylistIds=Array.from(uploadPlaylistChoices.querySelectorAll(".upload-playlist-choice:checked")).map(input=>input.value);
 if(selectedPlaylistIds.length){
@@ -9241,6 +9295,7 @@ if(token!==videoPageToken)return;
 })();
 
 loadVideoChannel(video.channelId,token);
+void renderVideoCollaborationChannels(video,token);
 if(video.madeForKids||video.commentsDisabled){
     comments.innerHTML='<h2>Comments</h2><p class="empty">Comments are turned off for this video.</p>';
 }else{
@@ -10428,7 +10483,7 @@ const keys=Object.keys(videos)
 const v=videos[k];
 
 return v&&
-v.channelId===channelId&&
+(v.channelId===channelId||(Array.isArray(v.collaboratorChannelIds)&&v.collaboratorChannelIds.includes(channelId)))&&
 (isChannelOwner||!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))&&
 !(safeSearch&&videoHasModerationWarning(v))&&
 !v.terminated&&
@@ -14833,5 +14888,160 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 }
 </style>
 
+<script>
+
+/* THOVID_COLLABORATIONS_AND_CHANNEL_NAMES_V1 */
+(function(){
+ "use strict";
+ const nameCache=new Map();
+ async function getChannel(id){
+  if(!id)return null;
+  if(nameCache.has(id))return nameCache.get(id);
+  const snap=await get(ref(db,"channels/"+id));
+  const value=snap.exists()?snap.val():null;
+  nameCache.set(id,value);
+  return value;
+ }
+ async function setFollowState(id,followButton,bellButton){
+  if(!currentUser){followButton.textContent="Follow";bellButton.disabled=true;return}
+  const snap=await get(ref(db,"channelLikes/"+id+"/"+currentUser.uid));
+  const data=snap.val();
+  followButton.textContent=snap.exists()?"Following":"Follow";
+  bellButton.disabled=!snap.exists();
+  bellButton.textContent=snap.exists()&&data?.notificationsEnabled===false?"Notifications off":"Notifications on";
+ }
+ async function addFollowControls(host,id){
+  if(!host||!id||host.querySelector('[data-thovid-follow="'+id+'"]'))return;
+  const channel=await getChannel(id);
+  if(!channel||channelIsUnavailable(channel))return;
+  const owner=channel.ownerId===currentUser?.uid;
+  const controls=document.createElement("div");
+  controls.style.cssText="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-left:auto";
+  const follow=document.createElement("button");
+  follow.type="button";follow.dataset.thovidFollow=id;follow.textContent="Follow";
+  const bell=document.createElement("button");
+  bell.type="button";bell.textContent="Notifications on";
+  if(owner||!currentUser){follow.style.display="none";bell.style.display="none"}
+  follow.onclick=async e=>{
+   e.stopPropagation();if(!currentUser)return showMessage("Log in to follow channels.");
+   try{const r=ref(db,"channelLikes/"+id+"/"+currentUser.uid),snap=await get(r);
+    if(snap.exists())await remove(r);else await set(r,{followedAt:Date.now(),notificationsEnabled:true});
+    await setFollowState(id,follow,bell);
+   }catch(error){showMessage("Could not update your follow: "+error.message)}
+  };
+  bell.onclick=async e=>{
+   e.stopPropagation();if(!currentUser)return showMessage("Log in to manage channel notifications.");
+   try{const r=ref(db,"channelLikes/"+id+"/"+currentUser.uid),snap=await get(r);
+    if(!snap.exists())return showMessage("Follow this channel before changing notifications.");
+    const data=snap.val()||{},enabled=data.notificationsEnabled!==false;
+    await update(r,{notificationsEnabled:!enabled});
+    await setFollowState(id,follow,bell);
+   }catch(error){showMessage("Could not update notifications: "+error.message)}
+  };
+  controls.append(follow,bell);host.appendChild(controls);
+  await setFollowState(id,follow,bell);
+ }
+ window.renderVideoCollaborationChannels=async function(video,token){
+  const primary=document.getElementById("video-channel-card");
+  if(!primary||token!==videoPageToken)return;
+  await addFollowControls(primary,video.channelId);
+  const ids=(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]).filter(id=>id&&id!==video.channelId);
+  for(const id of ids){
+   if(token!==videoPageToken)return;
+   const channel=await getChannel(id);
+   if(!channel||channelIsUnavailable(channel))continue;
+   const card=document.createElement("div");
+   card.className="video-channel-card thovid-collaborator-channel-card";
+   card.style.cssText="display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px;border:1px solid #ddd;background:#fff;cursor:pointer";
+   const pic=document.createElement("img");pic.className="video-channel-pic";pic.src=channelArtworkImageUrl(channel,"profile");pic.onerror=()=>pic.src=NO_PROFILE;
+   const info=document.createElement("div");info.style.cssText="min-width:0;cursor:pointer";
+   const name=document.createElement("div");name.className="video-channel-name";name.textContent=channel.name||"Unnamed Channel";
+   const label=document.createElement("small");label.textContent="Collaborator";
+   info.append(name,label);
+   info.onclick=()=>{stopVideoPlayback();openChannel(id)};
+   card.append(pic,info);
+   card.onclick=()=>{stopVideoPlayback();openChannel(id)};
+   $("video-content")?.insertBefore(card,$("video-content").querySelector(".video-actions"));
+   await addFollowControls(card,id);
+  }
+ };
+ window.thovidRespondToCollaboration=async function(uid,notificationId,n,accept){
+  if(!currentUser||currentUser.uid!==uid)return showMessage("Sign in to accept this invitation.");
+  const videoId=String(n.videoId||""),channelId=String(n.collaboratorChannelId||"");
+  if(!videoId||!channelId)return showMessage("This collaboration invitation is incomplete.");
+  const videoRef=ref(db,"videos/"+videoId);
+  try{
+   const [videoSnap,channelSnap]=await Promise.all([get(videoRef),get(ref(db,"channels/"+channelId))]);
+   if(!videoSnap.exists()||!channelSnap.exists())throw new Error("The video or invited channel no longer exists.");
+   const video=videoSnap.val()||{},channel=channelSnap.val()||{};
+   const invite=video.collaborationInvites?.[channelId];
+   if(!invite||invite.invitedUid!==currentUser.uid||channel.ownerId!==currentUser.uid)throw new Error("This invitation is not assigned to your channel.");
+   if(invite.status!=="pending")throw new Error("This invitation has already been answered.");
+   if(accept){
+    const collaborators=[...new Set([...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]),channelId])];
+    await update(videoRef,{"collaborationInvites/"+channelId+"/status":"accepted","collaborationInvites/"+channelId+"/acceptedAt":Date.now(),collaboratorChannelIds:collaborators});
+    await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse: "accepted"});
+    const fresh=(await get(videoRef)).val()||video;
+    if(typeof notifyChannelSubscribers==="function")void notifyChannelSubscribers(fresh,videoId);
+    showMessage("Collaboration accepted. The video now appears on both channels.");
+   }else{
+    await update(videoRef,{"collaborationInvites/"+channelId+"/status":"declined","collaborationInvites/"+channelId+"/declinedAt":Date.now()});
+    await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse:"declined"});
+    showMessage("Collaboration invitation declined.");
+   }
+  }catch(error){showMessage("Could not respond to collaboration: "+error.message)}
+ };
+ const originalNotify=notifyChannelSubscribers;
+ notifyChannelSubscribers=async function(video,videoId){
+  if(!video)return;
+  const channelIds=[...new Set([video.channelId,...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[])].filter(Boolean))];
+  for(const channelId of channelIds){
+   try{
+    const followers=(await get(ref(db,"channelLikes/"+channelId))).val()||{};
+    for(const uid of Object.keys(followers)){
+     if(uid===currentUser?.uid)continue;
+     const pref=followers[uid]||{};
+     if(pref.notificationsEnabled===false)continue;
+     const channel=await getChannel(channelId);
+     await createNotification(uid,{title:"New video posted",message:(video.title||"A creator")+" is now available on "+String(channel?.name||"a followed channel")+".",type:"new_video",videoId,channelId});
+    }
+   }catch(error){console.warn("Collaboration subscriber notification:",error)}
+  }
+ };
+ const originalStartNotifications=startNotifications;
+ startNotifications=function(uid){
+  originalStartNotifications(uid);
+  const list=$("notifications-list");
+  if(!list)return;
+  const observer=new MutationObserver(()=>{
+   list.querySelectorAll("div").forEach(row=>{
+    if(row.dataset.thovidCollabActions)return;
+    const title=row.querySelector("strong");
+    if(!title||title.textContent!=="Video collaboration invitation")return;
+    const content=row.firstElementChild;
+    if(!content)return;
+    const notificationText=content.children?.[1]?.textContent||"";
+    const rawUid=uid;
+    const notificationSnapRef=ref(db,"users/"+rawUid+"/notifications");
+    void get(notificationSnapRef).then(snap=>{
+     const items=Object.entries(snap.val()||{}).filter(([,item])=>item?.type==="collaboration_invite"&&!item.collaborationResponse);
+     const match=items.find(([id,item])=>String(item.videoId||"")&&String(item.message||"")===notificationText);
+     if(!match||row.dataset.thovidCollabActions)return;
+     const [notificationId,n]=match;
+     row.dataset.thovidCollabActions="1";
+     const actions=document.createElement("div");actions.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px";
+     const accept=document.createElement("button");accept.type="button";accept.textContent="Accept";
+     const decline=document.createElement("button");decline.type="button";decline.textContent="Decline";
+     accept.onclick=e=>{e.stopPropagation();accept.disabled=true;decline.disabled=true;void window.thovidRespondToCollaboration(rawUid,notificationId,n,true)};
+     decline.onclick=e=>{e.stopPropagation();accept.disabled=true;decline.disabled=true;void window.thovidRespondToCollaboration(rawUid,notificationId,n,false)};
+     actions.append(accept,decline);content.appendChild(actions);
+    }).catch(error=>console.warn("Could not load collaboration action:",error));
+   });
+  });
+  observer.observe(list,{childList:true,subtree:true});
+ };
+})();
+
+</script>
 </body>
 </html>
