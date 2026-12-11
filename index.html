@@ -8156,6 +8156,89 @@ madeForKids.type="checkbox";
 madeForKids.checked=!!v.madeForKids;
 kidsLabel.append(madeForKids,document.createTextNode(" Made for kids (disables comments)"));
 
+// Collaboration can be changed after publishing: add channels by search or remove
+// accepted collaborators / outstanding invitations before saving the video.
+let editedCollaboratorIds=[...new Set(Array.isArray(v.collaboratorChannelIds)?v.collaboratorChannelIds:[])];
+let editedInvites={...(v.collaborationInvites||{})};
+const newCollaborationInvites=[];
+const editCollabTitle=document.createElement("strong");
+editCollabTitle.textContent="Collaborators";
+editCollabTitle.style.display="block";
+editCollabTitle.style.margin="12px 0 4px";
+const editCollabSearch=document.createElement("input");
+editCollabSearch.type="search";
+editCollabSearch.placeholder="Search for a channel to add...";
+editCollabSearch.setAttribute("list","edit-collaboration-channel-options-"+key);
+editCollabSearch.style.display="block";
+editCollabSearch.style.width="100%";
+const editCollabOptions=document.createElement("datalist");
+editCollabOptions.id="edit-collaboration-channel-options-"+key;
+const editCollabHelp=document.createElement("small");
+editCollabHelp.textContent="Add another creator's channel. They must accept the invitation before appearing as a collaborator.";
+editCollabHelp.style.display="block";
+editCollabHelp.style.color="#666";
+const editCollabList=document.createElement("div");
+editCollabList.style.margin="7px 0";
+const editCollabNameToIds=new Map();
+let editCollabSelectedId="";
+const editCollabChannels={};
+const renderEditCollaborators=()=>{
+ editCollabList.replaceChildren();
+ const shown=new Set([...editedCollaboratorIds,...Object.entries(editedInvites).filter(([,invite])=>invite&&invite.status==="pending").map(([id])=>id)]);
+ if(!shown.size){editCollabList.textContent="No collaborators added.";return;}
+ shown.forEach(id=>{
+  const invite=editedInvites[id]||{};
+  const row=document.createElement("div");
+  row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #eee";
+  const name=document.createElement("span");
+  name.textContent=String(editCollabChannels[id]?.name||invite.channelName||"Channel");
+  const status=document.createElement("small");
+  status.textContent=editedCollaboratorIds.includes(id)?"Collaborator": "Invitation pending";
+  const removeCollab=document.createElement("button");
+  removeCollab.type="button";
+  removeCollab.textContent="Remove";
+  removeCollab.onclick=()=>{
+   editedCollaboratorIds=editedCollaboratorIds.filter(existing=>existing!==id);
+   if(editedInvites[id])editedInvites[id]={...editedInvites[id],status:"removed",removedAt:Date.now()};
+   renderEditCollaborators();
+  };
+  const info=document.createElement("div");
+  info.style.cssText="display:flex;flex-direction:column;min-width:0";
+  info.append(name,status);row.append(info,removeCollab);editCollabList.appendChild(row);
+ });
+};
+void (async()=>{
+ try{
+  const snap=await get(ref(db,"channels"));const channels=snap.val()||{};
+  Object.entries(channels).forEach(([id,channel])=>{
+   if(!id||!channel||id===v.channelId||channel.ownerId===currentUser.uid||channelIsUnavailable(channel))return;
+   editCollabChannels[id]=channel;
+   const name=String(channel.name||"Unnamed Channel").slice(0,60);
+   const keyName=name.trim().toLocaleLowerCase();
+   const ids=editCollabNameToIds.get(keyName)||[];ids.push(id);editCollabNameToIds.set(keyName,ids);
+   const option=document.createElement("option");option.value=name;editCollabOptions.appendChild(option);
+  });
+  renderEditCollaborators();
+ }catch(error){editCollabHelp.textContent="Could not load channels. Try again later.";console.warn("Edit video collaboration channels:",error);}
+})();
+editCollabSearch.addEventListener("input",()=>{
+ const matches=editCollabNameToIds.get(editCollabSearch.value.trim().toLocaleLowerCase())||[];
+ editCollabSelectedId=matches.length===1?matches[0]:"";
+});
+const addEditCollaborator=document.createElement("button");
+addEditCollaborator.type="button";
+addEditCollaborator.textContent="Add channel";
+addEditCollaborator.onclick=()=>{
+ const id=editCollabSelectedId;
+ if(!id||!editCollabChannels[id])return showMessage("Choose a channel from the search suggestions first.");
+ if(editedCollaboratorIds.includes(id)||editedInvites[id]?.status==="pending")return showMessage("That channel is already a collaborator or has a pending invitation.");
+ const channel=editCollabChannels[id];
+ editedInvites[id]={channelId:id,channelName:String(channel.name||"Unnamed Channel"),ownerId:channel.ownerId,invitedUid:channel.ownerId,status:"pending",invitedAt:Date.now()};
+ newCollaborationInvites.push(id);
+ editCollabSearch.value="";editCollabSelectedId="";
+ renderEditCollaborators();
+};
+
 const bs=document.createElement("div");
 bs.className="site-box-buttons";
 
@@ -8195,10 +8278,27 @@ commentsDisabled:madeForKids.checked
 
 if(u)changes.videoUrl=u;
 
+changes.collaboratorChannelIds=editedCollaboratorIds;
+changes.collaborationInvites=editedInvites;
 await update(
 ref(db,"videos/"+key),
 changes
 );
+for(const collaboratorId of newCollaborationInvites){
+ const invite=editedInvites[collaboratorId];
+ if(invite?.invitedUid){
+  try{
+   await createNotification(invite.invitedUid,{
+    title:"Video collaboration invitation",
+    message:String(v.channelName||"A creator")+" invited your channel to collaborate on “"+t+"”. Accept to show the video on both channels.",
+    type:"collaboration_invite",
+    videoId:key,
+    channelId:v.channelId,
+    collaboratorChannelId:collaboratorId
+   });
+  }catch(notificationError){console.warn("Could not send collaboration invitation:",notificationError);}
+ }
+}
 
 titleElem.textContent=t;
 imgElem.src=th;
@@ -8235,7 +8335,7 @@ showMessage("Could not delete video: "+e.message)
 
 bs.append(cancel,del,save);
 
-b.append(h,title,thumb,url,desc,typeLabel,videoType,kidsLabel,bs);
+b.append(h,title,thumb,url,desc,typeLabel,videoType,kidsLabel,editCollabTitle,editCollabSearch,editCollabOptions,addEditCollaborator,editCollabHelp,editCollabList,bs);
 
 $("site-box-container").innerHTML="";
 $("site-box-container").appendChild(b);
