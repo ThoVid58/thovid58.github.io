@@ -7829,7 +7829,7 @@ const mediaDimensions=await new Promise(resolve=>{
     }catch{finish(serverDimensions);}
 });
 
-if(data.mimeType!=="video/mp4"||data.format!=="mp4"||!/\.mp4$/i.test(String(data.name||""))){
+if(data.mimeType!=="video/mp4"||!/\.mp4$/i.test(String(data.name||""))){
     throw new Error("The server did not confirm that this upload was converted to MP4. The video details were not published.");
 }
 
