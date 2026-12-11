@@ -7594,16 +7594,40 @@ const collaborationLabel=document.createElement("strong");
 collaborationLabel.textContent="Collaborate with a channel (optional)";
 collaborationLabel.style.display="block";
 collaborationLabel.style.margin="10px 0 3px";
-const collaborationSelect=document.createElement("select");
-collaborationSelect.style.display="block";
-collaborationSelect.style.width="100%";
-collaborationSelect.innerHTML='<option value="">No collaboration</option>';
+const collaborationSearch=document.createElement("input");
+collaborationSearch.type="search";
+collaborationSearch.placeholder="Search for a channel...";
+collaborationSearch.setAttribute("list","upload-collaboration-channel-options");
+collaborationSearch.style.display="block";
+collaborationSearch.style.width="100%";
+const collaborationOptions=document.createElement("datalist");
+collaborationOptions.id="upload-collaboration-channel-options";
 const collaborationHelp=document.createElement("small");
-collaborationHelp.textContent="The other channel must accept the invitation in Notifications before it appears as a collaborator.";
+collaborationHelp.textContent="Type a channel name and choose a match. The other channel must accept the invitation in Notifications.";
 collaborationHelp.style.display="block";
 collaborationHelp.style.color="#666";
 collaborationHelp.style.marginBottom="8px";
-void (async()=>{try{const snap=await get(ref(db,"channels"));const channels=snap.val()||{};Object.entries(channels).forEach(([id,c])=>{if(!id||!c||id===currentChannelId||c.ownerId===currentUser?.uid||channelIsUnavailable(c))return;const option=document.createElement("option");option.value=id;option.textContent=String(c.name||"Unnamed Channel").slice(0,60);collaborationSelect.appendChild(option)});}catch(e){console.warn("Could not load collaboration channels:",e);collaborationHelp.textContent="Could not load channels. You can publish without a collaborator.";}})();
+let selectedCollaboratorId="";
+const collaborationNameToIds=new Map();
+collaborationSearch.addEventListener("input",()=>{
+ const typed=collaborationSearch.value.trim().toLocaleLowerCase();
+ const matches=collaborationNameToIds.get(typed)||[];
+ selectedCollaboratorId=matches.length===1?matches[0]:"";
+ if(!typed){collaborationHelp.textContent="Optional. Search for a channel to invite it to collaborate.";}
+ else if(matches.length===1){collaborationHelp.textContent="Selected: "+collaborationSearch.value+". They must accept the invitation.";}
+ else if(matches.length>1){collaborationHelp.textContent="More than one channel has that name. Search using a more specific name.";}
+ else{collaborationHelp.textContent="Choose a channel from the suggestions to select it.";}
+});
+void (async()=>{try{
+ const snap=await get(ref(db,"channels"));const channels=snap.val()||{};
+ Object.entries(channels).forEach(([id,c])=>{
+  if(!id||!c||id===currentChannelId||c.ownerId===currentUser?.uid||channelIsUnavailable(c))return;
+  const name=String(c.name||"Unnamed Channel").slice(0,60);
+  const key=name.trim().toLocaleLowerCase();
+  const ids=collaborationNameToIds.get(key)||[];ids.push(id);collaborationNameToIds.set(key,ids);
+  const option=document.createElement("option");option.value=name;collaborationOptions.appendChild(option);
+ });
+}catch(e){console.warn("Could not load collaboration channels:",e);collaborationHelp.textContent="Could not load channels. You can publish without a collaborator.";}})();
 const uploadPlaylistChoices=document.createElement("div");
 uploadPlaylistChoices.id="upload-playlist-choices";
 uploadPlaylistChoices.style.border="1px solid #ddd";
@@ -7890,7 +7914,7 @@ if(data.mimeType!=="video/mp4"||!/\.mp4$/i.test(String(data.name||""))){
 
 const publishingChannelSnap=await get(ref(db,"channels/"+currentChannelId));
 const publishingChannel=publishingChannelSnap.val()||{};
-const selectedCollaboratorId=String(collaborationSelect.value||"").trim();
+selectedCollaboratorId=String(selectedCollaboratorId||"").trim();
 let collaborationInvite=null;
 if(selectedCollaboratorId){
  const collaboratorSnap=await get(ref(db,"channels/"+selectedCollaboratorId));
@@ -8033,10 +8057,11 @@ b.append(
     accessHelp,
     playlistLabel,
     playlistHelp,
-    collaborationLabel,
-    collaborationSelect,
-    collaborationHelp,
     uploadPlaylistChoices,
+    collaborationLabel,
+    collaborationSearch,
+    collaborationOptions,
+    collaborationHelp,
     typeLabel,
     videoType,
     kidsLabel,
