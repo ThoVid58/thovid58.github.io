@@ -3268,6 +3268,30 @@ function startNotifications(uid) {
                 sender.style.cssText = "display:block;color:#555;margin-top:3px;font-weight:600";
                 sender.textContent = n.senderName && !String(n.senderName).includes("@") ? String(n.senderName) : "ThoVid";
                 content.append(title, message, sender, date);
+                if(n.type==="collaboration_invite"&&!n.collaborationResponse){
+                    const collaborationActions=document.createElement("div");
+                    collaborationActions.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px";
+                    const acceptCollaboration=document.createElement("button");
+                    acceptCollaboration.type="button";
+                    acceptCollaboration.textContent="Accept";
+                    const declineCollaboration=document.createElement("button");
+                    declineCollaboration.type="button";
+                    declineCollaboration.textContent="Decline";
+                    acceptCollaboration.onclick=event=>{
+                        event.stopPropagation();
+                        acceptCollaboration.disabled=true;
+                        declineCollaboration.disabled=true;
+                        void window.thovidRespondToCollaboration(uid,id,n,true);
+                    };
+                    declineCollaboration.onclick=event=>{
+                        event.stopPropagation();
+                        acceptCollaboration.disabled=true;
+                        declineCollaboration.disabled=true;
+                        void window.thovidRespondToCollaboration(uid,id,n,false);
+                    };
+                    collaborationActions.append(acceptCollaboration,declineCollaboration);
+                    content.appendChild(collaborationActions);
+                }
 
                 content.onclick = async () => {
                     try {
@@ -15013,37 +15037,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    }catch(error){console.warn("Collaboration subscriber notification:",error)}
   }
  };
- const originalStartNotifications=startNotifications;
- startNotifications=function(uid){
-  originalStartNotifications(uid);
-  const list=$("notifications-list");
-  if(!list)return;
-  const observer=new MutationObserver(()=>{
-   list.querySelectorAll("div").forEach(row=>{
-    if(row.dataset.thovidCollabActions)return;
-    const title=row.querySelector("strong");
-    if(!title||title.textContent!=="Video collaboration invitation")return;
-    const content=row.firstElementChild;
-    if(!content)return;
-    const notificationId=row.dataset.thovidNotificationId;
-    const rawUid=uid;
-    if(!notificationId)return;
-    const notificationRef=ref(db,"users/"+rawUid+"/notifications/"+notificationId);
-    void get(notificationRef).then(snap=>{
-     const n=snap.val();
-     if(!n||n.type!=="collaboration_invite"||n.collaborationResponse||row.dataset.thovidCollabActions)return;
-     row.dataset.thovidCollabActions="1";
-     const actions=document.createElement("div");actions.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px";
-     const accept=document.createElement("button");accept.type="button";accept.textContent="Accept";
-     const decline=document.createElement("button");decline.type="button";decline.textContent="Decline";
-     accept.onclick=e=>{e.stopPropagation();accept.disabled=true;decline.disabled=true;void window.thovidRespondToCollaboration(rawUid,notificationId,n,true)};
-     decline.onclick=e=>{e.stopPropagation();accept.disabled=true;decline.disabled=true;void window.thovidRespondToCollaboration(rawUid,notificationId,n,false)};
-     actions.append(accept,decline);content.appendChild(actions);
-    }).catch(error=>console.warn("Could not load collaboration action:",error));
-   });
-  });
-  observer.observe(list,{childList:true,subtree:true});
- };
+
 })();
 
 </script>
