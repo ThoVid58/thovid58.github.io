@@ -1934,7 +1934,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
     <details class="settings-group" open>
         <summary>Channel Profile</summary>
         <h3>Channel name</h3>
-        <input id="settings-channel-name" type="text" maxlength="50" placeholder="Channel name">
+        <input id="settings-channel-name" type="text" maxlength="60" placeholder="Channel name">
         <button id="save-channel-name">Save Channel Name</button>
         <h3>Username</h3>
         <input id="settings-channel-username" type="text" maxlength="30" placeholder="@username">
@@ -2376,7 +2376,7 @@ Warnings do not ban or remove a video.
 
 <div id="studio-profile" class="studio-page" style="display:none">
 <div class="studio-section"><h2>Channel Profile</h2>
-<label for="studio-profile-name">Channel name</label><br><input id="studio-profile-name" maxlength="50" style="width:100%;max-width:500px"><br>
+<label for="studio-profile-name">Channel name</label><br><input id="studio-profile-name" maxlength="60" style="width:100%;max-width:500px"><br>
 <label for="studio-profile-username">Username</label><br><input id="studio-profile-username" maxlength="30" placeholder="username" style="width:100%;max-width:500px"><br>
 <h3>Profile picture</h3><img id="studio-profile-picture-preview" src="" alt="Current profile picture" style="width:84px;height:84px;object-fit:cover;border-radius:50%;border:1px solid #ccc">
 <br><input id="studio-profile-picture-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif" style="margin:8px 0">
@@ -3240,6 +3240,8 @@ function startNotifications(uid) {
 
             items.slice(0, 50).forEach(([id, n]) => {
                 const row = document.createElement("div");
+                row.dataset.thovidNotificationId=id;
+                row.dataset.thovidNotificationType=String(n.type||"");
                 row.style.cssText =
                     "display:flex;align-items:flex-start;gap:10px;" +
                     "padding:9px;border-top:1px solid #eee;" +
@@ -11962,7 +11964,7 @@ $("studio-profile-save")?.addEventListener("click",async()=>{
     const name=$("studio-profile-name").value.trim();
     const username=$("studio-profile-username").value.trim().replace(/^@+/,"").toLowerCase();
     const description=$("studio-profile-description").value.trim();
-    if(!name||name.length>50)return showMessage("Enter a channel name of 1–50 characters.");
+    if(!name||name.length>60)return showMessage("Enter a channel name of 1–60 characters.");
     if(!/^[a-z0-9_]{3,30}$/.test(username))return showMessage("Username must be 3–30 characters using letters, numbers, or underscores.");
     if(description.length>5000)return showMessage("Description is too long.");
     try{
@@ -15020,14 +15022,13 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
     if(!title||title.textContent!=="Video collaboration invitation")return;
     const content=row.firstElementChild;
     if(!content)return;
-    const notificationText=content.children?.[1]?.textContent||"";
+    const notificationId=row.dataset.thovidNotificationId;
     const rawUid=uid;
-    const notificationSnapRef=ref(db,"users/"+rawUid+"/notifications");
-    void get(notificationSnapRef).then(snap=>{
-     const items=Object.entries(snap.val()||{}).filter(([,item])=>item?.type==="collaboration_invite"&&!item.collaborationResponse);
-     const match=items.find(([id,item])=>String(item.videoId||"")&&String(item.message||"")===notificationText);
-     if(!match||row.dataset.thovidCollabActions)return;
-     const [notificationId,n]=match;
+    if(!notificationId)return;
+    const notificationRef=ref(db,"users/"+rawUid+"/notifications/"+notificationId);
+    void get(notificationRef).then(snap=>{
+     const n=snap.val();
+     if(!n||n.type!=="collaboration_invite"||n.collaborationResponse||row.dataset.thovidCollabActions)return;
      row.dataset.thovidCollabActions="1";
      const actions=document.createElement("div");actions.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px";
      const accept=document.createElement("button");accept.type="button";accept.textContent="Accept";
