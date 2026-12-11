@@ -14743,5 +14743,97 @@ body.dark-mode .home-sidebar-links a{border-color:#444!important;color:#eee!impo
  window.thovidNavigationOpenRoute=route=>{if(!route)return false;openRoute(route,true);return true};
 })();
 </script>
+
+<style id="thovid-cross-device-responsive-fix">
+/* Cross-device layout: desktop, Chromebook/ChromeOS, Linux, macOS, Windows, tablets and phones. */
+html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
+*,*::before,*::after{box-sizing:border-box}
+body{padding:clamp(6px,1vw,12px)}
+header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;gap:8px}
+#thovid-brand{min-width:0;max-width:100%;white-space:nowrap}
+#user-area{min-width:0;max-width:100%;flex-wrap:wrap;gap:5px}
+#user-area button{max-width:100%;white-space:normal}
+#masthead-bar-contents{width:100%;max-width:100%;min-width:0}
+#masthead-bar-contents #main-navigation{min-width:0;max-width:100%;overscroll-behavior-x:contain;scrollbar-width:thin}
+#masthead-bar-contents #main-navigation .thovid-top-tab-group{min-width:max-content;flex-shrink:0}
+#masthead-bar-contents #main-navigation .main-tab{flex-shrink:0;white-space:nowrap}
+#masthead-bar-contents #masthead-search-form{min-width:0;max-width:100%}
+#masthead-bar-contents #masthead-search-form>*{min-width:0}
+.home-page-layout{width:100%;max-width:100%;min-width:0;grid-template-columns:clamp(175px,17vw,220px) minmax(0,1fr) clamp(150px,15vw,190px)!important;gap:clamp(8px,1.2vw,16px)!important;align-items:start}
+.home-page-layout>.thovid-category-sidebar,.home-page-layout>.home-main-column,.home-page-layout>.home-sidebar{min-width:0;max-width:100%}
+.home-main-column,.home-sidebar,.thovid-category-sidebar{overflow-wrap:anywhere}
+.home-main-column img,.home-sidebar img{max-width:100%}
+#recommendations,.video-results-grid,.channel-results-grid,.channel-directory-grid,#popular-music-videos{min-width:0}
+#recommendations .video,.video-results-grid .video,.channel-results-grid .channel,.channel-directory-grid .channel{min-width:0;max-width:100%}
+#recommendations .video-title,.video-results-grid .video-title{white-space:normal;overflow-wrap:anywhere}
+.home-sidebar{min-width:0}
+.home-sidebar>*{min-width:0;max-width:100%}
+.thovid-category-sidebar .thovid-sidebar-link{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* Typical Chromebook and smaller laptop widths: retain the left navigation,
+   give the feed the remaining width, and place the right rail underneath. */
+@media(max-width:1100px){
+ #masthead-bar-contents{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"navigation navigation" "search upload";gap:8px 10px}
+ #masthead-bar-contents #main-navigation{width:100%;padding-bottom:5px;border-bottom:1px solid #bbb}
+ #masthead-bar-contents #masthead-search-form #search-sort{display:none}
+ .home-page-layout{grid-template-columns:185px minmax(0,1fr)!important;gap:12px!important}
+ .home-page-layout>.thovid-category-sidebar{grid-column:1!important;grid-row:1!important;width:100%!important;position:static!important}
+ .home-page-layout>.home-main-column{grid-column:2!important;grid-row:1!important}
+ .home-page-layout>.home-sidebar{grid-column:2!important;grid-row:2!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ #popular-month-section{grid-column:1/-1}
+ #recommendations,.video-results-grid,.channel-results-grid,.channel-directory-grid,#popular-music-videos{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+
+/* Tablets, compact Chromebooks and narrow laptop windows. */
+@media(max-width:800px){
+ header{align-items:center!important;flex-wrap:wrap!important}
+ #thovid-brand{flex:1 1 180px!important}
+ #user-area{flex:1 1 100%!important;width:100%;justify-content:flex-end!important}
+ #masthead-bar-contents{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"navigation navigation" "search upload";gap:7px}
+ #masthead-bar-contents #main-navigation{overflow-x:auto;overflow-y:hidden}
+ #masthead-bar-contents #main-navigation .main-tab{padding:8px 9px;font-size:12px}
+ .home-page-layout{grid-template-columns:170px minmax(0,1fr)!important;gap:10px!important}
+ .home-page-layout>.thovid-category-sidebar{grid-column:1!important;grid-row:1!important}
+ .home-page-layout>.home-main-column{grid-column:2!important;grid-row:1!important}
+ .home-page-layout>.home-sidebar{grid-column:2!important;grid-row:2!important}
+ #recommendations,.video-results-grid,.channel-results-grid,.channel-directory-grid,#popular-music-videos{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
+/* Phones: stack page regions cleanly; keep navigation links in compact columns. */
+@media(max-width:650px){
+ body{padding:6px}
+ header{gap:6px!important}
+ #thovid-brand{font-size:22px!important}
+ #thovid-logo{width:38px!important;height:38px!important}
+ #user-area{justify-content:flex-start!important}
+ #user-area button{font-size:12px;padding:6px 8px}
+ #masthead-bar-contents{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"navigation navigation" "search upload";gap:7px;padding:8px 0}
+ #masthead-bar-contents #main-navigation{padding-bottom:5px}
+ #masthead-bar-contents #main-navigation .thovid-top-tab-label{font-size:9px;padding:0 2px}
+ #masthead-bar-contents #main-navigation .main-tab{font-size:12px;padding:7px 8px}
+ #masthead-bar-contents #masthead-search-form #search-mode{flex:0 0 66px;width:66px;min-width:66px;padding:6px 2px}
+ #masthead-bar-contents #masthead-search-form .search-term{flex:1 1 0;width:1%;min-width:0}
+ #masthead-bar-contents #masthead-search-form .masthead-search-button{padding:0 8px}
+ #masthead-bar-contents .masthead-upload-button{height:36px;padding:0 9px}
+ #masthead-bar-contents .masthead-upload-arrow{height:36px;min-width:26px}
+ .home-page-layout{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .home-page-layout>.thovid-category-sidebar,.home-page-layout>.home-main-column,.home-page-layout>.home-sidebar{grid-column:1!important;grid-row:auto!important;width:100%!important}
+ .thovid-category-sidebar{position:static!important}
+ .thovid-category-sidebar .thovid-sidebar-primary,.thovid-category-sidebar .thovid-sidebar-account{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px}
+ .thovid-category-sidebar .thovid-sidebar-primary h3,.thovid-category-sidebar .thovid-sidebar-account h3{grid-column:1/-1}
+ .thovid-category-sidebar .thovid-sidebar-menu-toggle{width:100%}
+ .thovid-category-sidebar .thovid-sidebar-link{width:100%;min-width:0;justify-content:flex-start;padding:7px 6px;font-size:13px}
+ .home-page-layout>.home-sidebar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+ #popular-month-section{grid-column:1/-1!important}
+ #recommendations,.video-results-grid,.channel-results-grid,.channel-directory-grid,#popular-music-videos{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+}
+@media(max-width:360px){
+ #masthead-bar-contents #masthead-search-form #search-mode{display:none}
+ #masthead-bar-contents #masthead-search-form .masthead-search-button{padding:0 6px;font-size:12px}
+ #masthead-bar-contents .masthead-upload-button{padding:0 7px;font-size:12px}
+ .thovid-category-sidebar .thovid-sidebar-link{font-size:12px}
+}
+</style>
+
 </body>
 </html>
