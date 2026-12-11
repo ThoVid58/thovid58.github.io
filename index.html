@@ -7804,9 +7804,82 @@ if (scheduledTime <= Date.now()) {
   scheduledAt=scheduledTime;
 }
 
-const mediaDimensions=await (async()=>{const objectUrl=URL.createObjectURL(f),probe=document.createElement("video");try{probe.preload="metadata";probe.src=objectUrl;await new Promise((resolve,reject)=>{probe.onloadedmetadata=resolve;probe.onerror=()=>reject(new Error("Could not detect the video's dimensions."))});return {width:Number(probe.videoWidth)||0,height:Number(probe.videoHeight)||0}}finally{probe.removeAttribute("src");probe.load();URL.revokeObjectURL(objectUrl)}})();
+const mediaDimensions=await new Promise(resolve=>{
+    const serverDimensions={width:Number(data.videoWidth)||0,height:Number(data.videoHeight)||0};
+    let finished=false,objectUrl="";
+    const probe=document.createElement("video");
+    const finish=dimensions=>{
+        if(finished)return;
+        finished=true;
+        clearTimeout(timer);
+        probe.onloadedmetadata=null;
+        probe.onerror=null;
+        probe.removeAttribute("src");
+        try{probe.load();}catch{}
+        if(objectUrl)URL.revokeObjectURL(objectUrl);
+        resolve(dimensions);
+    };
+    const timer=setTimeout(()=>finish(serverDimensions),5000);
+    try{
+        objectUrl=URL.createObjectURL(f);
+        probe.preload="metadata";
+        probe.onloadedmetadata=()=>finish({width:Number(probe.videoWidth)||serverDimensions.width,height:Number(probe.videoHeight)||serverDimensions.height});
+        probe.onerror=()=>finish(serverDimensions);
+        probe.src=objectUrl;
+    }catch{finish(serverDimensions);}
+});
 
-await set(r,{
+if(data.mimeType!=="video/mp4"||data.format!=="mp4"||!/\.mp4$/i.test(String(data.name||""))){
+    throw new Error("The server did not confirm that this upload was converted to MP4. The video details were not published.");
+}
+
+const videoRecord={
+ title:t,
+ thumbnail:thumbnailUrl,
+ thumbnailFileId:thumbnailFileId,
+ videoUrl:playableUrl,
+ serverBase:serverBase,
+ driveFileId:driveFileId,
+ driveUrl:driveUrl,
+ previewUrl:previewUrl,
+ description:d,
+ videoWidth:mediaDimensions.width,
+ videoHeight:mediaDimensions.height,
+ aspectRatio:mediaDimensions.width&&mediaDimensions.height?mediaDimensions.width/mediaDimensions.height:null,
+ isShort:mediaDimensions.height>mediaDimensions.width&&mediaDimensions.height/mediaDimensions.width>=1.15,
+ premiumOnly:videoAccess.value==="premium",
+ playlistIds:Array.from(uploadPlaylistChoices.querySelectorAll(".upload-playlist-choice:checked")).map(input=>input.value),
+ watchSeconds:0,
+ videoType:videoType.value||"",
+ madeForKids:madeForKids.checked,
+ commentsDisabled:madeForKids.checked,
+ views:0,
+ likes:0,
+ dislikes:0,
+ likedBy:{},
+ dislikedBy:{},
+ channelId:currentChannelId,
+ ownerId:currentUser.uid,
+ ownerEmail:currentUser.email||"",
+ uploaded:new Date().toISOString(),
+ scheduledAt:scheduledAt,
+ publishedAt:scheduledAt?null:Date.now(),
+ banned:false,
+ mimeType:"video/mp4",
+ fileFormat:"mp4"
+};
+
+progressText.textContent="Saving video details to ThoVid...";
+const savePromise=set(r,videoRecord);
+let saveTimer;
+try{
+    await Promise.race([
+        savePromise,
+        new Promise((_,reject)=>{saveTimer=setTimeout(()=>reject(new Error("ThoVid did not confirm the video details save within 30 seconds. The MP4 is already stored on the server; check your videos before trying another upload.")),30000);})
+    ]);
+}finally{clearTimeout(saveTimer);}
+
+progressText.textContent="Video details saved. Finishing publication...";
 
  title:t,
 
@@ -7889,20 +7962,24 @@ await set(r,{
 
 const selectedPlaylistIds=Array.from(uploadPlaylistChoices.querySelectorAll(".upload-playlist-choice:checked")).map(input=>input.value);
 if(selectedPlaylistIds.length){
-    await addVideoToSelectedPlaylists(r.key,selectedPlaylistIds);
+    void addVideoToSelectedPlaylists(r.key,selectedPlaylistIds).catch(error=>
+        console.warn("Video was published, but playlist linking could not finish:",error)
+    );
 }
 lastUploadTime=now;
-// Wake the Render AI service as soon as the Firebase video record is saved.
-// Server listens to Firebase and automatically scans every previously unscanned video.
+// These optional background tasks must never keep the upload dialog stuck on
+// "Saving video information..." after the video record has been committed.
 void thovidAiWakeAfterUpload();
 
 if(!scheduledAt){
-    try{
-        const uploadedVideo=(await get(ref(db,"videos/"+r.key))).val()||{};
-        await notifyChannelSubscribers(uploadedVideo,r.key);
-    }catch(notificationError){
-        console.warn("New video notifications could not be sent:",notificationError);
-    }
+    void (async()=>{
+        try{
+            const uploadedVideo=(await get(ref(db,"videos/"+r.key))).val()||{};
+            await notifyChannelSubscribers(uploadedVideo,r.key);
+        }catch(notificationError){
+            console.warn("New video notifications could not be sent:",notificationError);
+        }
+    })();
 }
 
 closeSiteBox();
