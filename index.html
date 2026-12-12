@@ -15288,8 +15288,183 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   }
  };
 
+ // ---------------- Party Watch browser experience ----------------
+ let thovidPartyRoomId=null, thovidPartyRoomUnsub=null, thovidPartyChatUnsub=null;
+ let thovidPartyPlaybackUnsub=null, thovidPartyVideoUnsub=null, thovidPartyPlayerCleanup=null;
+ let thovidPartyHost=false, thovidPartyLastVideoId="", thovidPartyApplyingRemote=false;
+ const pwEl=id=>document.getElementById("thovid-party-"+id);
+ function pwStatus(message){const el=pwEl("status");if(el)el.textContent=String(message||"");}
+ function pwPanel(open=true){pwEl("panel").style.display=open?"block":"none";}
+ function pwDetach(){
+  for(const fn of [thovidPartyRoomUnsub,thovidPartyChatUnsub,thovidPartyPlaybackUnsub,thovidPartyVideoUnsub,thovidPartyPlayerCleanup]){try{fn?.()}catch{}}
+  thovidPartyRoomUnsub=thovidPartyChatUnsub=thovidPartyPlaybackUnsub=thovidPartyVideoUnsub=thovidPartyPlayerCleanup=null;
+  thovidPartyRoomId=null;thovidPartyHost=false;thovidPartyLastVideoId="";
+  pwEl("room").style.display="none";pwEl("start").style.display="block";
+ }
+ async function pwPremium(){
+  if(!currentUser)throw new Error("Sign in to ThoVid first.");
+  const active=await refreshPremiumStatus();
+  if(!active)throw new Error("Party Watch is available to active ThoVid Premium members only.");
+ }
+ async function pwCreate(){
+  try{await pwPremium();pwStatus("Creating meeting...");const data=await partyWatchApi("/party-watch/create",{method:"POST",body:"{}"});await pwJoinRoom(data.roomId,true);}
+  catch(e){pwStatus(e.message);showMessage(e.message);}
+ }
+ async function pwJoinRoom(roomId,alreadyCreated=false){
+  try{
+   if(!currentUser)throw new Error("Sign in to join Party Watch.");
+   if(!alreadyCreated)await pwPremium();
+   const id=String(roomId||"").trim().toLowerCase();
+   if(!/^[a-f0-9]{32}$/.test(id))throw new Error("Enter a valid 32-character room code.");
+   pwStatus("Joining meeting...");
+   if(!alreadyCreated)await partyWatchApi("/party-watch/"+id+"/join",{method:"POST",body:"{}"});
+   pwDetach();thovidPartyRoomId=id;thovidPartyHost=alreadyCreated;
+   pwEl("start").style.display="none";pwEl("room").style.display="block";
+   pwEl("code").textContent=id;
+   pwEl("host-tools").style.display=thovidPartyHost?"block":"none";
+   pwEl("end").style.display=thovidPartyHost?"inline-block":"none";
+   pwEl("host-label").textContent=thovidPartyHost?"You are the host.":"You are a participant.";
+   pwStatus("Connected. Share the room code with invited members.");
+   const roomRef=ref(db,"partyWatchRooms/"+id);
+   thovidPartyRoomUnsub=onValue(roomRef,snap=>{
+    if(!snap.exists()){pwStatus("The host ended this meeting. The room and chat have been deleted.");pwDetach();return;}
+    const room=snap.val()||{};
+    if(!room.participants?.[currentUser.uid]){pwStatus("You are no longer a member of this meeting.");pwDetach();return;}
+    thovidPartyHost=room.hostUid===currentUser.uid;
+    pwEl("host-tools").style.display=thovidPartyHost?"block":"none";
+    pwEl("end").style.display=thovidPartyHost?"inline-block":"none";
+    pwEl("host-label").textContent=thovidPartyHost?"You are the host.":"You are a participant.";
+   });
+   thovidPartyChatUnsub=onValue(ref(db,"partyWatchRooms/"+id+"/messages"),snap=>{
+    const items=Object.entries(snap.val()||{}).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0)).slice(-100);
+    const box=pwEl("chat");box.innerHTML="";
+    for(const [,m] of items){const line=document.createElement("div");const name=document.createElement("strong");name.textContent=String(m.name||"ThoVid user")+": ";const msg=document.createElement("span");msg.textContent=String(m.text||"");line.append(name,msg);box.appendChild(line);}
+    box.scrollTop=box.scrollHeight;
+   });
+   thovidPartyVideoUnsub=onValue(ref(db,"partyWatchRooms/"+id+"/selectedVideo"),async snap=>{
+    const selected=snap.val();pwEl("selected").textContent=selected?.title||"No video selected yet.";
+    if(!selected?.videoId||selected.videoId===thovidPartyLastVideoId)return;
+    thovidPartyLastVideoId=selected.videoId;
+    pwStatus("Opening the room video...");
+    try{await openVideo({},selected.videoId,true);pwAttachPlayer();}
+    catch(e){pwStatus("Could not open selected video: "+e.message);}
+   });
+   thovidPartyPlaybackUnsub=onValue(ref(db,"partyWatchRooms/"+id+"/playback"),snap=>{
+    const state=snap.val();if(!state)return;
+    const player=document.getElementById("video-player");if(!player)return;
+    thovidPartyApplyingRemote=true;
+    const target=Math.max(0,Number(state.currentTime)||0);
+    if(Number.isFinite(target)&&Math.abs((player.currentTime||0)-target)>1.5){try{player.currentTime=target}catch{}}
+    if(state.paused){player.pause();}else{player.play().catch(()=>{});}
+    setTimeout(()=>{thovidPartyApplyingRemote=false;},350);
+   });
+   pwPanel(true);
+  }catch(e){pwStatus(e.message);showMessage(e.message);}
+ }
+ function pwAttachPlayer(){
+  try{thovidPartyPlayerCleanup?.()}catch{}
+  const player=document.getElementById("video-player");if(!player)return;
+  player.controls=thovidPartyHost;
+  const send=async()=>{
+   if(!thovidPartyRoomId||!thovidPartyHost||thovidPartyApplyingRemote)return;
+   try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/playback",{method:"POST",body:JSON.stringify({paused:player.paused,currentTime:player.currentTime||0})});}
+   catch(e){console.warn("Party Watch playback sync:",e.message);}
+  };
+  player.addEventListener("play",send);player.addEventListener("pause",send);player.addEventListener("seeked",send);
+  thovidPartyPlayerCleanup=()=>{player.removeEventListener("play",send);player.removeEventListener("pause",send);player.removeEventListener("seeked",send);};
+ }
+ async function pwSearchVideos(){
+  try{
+   if(!thovidPartyHost)throw new Error("Only the host can choose a video.");
+   const q=String(pwEl("search").value||"").trim().toLowerCase();
+   if(!q)throw new Error("Type a video title to search.");
+   const snap=await get(ref(db,"videos"));const all=snap.val()||{};
+   const found=Object.entries(all).filter(([,v])=>v&&!v.terminated&&!(v.banned)&&String(v.title||"").toLowerCase().includes(q)).slice(0,30);
+   const box=pwEl("search-results");box.innerHTML="";
+   if(!found.length){box.textContent="No matching videos found.";return;}
+   for(const [id,v] of found){
+    const card=document.createElement("div");card.className="pw-card";
+    const img=document.createElement("img");img.alt="Video thumbnail";img.src=String(v.thumbnailUrl||v.thumbnail||v.thumbnailURL||"");img.onerror=()=>{img.style.visibility="hidden";};
+    const details=document.createElement("div");details.style.minWidth="0";
+    const title=document.createElement("strong");title.textContent=String(v.title||"Untitled");
+    const meta=document.createElement("div");meta.className="pw-muted";meta.textContent="Views: "+Number(v.views||v.viewCount||0).toLocaleString()+" · Likes: "+Number(v.likes||0).toLocaleString()+" · Dislikes: "+Number(v.dislikes||0).toLocaleString();
+    const choose=document.createElement("button");choose.type="button";choose.textContent="Choose this video";
+    choose.onclick=async()=>{try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/video",{method:"POST",body:JSON.stringify({videoId:id})});pwStatus("Video selected for everyone.");}catch(e){pwStatus(e.message);}};
+    details.append(title,meta,choose);card.append(img,details);box.appendChild(card);
+   }
+  }catch(e){pwStatus(e.message);}
+ }
+ pwEl("open").onclick=()=>{pwPanel(true);pwStatus(currentUser?"Create or join a Premium meeting.":"Sign in to use Party Watch.");};
+ pwEl("close").onclick=()=>pwPanel(false);
+ pwEl("create").onclick=pwCreate;
+ pwEl("join").onclick=()=>pwJoinRoom(pwEl("join-code").value,false);
+ pwEl("copy").onclick=()=>{if(thovidPartyRoomId)navigator.clipboard?.writeText(thovidPartyRoomId).then(()=>pwStatus("Room code copied."),()=>pwStatus("Copy failed; select the room code manually."));};
+ pwEl("search-btn").onclick=pwSearchVideos;
+ pwEl("search").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();pwSearchVideos();}});
+ pwEl("invite").onclick=async()=>{
+  try{const uid=String(pwEl("invite-uid").value||"").trim();await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/invite",{method:"POST",body:JSON.stringify({recipientUid:uid})});pwStatus("Invitation sent to that ThoVid user.");pwEl("invite-uid").value="";}
+  catch(e){pwStatus(e.message);}
+ };
+ pwEl("chat-form").addEventListener("submit",async e=>{
+  e.preventDefault();const message=String(pwEl("chat-input").value||"").trim();if(!message)return;
+  try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/message",{method:"POST",body:JSON.stringify({message})});pwEl("chat-input").value="";}
+  catch(error){pwStatus(error.message);}
+ });
+ pwEl("leave").onclick=()=>{pwDetach();pwStatus("You left the meeting. The host's room remains open.");};
+ pwEl("end").onclick=async()=>{
+  if(!thovidPartyHost||!thovidPartyRoomId)return;
+  if(!confirm("End this meeting for everyone? The room, participants, and all chat messages will be permanently deleted."))return;
+  try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/end",{method:"POST",body:"{}"});pwDetach();pwStatus("Meeting ended. Firebase room and messages deleted.");}
+  catch(e){pwStatus(e.message);}
+ };
+
 })();
 
 </script>
+
+<style>
+#thovid-party-open{position:fixed;right:18px;bottom:18px;z-index:39000;background:#222;color:#fff;border:1px solid #555;border-radius:3px;padding:11px 16px;font-weight:700;box-shadow:0 2px 8px #0004}
+#thovid-party-panel{display:none;position:fixed;inset:0;z-index:40000;background:#0008;padding:12px;overflow:auto}
+#thovid-party-panel .pw-shell{max-width:920px;margin:3vh auto;background:#fff;color:#111;border:1px solid #aaa;box-shadow:0 4px 22px #0005;padding:16px;max-height:94vh;overflow:auto}
+#thovid-party-panel input,#thovid-party-panel button{font:inherit;padding:9px;border:1px solid #aaa;border-radius:2px}
+#thovid-party-panel input{max-width:100%;box-sizing:border-box}
+#thovid-party-panel button{background:#f5f5f5;cursor:pointer}
+#thovid-party-panel button:disabled{opacity:.5;cursor:not-allowed}
+#thovid-party-panel .pw-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#thovid-party-panel .pw-field{flex:1;min-width:180px}
+#thovid-party-panel .pw-card{display:flex;gap:10px;align-items:center;border:1px solid #ddd;padding:8px;margin:6px 0;cursor:pointer}
+#thovid-party-panel .pw-card img{width:112px;aspect-ratio:16/9;object-fit:cover;background:#ddd}
+#thovid-party-panel .pw-chat{height:180px;overflow:auto;border:1px solid #ddd;padding:8px;background:#fafafa}
+#thovid-party-panel .pw-muted{color:#666;font-size:13px}
+@media(max-width:600px){#thovid-party-panel{padding:4px}#thovid-party-panel .pw-shell{margin:0;max-height:100%;padding:10px}#thovid-party-panel .pw-card img{width:88px}}
+</style>
+<button id="thovid-party-open" type="button">Party Watch</button>
+<div id="thovid-party-panel" role="dialog" aria-modal="true" aria-label="Party Watch">
+ <div class="pw-shell">
+  <div class="pw-row" style="justify-content:space-between"><h2 style="margin:0">Party Watch</h2><button id="thovid-party-close" type="button">Close</button></div>
+  <p class="pw-muted">Watch ThoVid videos together, chat, and invite Premium members. Up to 12 people per room.</p>
+  <div id="thovid-party-start">
+   <div class="pw-row"><button id="thovid-party-create" type="button">Create meeting (Premium)</button></div>
+   <div class="pw-row"><input id="thovid-party-join-code" class="pw-field" placeholder="Paste a Party Watch room code"><button id="thovid-party-join" type="button">Join meeting</button></div>
+  </div>
+  <div id="thovid-party-room" style="display:none">
+   <div class="pw-row"><strong>Room code:</strong><code id="thovid-party-code"></code><button id="thovid-party-copy" type="button">Copy invite code</button><span id="thovid-party-host-label" class="pw-muted"></span></div>
+   <div id="thovid-party-host-tools" style="display:none;border:1px solid #ddd;padding:10px;margin:10px 0">
+    <strong>Host controls</strong>
+    <div class="pw-row"><input id="thovid-party-invite-uid" class="pw-field" placeholder="Invitee's ThoVid user ID"><button id="thovid-party-invite" type="button">Send invitation</button></div>
+    <div class="pw-row"><input id="thovid-party-search" class="pw-field" type="search" placeholder="Search videos on ThoVid"><button id="thovid-party-search-btn" type="button">Search videos</button></div>
+    <div id="thovid-party-search-results"></div>
+   </div>
+   <div class="pw-row"><strong>Now watching:</strong><span id="thovid-party-selected">No video selected yet.</span></div>
+   <p class="pw-muted">The host controls the selected video's playback. Other members can watch and chat.</p>
+   <h3>Meeting chat</h3>
+   <div id="thovid-party-chat" class="pw-chat" role="log" aria-live="polite"></div>
+   <form id="thovid-party-chat-form" class="pw-row"><input id="thovid-party-chat-input" class="pw-field" maxlength="500" placeholder="Write a message..." required><button type="submit">Send</button></form>
+   <div class="pw-row"><button id="thovid-party-leave" type="button">Leave meeting</button><button id="thovid-party-end" type="button" style="display:none;background:#fce8e6;border-color:#c5221f">End meeting for everyone</button></div>
+  </div>
+  <p id="thovid-party-status" class="pw-muted" role="status" aria-live="polite"></p>
+ </div>
+</div>
+
 </body>
 </html>
