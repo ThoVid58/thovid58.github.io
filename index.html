@@ -3338,7 +3338,7 @@ function startNotifications(uid) {
                         event.stopPropagation();acceptParty.disabled=true;declineParty.disabled=true;
                         try{
                             await update(ref(db,"users/"+uid+"/notifications/"+id),{read:true,partyWatchResponse:"accepted"});
-                            pwPanel(true);await pwJoinRoom(n.partyWatchId,false);
+                            if(typeof window.thovidAcceptPartyInvite==="function")await window.thovidAcceptPartyInvite(n.partyWatchId);else showMessage("Party Watch is still loading. Please try again.");
                         }catch(error){acceptParty.disabled=false;declineParty.disabled=false;showMessage(error.message||"Could not join Party Watch.");}
                     };
                     declineParty.onclick=async event=>{
@@ -4662,8 +4662,8 @@ $("profile-button").onclick=toggleProfileMenu;
 $("party-watch-menu-btn").onclick=()=>{
     closeProfileMenu();
     if(!currentUser)return showMessage("Sign in to use Party Watch.");
-    pwPanel(true);
-    pwStatus("Create or join a Premium meeting.");
+    if(typeof window.thovidOpenPartyWatch==="function")window.thovidOpenPartyWatch();
+    else showMessage("Party Watch is still loading. Please refresh ThoVid.");
 };
 $("profile-menu").addEventListener("click",e=>{if(e.target.closest("button"))closeProfileMenu()});
 $("dashboard-menu-btn").onclick=openDashboard;
@@ -15376,6 +15376,15 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
  const pwEl=id=>document.getElementById("thovid-party-"+id);
  function pwStatus(message){const el=pwEl("status");if(el)el.textContent=String(message||"");}
  function pwPanel(open=true){pwEl("panel").style.display=open?"block":"none";}
+ // Bridge the Party Watch module to the profile menu and notification scripts.
+ window.thovidOpenPartyWatch=function(){
+  pwPanel(true);
+  pwStatus(currentUser?"Create or join a Premium meeting.":"Sign in to use Party Watch.");
+ };
+ window.thovidAcceptPartyInvite=async function(roomId){
+  pwPanel(true);
+  await pwJoinRoom(roomId,false);
+ };
  function pwDetach(){
   for(const fn of [thovidPartyRoomUnsub,thovidPartyChatUnsub,thovidPartyPlaybackUnsub,thovidPartyVideoUnsub,thovidPartyPlayerCleanup]){try{fn?.()}catch{}}
   thovidPartyRoomUnsub=thovidPartyChatUnsub=thovidPartyPlaybackUnsub=thovidPartyVideoUnsub=thovidPartyPlayerCleanup=null;
