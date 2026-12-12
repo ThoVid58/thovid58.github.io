@@ -5124,6 +5124,7 @@ $("save-notification-settings")?.addEventListener("click",async()=>{
             other:$("notify-other").checked
         });
         $("notification-settings-status").textContent="Notification settings saved.";
+        startNotifications(currentUser.uid);
         showMessage("Notification settings saved.");
     }catch(error){
         $("notification-settings-status").textContent="Could not save settings.";
