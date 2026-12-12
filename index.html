@@ -11034,29 +11034,38 @@ let currentThoVidGameId=null;
 /* Party Watch API: try Server 1 first, then every configured backup.
    Each host must have the same Party Watch routes and shared Firebase data. */
 async function partyWatchApi(path, options={}) {
-    if(!currentUser) throw new Error("Please sign in first.");
-    const token=await currentUser.getIdToken();
+    const user=window.currentUser || currentUser;
+    if(!user) throw new Error("Please sign in first.");
+    const token=await user.getIdToken();
     let lastError=null;
     for(const host of UPLOAD_SERVERS){
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),12000);
         try{
             const headers={Authorization:"Bearer "+token,...(options.headers||{})};
             if(options.body && !headers["Content-Type"]) headers["Content-Type"]="application/json";
-            const response=await fetch(host+path,{...options,headers,cache:"no-store"});
-            if(response.ok) return await response.json().catch(()=>({}));
+            const response=await fetch(host+path,{...options,headers,cache:"no-store",signal:controller.signal});
             const body=await response.text().catch(()=>"");
-            // A missing route or unavailable host should fall through to the next backup.
-            if(response.status===404 || response.status===405 || response.status>=500){
-                lastError=new Error("HTTP "+response.status+" from "+host+(body?": "+body.slice(0,180):""));
+            let data={};try{data=body?JSON.parse(body):{};}catch{}
+            if(response.ok){
+                if(data && data.success===false) throw new Error(data.error||"Party Watch request failed.");
+                return data;
+            }
+            const message=String(data.error||body||("HTTP "+response.status)).slice(0,220);
+            const missingRoute=response.status===404 && /endpoint not found|cannot (get|post|put|delete)|not found: (get|post|put|delete) \/party-watch/i.test(message);
+            if(missingRoute || response.status===405 || response.status>=500){
+                lastError=new Error("HTTP "+response.status+" from "+host+": "+message);
+                console.warn("ThoVid Party Watch: trying next server:",host,message);
                 continue;
             }
-            // Authentication/permission/validation errors are real request errors, not failover.
-            throw new Error(body||("Party Watch request failed (HTTP "+response.status+")."));
+            throw new Error(message||("Party Watch request failed (HTTP "+response.status+")."));
         }catch(error){
             lastError=error;
-            console.warn("ThoVid Party Watch: trying next server after failure:",host,error.message);
-        }
+            if(error.name!=="AbortError" && !/Failed to fetch|NetworkError|Load failed|fetch/i.test(error.message||"")) throw error;
+            console.warn("ThoVid Party Watch: server connection failed; trying next backup:",host,error.message);
+        }finally{clearTimeout(timer);}
     }
-    throw new Error("Party Watch is unavailable on all "+UPLOAD_SERVERS.length+" configured servers. "+(lastError?.message||"No server responded."));
+    throw new Error("Party Watch could not reach a server with the required route. "+(lastError?.message||"No server responded."));
 }
 const GAME_API_SERVERS=[...UPLOAD_SERVERS];
 async function gameApi(path, options={}) {
@@ -12841,7 +12850,7 @@ async function searchThoVidAdVideos(){
     if(!host)return;host.replaceChildren();
     if(query.length<2){host.textContent="Enter at least two characters to search.";return;}
     try{
-        const snap=await get(ref(db,"videos"));const rows=Object.entries(snap.val()||{}).filter(([id,v])=>v&&!v.terminated&&((String(v.title||"")+" "+String(v.channelName||"")+" "+id).toLowerCase().includes(query))).slice(0,30);
+        const snap=await get(ref(db,"videos"));const rows=Object.entries(snap.val()||{}).filter(([id,v])=>v&&!v.terminated&&((String(v.title||"")+" "+String(v.channelName||"")+" "+id).toLowerCase().includes(query))).slice(0,10);
         if(!rows.length){host.textContent="No matching videos.";return;}
         rows.forEach(([id,v])=>{
             const row=document.createElement("div");row.style.cssText="border:1px solid #ccc;padding:9px;margin:7px 0";
@@ -15410,7 +15419,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
  }
  async function pwJoinRoom(roomId,alreadyCreated=false){
   try{
-   if(!currentUser)throw new Error("Sign in to join Party Watch.");
+   if(!(window.currentUser||currentUser))throw new Error("Sign in to join Party Watch.");
    if(!alreadyCreated)await pwPremium();
    const id=String(roomId||"").trim().toLowerCase();
    if(!/^[a-f0-9]{32}$/.test(id))throw new Error("Enter a valid 32-character room code.");
@@ -15427,8 +15436,8 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    thovidPartyRoomUnsub=onValue(roomRef,snap=>{
     if(!snap.exists()){pwStatus("The host ended this meeting. The room and chat have been deleted.");pwDetach();return;}
     const room=snap.val()||{};
-    if(!room.participants?.[currentUser.uid]){pwStatus("You are no longer a member of this meeting.");pwDetach();return;}
-    thovidPartyHost=room.hostUid===currentUser.uid;
+    if(!room.participants?.[(window.currentUser||currentUser).uid]){pwStatus("You are no longer a member of this meeting.");pwDetach();return;}
+    thovidPartyHost=room.hostUid===(window.currentUser||currentUser).uid;
     pwEl("host-tools").style.display=thovidPartyHost?"block":"none";
     pwEl("end").style.display=thovidPartyHost?"inline-block":"none";
     pwEl("host-label").textContent=thovidPartyHost?"You are the host.":"You are a participant.";
@@ -15488,7 +15497,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    const snap=await get(ref(db,"videos"));const all=snap.val()||{};
    const found=Object.entries(all).filter(([,v])=>v&&!v.terminated&&!(v.banned)&&String(v.title||"").toLowerCase().includes(q)).slice(0,30);
    const box=pwEl("search-results");box.innerHTML="";
-   if(!found.length){box.textContent="No matching videos found.";return;}
+   if(!found.length){box.textContent="No matching videos found.";return;}\n    pwStatus("Showing the first "+found.length+" matching videos (maximum 10).");
    for(const [id,v] of found){
     const card=document.createElement("div");card.className="pw-card";
     const img=document.createElement("img");img.alt="Video thumbnail";img.src=String(v.thumbnailUrl||v.thumbnail||v.thumbnailURL||"");img.onerror=()=>{img.style.visibility="hidden";};
@@ -15496,7 +15505,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
     const title=document.createElement("strong");title.textContent=String(v.title||"Untitled");
     const meta=document.createElement("div");meta.className="pw-muted";meta.textContent="Views: "+Number(v.views||v.viewCount||0).toLocaleString()+" · Likes: "+Number(v.likes||0).toLocaleString()+" · Dislikes: "+Number(v.dislikes||0).toLocaleString();
     const choose=document.createElement("button");choose.type="button";choose.textContent="Choose this video";
-    choose.onclick=async()=>{try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/video",{method:"POST",body:JSON.stringify({videoId:id})});pwStatus("Video selected for everyone.");}catch(e){pwStatus(e.message);}};
+    choose.onclick=async()=>{choose.disabled=true;choose.textContent="Selecting...";pwStatus("Selecting video for everyone...");try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/video",{method:"POST",body:JSON.stringify({videoId:id})});pwStatus("Video selected for everyone.");}catch(e){pwStatus("Could not select video: "+e.message);}finally{choose.disabled=false;choose.textContent="Choose this video";}};
     details.append(title,meta,choose);card.append(img,details);box.appendChild(card);
    }
   }catch(e){pwStatus(e.message);}
