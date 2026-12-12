@@ -15339,13 +15339,13 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    if(invite.status!=="pending")throw new Error("This invitation has already been answered.");
    if(accept){
     const collaborators=[...new Set([...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]),channelId])];
-    await update(videoRef,{"collaborationInvites/"+channelId+"/status":"accepted","collaborationInvites/"+channelId+"/acceptedAt":Date.now(),collaboratorChannelIds:collaborators});
+    await update(videoRef,{["collaborationInvites/"+channelId+"/status"]:"accepted",["collaborationInvites/"+channelId+"/acceptedAt"]:Date.now(),collaboratorChannelIds:collaborators});
     await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse: "accepted"});
     const fresh=(await get(videoRef)).val()||video;
     if(typeof notifyChannelSubscribers==="function")void notifyChannelSubscribers(fresh,videoId);
     showMessage("Collaboration accepted. The video now appears on both channels.");
    }else{
-    await update(videoRef,{"collaborationInvites/"+channelId+"/status":"declined","collaborationInvites/"+channelId+"/declinedAt":Date.now()});
+    await update(videoRef,{["collaborationInvites/"+channelId+"/status"]:"declined",["collaborationInvites/"+channelId+"/declinedAt"]:Date.now()});
     await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse:"declined"});
     showMessage("Collaboration invitation declined.");
    }
