@@ -2776,7 +2776,8 @@ async function uploadToAvailableServer(form, onProgress) {
             // the first host is still encoding it wastes bandwidth and CPU.
             if (requestBodySent && !permanentClientError) {
                 if (onProgress) onProgress(100, server, "checking");
-                const confirmed = await checkCompletedUpload(server, 60 * 60 * 1000);
+                console.warn("ThoVid: waiting up to 5 minutes for upload confirmation before trying the next backup:", server);
+                const confirmed = await checkCompletedUpload(server, 5 * 60 * 1000);
                 if (confirmed) {
                     console.log("ThoVid: recovered completed upload from status endpoint:", server);
                     return { data: confirmed, server };
