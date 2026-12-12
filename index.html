@@ -4732,6 +4732,8 @@ async function applyChannelPremiumRing(element,channel){
     if(lastError)console.warn("Could not load channel Premium ring from any server:",lastError.message);
 }
 function updatePremiumPresentation(){
+    const partyButton=$("party-watch-menu-btn");
+    if(partyButton)partyButton.style.display=(currentUser&&premiumStatusKnown&&isPremium)?"block":"none";
     // Fail closed while a signed-in account's Premium status is still being checked.
     // This prevents active Premium members from briefly seeing ads during login.
     const hideAds=!!currentUser&&(!premiumStatusKnown||isPremium);
@@ -14433,6 +14435,12 @@ window.thovidPageData={
   matching.forEach(([id,video])=>host.appendChild(createVideoElement(video,id)));
  }
 };
+ // Expose shared bindings needed by classic-script add-ons such as Party Watch.
+ Object.defineProperty(window,"currentUser",{configurable:true,get:()=>currentUser});
+ Object.defineProperty(window,"isPremium",{configurable:true,get:()=>isPremium});
+ window.db=db;window.ref=ref;window.get=get;window.set=set;window.update=update;window.remove=remove;window.onValue=onValue;
+ window.showMessage=showMessage;window.refreshPremiumStatus=refreshPremiumStatus;
+ window.createNotification=createNotification;window.partyWatchApi=partyWatchApi;window.openVideo=openVideo;
 </script>
 
 <div style="margin-top:25px;width:45%;">
