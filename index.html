@@ -15342,7 +15342,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
     await update(videoRef,{["collaborationInvites/"+channelId+"/status"]:"accepted",["collaborationInvites/"+channelId+"/acceptedAt"]:Date.now(),collaboratorChannelIds:collaborators});
     await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse: "accepted"});
     const fresh=(await get(videoRef)).val()||video;
-    if(typeof notifyChannelSubscribers==="function")void notifyChannelSubscribers(fresh,videoId);
+    if(typeof window.thovidNotifyChannelSubscribers==="function")void window.thovidNotifyChannelSubscribers(fresh,videoId);
     showMessage("Collaboration accepted. The video now appears on both channels.");
    }else{
     await update(videoRef,{["collaborationInvites/"+channelId+"/status"]:"declined",["collaborationInvites/"+channelId+"/declinedAt"]:Date.now()});
@@ -15351,8 +15351,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    }
   }catch(error){showMessage("Could not respond to collaboration: "+error.message)}
  };
- const originalNotify=notifyChannelSubscribers;
- notifyChannelSubscribers=async function(video,videoId){
+ window.thovidNotifyChannelSubscribers=async function(video,videoId){
   if(!video)return;
   const channelIds=[...new Set([video.channelId,...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[])].filter(Boolean))];
   for(const channelId of channelIds){
