@@ -15365,6 +15365,15 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   try{thovidPartyPlayerCleanup?.()}catch{}
   const player=document.getElementById("video-player");if(!player)return;
   player.controls=thovidPartyHost;
+  const applyState=state=>{
+   if(!state||!player.isConnected)return;
+   thovidPartyApplyingRemote=true;
+   const target=Math.max(0,Number(state.currentTime)||0);
+   if(Math.abs((player.currentTime||0)-target)>1.5){try{player.currentTime=target}catch{}}
+   if(state.paused)player.pause();else player.play().catch(()=>{});
+   setTimeout(()=>{thovidPartyApplyingRemote=false;},350);
+  };
+  get(ref(db,"partyWatchRooms/"+thovidPartyRoomId+"/playback")).then(snap=>applyState(snap.val())).catch(()=>{});
   const send=async()=>{
    if(!thovidPartyRoomId||!thovidPartyHost||thovidPartyApplyingRemote)return;
    try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/playback",{method:"POST",body:JSON.stringify({paused:player.paused,currentTime:player.currentTime||0})});}
@@ -15410,7 +15419,12 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/message",{method:"POST",body:JSON.stringify({message})});pwEl("chat-input").value="";}
   catch(error){pwStatus(error.message);}
  });
- pwEl("leave").onclick=()=>{pwDetach();pwStatus("You left the meeting. The host's room remains open.");};
+ pwEl("leave").onclick=async()=>{
+  if(!thovidPartyRoomId)return;
+  if(thovidPartyHost){pwStatus("The host must use End meeting for everyone.");return;}
+  try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/leave",{method:"POST",body:"{}"});pwDetach();pwStatus("You left the meeting. The host's room remains open.");}
+  catch(e){pwStatus(e.message);}
+ };
  pwEl("end").onclick=async()=>{
   if(!thovidPartyHost||!thovidPartyRoomId)return;
   if(!confirm("End this meeting for everyone? The room, participants, and all chat messages will be permanently deleted."))return;
