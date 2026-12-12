@@ -2607,12 +2607,11 @@ const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomai
 // All hosts are used for uploads, media failover, livestreams, games and Premium APIs.
 // Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
-    "https://thovid-server.onrender.com",   // Main server
+    "https://thovidserver5.onrender.com",  // Main server (Server 5)
     "https://thoserver-2.onrender.com",     // Backup 1
     "https://thovidserver-3.onrender.com",  // Backup 2
     "https://thovidserver4.onrender.com",   // Backup 3
-    "https://thovidserver5.onrender.com",   // Backup 4
-    "https://thovidserver6.onrender.com"    // Backup 5
+    "https://thovidserver6.onrender.com"    // Backup 4
 ].map(url=>url.replace(/\/+$/, ""));
 
 
@@ -10946,7 +10945,7 @@ gameBack.onclick=closeGame;
 let currentThoVidGameId=null;
 // Send Games API requests to the server with the current persistent view/profile fixes first.
 // The remaining hosts stay available as fallbacks if that server is offline.
-const GAME_API_SERVERS=["https://thovidserver4.onrender.com",...UPLOAD_SERVERS.filter(host=>host!=="https://thovidserver4.onrender.com")];
+const GAME_API_SERVERS=[...UPLOAD_SERVERS];
 async function gameApi(path, options={}) {
     if(!currentUser) throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
