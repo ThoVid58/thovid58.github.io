@@ -1265,6 +1265,25 @@ body.thovid-theater-mode #video-content .thovid-ad-player-wrap{max-width:none!im
 body.thovid-theater-mode #video-content .video-recommendation-column{display:none!important}
 body.thovid-theater-mode #video-content>h2{padding:10px}
 .thovid-home-ad-card{position:relative}.thovid-home-ad-badge{position:absolute;top:12px;left:12px;z-index:5;display:inline-block;background:#ffd928;color:#111;font-size:11px;font-weight:800;letter-spacing:.5px;line-height:1;padding:4px 7px;border:1px solid #b28b00;border-radius:2px;box-shadow:0 1px 3px #0006;pointer-events:none}.thovid-home-ad-card .thumbnail{border:2px solid #777}
+/* ThoVid Games: consistent cards and responsive layout across laptop, tablet and phone. */
+.thovid-games-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.game-card{min-width:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.game-card img{border:1px solid #ddd}
+.game-card h3{overflow-wrap:anywhere}
+.game-comment{border-bottom:1px solid #ddd;padding:10px 0}
+.game-comment-header{display:flex;align-items:center;gap:9px;min-width:0}
+.game-comment-profile{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#ddd;flex:0 0 38px}
+.game-comment-author{font-weight:700;color:#065fd4;text-decoration:none;overflow-wrap:anywhere}
+.game-comment-author:hover{text-decoration:underline}
+.game-comment-date{display:block;color:#777;font-size:12px;margin-top:2px}
+.game-comment-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 0 47px}
+#game-like.game-vote-active,#game-dislike.game-vote-active{background:#e8e8e8;border-color:#555;font-weight:700}
+@media(max-width:850px){.thovid-games-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.thovid-games-grid{grid-template-columns:minmax(0,1fr)}#game-player-view{padding:7px!important}#game-player-view iframe{height:60vh!important}}
+body.dark-mode .game-comment{border-color:#444}
+body.dark-mode .game-comment-author{color:#8ab4f8}
+body.dark-mode .game-comment-date{color:#bbb}
+body.dark-mode #game-like.game-vote-active,body.dark-mode #game-dislike.game-vote-active{background:#414141;color:#fff;border-color:#888}
 </style>
 <style>
 #thovid-continue-watching{margin:12px 0;padding:10px;border:1px solid #ddd;background:#fff}
@@ -2463,7 +2482,8 @@ style="padding:9px 14px"
 
 <div
 id="games-list"
-style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:15px"
+class="thovid-games-grid"
+style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px"
 >
 <p class="empty">Loading games...</p>
 </div>
@@ -11021,6 +11041,10 @@ async function openGame(id,game){
     $("game-player-title").textContent=game.title||game.name||"ThoVid Game";
     $("game-player-description").textContent=game.description||"";
     $("game-player-stats").textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
+    $("game-like").setAttribute("aria-pressed","false");
+    $("game-dislike").setAttribute("aria-pressed","false");
+    $("game-like").classList.remove("game-vote-active");
+    $("game-dislike").classList.remove("game-vote-active");
     if(game.driveFileId){
         $("game-frame").src="about:blank";
         try{
@@ -11030,19 +11054,63 @@ async function openGame(id,game){
             console.error("ThoVid game playback failed on every configured server:",error);
             showMessage("This game server is currently unavailable. ThoVid checked all configured game servers; please try again shortly.");
         }
-        try{await gameApi("/games/"+encodeURIComponent(id)+"/view");}catch(e){console.warn("Game view tracking:",e.message);}
     }else if(game.url){$("game-frame").src=game.url;}
     else {$("game-frame").src="about:blank";showMessage("This game has no playable HTML file.");}
+    // A new ID is generated for every deliberate open; backup retries share it.
+    const visitId=(typeof crypto!=="undefined"&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,""):("visit_"+Date.now()+"_"+Math.random().toString(36).slice(2));
+    try{await gameApi("/games/"+encodeURIComponent(id)+"/view",{body:{visitId}});}
+    catch(e){console.warn("Game view tracking:",e.message);}
+    await refreshCurrentGameStats();
     await loadGameComments(id);
 }
-async function refreshCurrentGameStats(){if(!currentThoVidGameId)return;const snap=await get(ref(db,"games/"+currentThoVidGameId));const g=snap.val()||{};$("game-player-stats").textContent=(Number(g.views)||0)+" views · "+(Number(g.likes)||0)+" likes · "+(Number(g.dislikes)||0)+" dislikes";}
+async function refreshCurrentGameStats(){
+    if(!currentThoVidGameId)return;
+    try{
+        const result=await gameApi("/games/"+encodeURIComponent(currentThoVidGameId)+"/stats",{method:"GET"});
+        const stats=result.data.stats||{};
+        $("game-player-stats").textContent=(Number(stats.views)||0)+" views · "+(Number(stats.likes)||0)+" likes · "+(Number(stats.dislikes)||0)+" dislikes";
+        const vote=result.data.vote||null;
+        $("game-like").setAttribute("aria-pressed",String(vote==="like"));
+        $("game-dislike").setAttribute("aria-pressed",String(vote==="dislike"));
+        $("game-like").classList.toggle("game-vote-active",vote==="like");
+        $("game-dislike").classList.toggle("game-vote-active",vote==="dislike");
+    }catch(e){console.warn("Could not refresh game stats:",e.message);}
+}
 async function loadGameComments(id){
     const list=$("game-comment-list");list.innerHTML='<p class="empty">Loading comments...</p>';
     try{
         const result=await gameApi("/games/"+encodeURIComponent(id)+"/comments",{method:"GET"}), comments=result.data.comments||{};list.replaceChildren();
         const rows=Object.entries(comments).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
         if(!rows.length){list.innerHTML='<p class="empty">No comments yet.</p>';return;}
-        rows.forEach(([,comment])=>{const item=document.createElement("div");item.style.cssText="border-bottom:1px solid #ddd;padding:8px 0";const author=document.createElement("strong");author.textContent=comment.author||"ThoVid user";const body=document.createElement("p");body.textContent=comment.text||"";body.style.whiteSpace="pre-wrap";item.append(author,body);list.appendChild(item);});
+        for(const [,comment] of rows){
+            const item=document.createElement("div");item.className="game-comment";
+            const header=document.createElement("div");header.className="game-comment-header";
+            const img=document.createElement("img");img.className="game-comment-profile";img.alt="Channel profile picture";img.src=comment.profilePic||NO_PROFILE;
+            const author=document.createElement("a");author.className="game-comment-author";author.textContent=String(comment.channelName||comment.author||"").includes("@")?"ThoVid user":(comment.channelName||comment.author||"ThoVid user");
+            const channelId=String(comment.channelId||"");
+            const setChannel=(channel)=>{
+                if(channel){
+                    author.textContent=channel.name||channel.username||"ThoVid channel";
+                    img.src=channelArtworkImageUrl(channel,"profile")||NO_PROFILE;
+                    const targetId=String(channel.id||channelId);
+                    if(targetId){author.href="/channel="+encodeURIComponent(targetId);author.onclick=e=>{e.preventDefault();openChannel(targetId);};img.style.cursor="pointer";img.onclick=()=>openChannel(targetId);}
+                }else{
+                    img.src=comment.profilePic||NO_PROFILE;
+                    author.textContent=String(comment.author||"").includes("@")?"ThoVid user":(comment.channelName||comment.author||"ThoVid user");
+                    if(channelId){author.href="/channel="+encodeURIComponent(channelId);author.onclick=e=>{e.preventDefault();openChannel(channelId);};}
+                }
+            };
+            if(channelId){
+                setChannel({id:channelId,name:comment.channelName||comment.author,profilePic:comment.profilePic,profilePicDriveFileId:comment.profilePicDriveFileId});
+            }else if(comment.uid){
+                author.textContent="Loading channel...";
+                getUserChannel(comment.uid).then(setChannel).catch(()=>setChannel(null));
+            }
+            const date=document.createElement("span");date.className="game-comment-date";date.textContent=formatDate(comment.createdAt);
+            const authorWrap=document.createElement("div");authorWrap.append(author,date);header.append(img,authorWrap);
+            const body=document.createElement("p");body.className="game-comment-text";body.textContent=comment.text||"";
+            item.append(header,body);list.appendChild(item);
+        }
     }catch(e){list.textContent="Could not load comments: "+e.message;}
 }
 const addGameButton=$("add-game");
@@ -11063,8 +11131,8 @@ if(addGameButton)addGameButton.onclick=async()=>{
     }catch(e){status.textContent="Upload failed: "+e.message;showMessage("Could not upload game: "+e.message);}
     finally{addGameButton.disabled=false;}
 };
-$("game-like").onclick=async()=>{if(!currentThoVidGameId)return;try{await gameApi("/games/"+currentThoVidGameId+"/vote",{body:{vote:"like"}});await refreshCurrentGameStats();showMessage("Like saved.");}catch(e){showMessage(e.message);}};
-$("game-dislike").onclick=async()=>{if(!currentThoVidGameId)return;try{await gameApi("/games/"+currentThoVidGameId+"/vote",{body:{vote:"dislike"}});await refreshCurrentGameStats();showMessage("Dislike saved.");}catch(e){showMessage(e.message);}};
+$("game-like").onclick=async()=>{if(!currentThoVidGameId)return;try{const vote=$("game-like").getAttribute("aria-pressed")==="true"?"none":"like";await gameApi("/games/"+currentThoVidGameId+"/vote",{body:{vote}});await refreshCurrentGameStats();showMessage(vote==="none"?"Like removed.":"Like saved.");}catch(e){showMessage(e.message);}};
+$("game-dislike").onclick=async()=>{if(!currentThoVidGameId)return;try{const vote=$("game-dislike").getAttribute("aria-pressed")==="true"?"none":"dislike";await gameApi("/games/"+currentThoVidGameId+"/vote",{body:{vote}});await refreshCurrentGameStats();showMessage(vote==="none"?"Dislike removed.":"Dislike saved.");}catch(e){showMessage(e.message);}};
 $("game-comment-submit").onclick=async()=>{
     const text=$("game-comment-input").value.trim();if(!currentThoVidGameId||!text)return showMessage("Write a comment first.");
     const button=$("game-comment-submit");button.disabled=true;
