@@ -11805,7 +11805,7 @@ const thovidForumGroups={
  "playlists":"Playlists",
  "off-topic":"Off-topic lounge"
 };
-let thovidForumGroup=null,thovidForumUnsub=null,thovidForumCountsUnsub=null;
+let thovidForumGroup=null,thovidForumUnsub=null,thovidForumCountsUnsubs=[];
 function thovidForumName(){return currentUser?.displayName||currentUser?.email?.split("@")[0]||"ThoVid user";}
 async function thovidForumProfile(){
  let name=thovidForumName(),avatar="";
@@ -11817,8 +11817,8 @@ function thovidForumRole(){return isAdmin?"Developer":isModerator?"Moderator":"M
 function thovidForumPath(group,post){return "/forums/group="+encodeURIComponent(group)+(post?"/post="+encodeURIComponent(post):"");}
 function thovidForumOpen(group=null,post=null,replace=false){
  if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}
- if(thovidForumCountsUnsub){thovidForumCountsUnsub();thovidForumCountsUnsub=null;}
- if(!group){thovidForumCountsUnsub=onValue(ref(db,"forums/groups"),snap=>{const groups=snap.val()||{};document.querySelectorAll("[data-forum-count]").forEach(el=>{const key=el.dataset.forumCount;const posts=groups[key]?.posts||{};const count=Object.keys(posts).filter(id=>posts[id]&&typeof posts[id]==="object").length;el.textContent=count+" "+(count===1?"post":"posts");});},err=>console.warn("Forum post counts unavailable:",err));}
+ thovidForumCountsUnsubs.forEach(unsub=>unsub());thovidForumCountsUnsubs=[];
+ if(!group){Object.keys(thovidForumGroups).forEach(key=>{const unsub=onValue(ref(db,"forums/groups/"+key+"/posts"),snap=>{const posts=snap.val()||{};const count=Object.keys(posts).filter(id=>posts[id]&&typeof posts[id]==="object").length;const el=document.querySelector('[data-forum-count="'+key+'"]');if(el)el.textContent=count+" "+(count===1?"post":"posts");},err=>console.warn("Forum post count unavailable for "+key+":",err));thovidForumCountsUnsubs.push(unsub);});}
  ["auth","app","user-area","channel-view","video-view","premium-view","games-view","game-player-view","playlist-view","settings-view","dashboard-view","trendly-view","live-stream-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
  $("forums-view").style.display="block";
  $("forums-groups").style.display=group?"none":"block";
@@ -11883,7 +11883,7 @@ function thovidForumOpen(group=null,post=null,replace=false){
  const path=group?thovidForumPath(group,post):"/forums";
  try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"forums",group,post},"",path);}catch(e){console.warn("Forum URL update failed",e);}
 }
-$("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}if(thovidForumCountsUnsub){thovidForumCountsUnsub();thovidForumCountsUnsub=null;}$("forums-view").style.display="none";history.replaceState({thovidRoute:true,type:"home"},"","/");showApp();});
+$("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}thovidForumCountsUnsubs.forEach(unsub=>unsub());thovidForumCountsUnsubs=[];$("forums-view").style.display="none";history.replaceState({thovidRoute:true,type:"home"},"","/");showApp();});
 $("forums-groups-back")?.addEventListener("click",()=>thovidForumOpen());
 document.querySelectorAll("[data-forum-group]").forEach(el=>el.addEventListener("click",()=>thovidForumOpen(el.dataset.forumGroup)));
 
@@ -11916,7 +11916,7 @@ function thovidSetSimpleUrl(path,replace=false,state={thovidRoute:true}){
 }
 function thovidShowHomeAndClearRoute(){
  if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}
- if(thovidForumCountsUnsub){thovidForumCountsUnsub();thovidForumCountsUnsub=null;}
+ thovidForumCountsUnsubs.forEach(unsub=>unsub());thovidForumCountsUnsubs=[];
  const forum=$("forums-view");if(forum)forum.style.display="none";
  thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
  if(currentUser)showApp();else showAuth();
