@@ -1569,6 +1569,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <button id="dashboard-menu-btn">ThoVid Studio</button>
 
 <button id="playlist-menu-btn">Playlist</button>
+<button id="party-watch-menu-btn" type="button">Party Watch</button>
 <button id="profile-signout-btn">Sign Out</button>
 </div>
 
@@ -1984,6 +1985,17 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
         <textarea id="settings-channel-description" maxlength="5000" placeholder="Describe your channel..." rows="5" style="width:100%;max-width:600px;display:block"></textarea>
         <div style="font-size:13px;color:#666;margin:4px 0">Tell viewers what your channel is about. Maximum 5,000 characters.</div>
         <button id="save-channel-description" type="button">Save Description</button>
+    </details>
+
+    <details class="settings-group" open>
+        <summary>Notification Settings</summary>
+        <p>Choose which types of ThoVid notifications you want to receive. Turning a category off hides those notifications in your notification list; it does not remove old records.</p>
+        <label style="display:block;margin:9px 0"><input id="notify-party-watch" type="checkbox" checked> Party Watch invitations</label>
+        <label style="display:block;margin:9px 0"><input id="notify-forums" type="checkbox" checked> Forum replies and activity</label>
+        <label style="display:block;margin:9px 0"><input id="notify-collaborations" type="checkbox" checked> Video collaboration invitations</label>
+        <label style="display:block;margin:9px 0"><input id="notify-other" type="checkbox" checked> Other ThoVid notifications</label>
+        <button id="save-notification-settings" type="button">Save Notification Settings</button>
+        <span id="notification-settings-status" role="status" style="font-size:13px;color:#666;margin-left:8px"></span>
     </details>
 
     <details class="settings-group" open>
@@ -3246,11 +3258,25 @@ function startNotifications(uid) {
 
     notificationsUnsubscribe = onValue(
         ref(db, "users/" + uid + "/notifications"),
-        snap => {
+        async snap => {
             const raw = snap.val() || {};
+            let notificationPrefs={};
+            try {
+                const prefsSnap=await get(ref(db,"users/"+uid+"/notificationPreferences"));
+                notificationPrefs=prefsSnap.val()||{};
+            } catch(error) {
+                console.warn("Notification preferences could not be loaded:",error);
+            }
 
             const items = Object.entries(raw)
-                .filter(([id, n]) => n && typeof n === "object")
+                .filter(([id, n]) => {
+                    if(!n || typeof n !== "object")return false;
+                    const type=String(n.type||"");
+                    if(type==="party_watch_invite")return notificationPrefs.partyWatch!==false;
+                    if(type.startsWith("forum_")||type.includes("forum"))return notificationPrefs.forums!==false;
+                    if(type==="collaboration_invite")return notificationPrefs.collaborations!==false;
+                    return notificationPrefs.other!==false;
+                })
                 .sort((a, b) =>
                     Number(b[1].createdAt || 0) -
                     Number(a[1].createdAt || 0)
@@ -4633,6 +4659,12 @@ $("save-premium-ring").onclick=async()=>{
 };
 
 $("profile-button").onclick=toggleProfileMenu;
+$("party-watch-menu-btn").onclick=()=>{
+    closeProfileMenu();
+    if(!currentUser)return showMessage("Sign in to use Party Watch.");
+    pwPanel(true);
+    pwStatus("Create or join a Premium meeting.");
+};
 $("profile-menu").addEventListener("click",e=>{if(e.target.closest("button"))closeProfileMenu()});
 $("dashboard-menu-btn").onclick=openDashboard;
 $("settings-shortcut").onclick=openSettings;
@@ -4976,6 +5008,12 @@ $("premium-ring-status").textContent=isPremium?"Premium feature":"Premium member
 applyPremiumRing($("settings-profile-pic"));
 applySavedTheme(account.theme||"light");
 $("settings-birth-date").value=account.birthDate||"";
+const notificationPrefs=account.notificationPreferences||{};
+$("notify-party-watch").checked=notificationPrefs.partyWatch!==false;
+$("notify-forums").checked=notificationPrefs.forums!==false;
+$("notify-collaborations").checked=notificationPrefs.collaborations!==false;
+$("notify-other").checked=notificationPrefs.other!==false;
+$("notification-settings-status").textContent="";
 const accountAge=getAgeFromBirthDate(account.birthDate);
 $("settings-safesearch").checked=accountAge!==null&&accountAge<18?true:account.safeSearch===true;
 $("settings-safesearch").disabled=accountAge!==null&&accountAge<18;
@@ -5072,6 +5110,26 @@ showMessage(
 }
 }
 
+
+$("save-notification-settings")?.addEventListener("click",async()=>{
+    if(!currentUser)return showMessage("Sign in to save notification settings.");
+    const button=$("save-notification-settings");
+    button.disabled=true;
+    $("notification-settings-status").textContent="Saving...";
+    try{
+        await update(ref(db,"users/"+currentUser.uid+"/notificationPreferences"),{
+            partyWatch:$("notify-party-watch").checked,
+            forums:$("notify-forums").checked,
+            collaborations:$("notify-collaborations").checked,
+            other:$("notify-other").checked
+        });
+        $("notification-settings-status").textContent="Notification settings saved.";
+        showMessage("Notification settings saved.");
+    }catch(error){
+        $("notification-settings-status").textContent="Could not save settings.";
+        showMessage("Could not save notification settings: "+error.message);
+    }finally{button.disabled=false;}
+});
 
 if($("save-channel-name")){
 $("save-channel-name").onclick=async()=>{
