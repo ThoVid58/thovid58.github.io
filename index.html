@@ -3301,6 +3301,28 @@ function startNotifications(uid) {
                 sender.style.cssText = "display:block;color:#555;margin-top:3px;font-weight:600";
                 sender.textContent = n.senderName && !String(n.senderName).includes("@") ? String(n.senderName) : "ThoVid";
                 content.append(title, message, sender, date);
+                if(n.type==="party_watch_invite"&&!n.partyWatchResponse){
+                    const partyActions=document.createElement("div");
+                    partyActions.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px";
+                    const acceptParty=document.createElement("button");
+                    acceptParty.type="button";acceptParty.textContent="Accept invitation";
+                    const declineParty=document.createElement("button");
+                    declineParty.type="button";declineParty.textContent="Decline";
+                    acceptParty.onclick=async event=>{
+                        event.stopPropagation();acceptParty.disabled=true;declineParty.disabled=true;
+                        try{
+                            await update(ref(db,"users/"+uid+"/notifications/"+id),{read:true,partyWatchResponse:"accepted"});
+                            pwPanel(true);await pwJoinRoom(n.partyWatchId,false);
+                        }catch(error){acceptParty.disabled=false;declineParty.disabled=false;showMessage(error.message||"Could not join Party Watch.");}
+                    };
+                    declineParty.onclick=async event=>{
+                        event.stopPropagation();acceptParty.disabled=true;declineParty.disabled=true;
+                        try{await update(ref(db,"users/"+uid+"/notifications/"+id),{read:true,partyWatchResponse:"declined"});}
+                        catch(error){acceptParty.disabled=false;declineParty.disabled=false;console.warn("Could not decline Party Watch invitation:",error);}
+                    };
+                    partyActions.append(acceptParty,declineParty);content.appendChild(partyActions);
+                }
+
                 if(n.type==="collaboration_invite"&&!n.collaborationResponse){
                     const collaborationActions=document.createElement("div");
                     collaborationActions.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px";
@@ -15456,7 +15478,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 <div id="thovid-party-panel" role="dialog" aria-modal="true" aria-label="Party Watch">
  <div class="pw-shell">
   <div class="pw-row" style="justify-content:space-between"><h2 style="margin:0">Party Watch</h2><button id="thovid-party-close" type="button">Close</button></div>
-  <p class="pw-muted">Watch ThoVid videos together, chat, and invite Premium members. Up to 12 people per room.</p>
+  <p class="pw-muted">Watch ThoVid videos together, chat, and invite Premium members. Up to 6 people total per room, including the host.</p>
   <div id="thovid-party-start">
    <div class="pw-row"><button id="thovid-party-create" type="button">Create meeting (Premium)</button></div>
    <div class="pw-row"><input id="thovid-party-join-code" class="pw-field" placeholder="Paste a Party Watch room code"><button id="thovid-party-join" type="button">Join meeting</button></div>
