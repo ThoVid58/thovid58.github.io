@@ -13957,7 +13957,7 @@ function thovidAiDrawScanList(statuses,videos){
   const entries=Object.entries(statuses||{})
     .filter(([id,s])=>s?.flagged===true && videos?.[id] && !videos[id].banned && !videos[id].terminated)
     .sort((a,b)=>(b[1]?.checkedAt||0)-(a[1]?.checkedAt||0))
-    .slice(0,30);
+    .slice(0,10);
   results.replaceChildren();
   if(!entries.length){results.textContent='No flagged videos.';return;}
   for(const [id,s] of entries){
