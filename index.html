@@ -15382,11 +15382,11 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
  let thovidPartyHost=false, thovidPartyLastVideoId="", thovidPartyApplyingRemote=false;
  const pwEl=id=>document.getElementById("thovid-party-"+id);
  function pwStatus(message){const el=pwEl("status");if(el)el.textContent=String(message||"");}
- function pwPanel(open=true){pwEl("panel").style.display=open?"block":"none";}
+ function pwPanel(open=true){const panel=pwEl("panel");if(panel)panel.style.display=open?"block":"none";}
  // Bridge the Party Watch module to the profile menu and notification scripts.
  window.thovidOpenPartyWatch=function(){
   pwPanel(true);
-  pwStatus(currentUser?"Create or join a Premium meeting.":"Sign in to use Party Watch.");
+  pwStatus(window.currentUser?"Create or join a Premium meeting.":"Sign in to use Party Watch.");
  };
  window.thovidAcceptPartyInvite=async function(roomId){
   pwPanel(true);
@@ -15399,7 +15399,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   pwEl("room").style.display="none";pwEl("start").style.display="block";
  }
  async function pwPremium(){
-  if(!currentUser)throw new Error("Sign in to ThoVid first.");
+  if(!window.currentUser)throw new Error("Sign in to ThoVid first.");
   const active=await refreshPremiumStatus();
   if(!active)throw new Error("Party Watch is available to active ThoVid Premium members only.");
  }
@@ -15500,36 +15500,44 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    }
   }catch(e){pwStatus(e.message);}
  }
- pwEl("open").onclick=()=>{pwPanel(true);pwStatus(currentUser?"Create or join a Premium meeting.":"Sign in to use Party Watch.");};
- pwEl("close").onclick=()=>pwPanel(false);
- pwEl("create").onclick=pwCreate;
- pwEl("join").onclick=()=>pwJoinRoom(pwEl("join-code").value,false);
- pwEl("copy").onclick=()=>{if(thovidPartyRoomId)navigator.clipboard?.writeText(thovidPartyRoomId).then(()=>pwStatus("Room code copied."),()=>pwStatus("Copy failed; select the room code manually."));};
- pwEl("search-btn").onclick=pwSearchVideos;
- pwEl("search").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();pwSearchVideos();}});
- pwEl("invite").onclick=async()=>{
-  try{const uid=String(pwEl("invite-uid").value||"").trim();await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/invite",{method:"POST",body:JSON.stringify({recipientUid:uid})});pwStatus("Invitation sent to that ThoVid user.");pwEl("invite-uid").value="";}
-  catch(e){pwStatus(e.message);}
- };
- pwEl("chat-form").addEventListener("submit",async e=>{
-  e.preventDefault();const message=String(pwEl("chat-input").value||"").trim();if(!message)return;
-  try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/message",{method:"POST",body:JSON.stringify({message})});pwEl("chat-input").value="";}
-  catch(error){pwStatus(error.message);}
- });
- pwEl("leave").onclick=async()=>{
-  if(!thovidPartyRoomId)return;
-  if(thovidPartyHost){pwStatus("The host must use End meeting for everyone.");return;}
-  try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/leave",{method:"POST",body:"{}"});pwDetach();pwStatus("You left the meeting. The host's room remains open.");}
-  catch(e){pwStatus(e.message);}
- };
- pwEl("end").onclick=async()=>{
-  if(!thovidPartyHost||!thovidPartyRoomId)return;
-  if(!confirm("End this meeting for everyone? The room, participants, and all chat messages will be permanently deleted."))return;
-  try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/end",{method:"POST",body:"{}"});pwDetach();pwStatus("Meeting ended. Firebase room and messages deleted.");}
-  catch(e){pwStatus(e.message);}
- };
+  // The modal markup follows this script, so bind only after DOM parsing completes.
+  function pwInitControls(){
+   const required=["open","close","create","join","copy","search-btn","search","invite","chat-form","leave","end","panel","status"];
+   const missing=required.filter(id=>!pwEl(id));
+   if(missing.length){console.error("ThoVid Party Watch: missing HTML controls:",missing);return;}
+   pwEl("open").onclick=()=>{pwPanel(true);pwStatus(window.currentUser?"Create or join a Premium meeting.":"Sign in to use Party Watch.");};
+   pwEl("close").onclick=()=>pwPanel(false);
+   pwEl("create").onclick=pwCreate;
+   pwEl("join").onclick=()=>pwJoinRoom(pwEl("join-code").value,false);
+   pwEl("copy").onclick=()=>{if(thovidPartyRoomId)navigator.clipboard?.writeText(thovidPartyRoomId).then(()=>pwStatus("Room code copied."),()=>pwStatus("Copy failed; select the room code manually."));};
+   pwEl("search-btn").onclick=pwSearchVideos;
+   pwEl("search").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();pwSearchVideos();}});
+   pwEl("invite").onclick=async()=>{
+    try{const uid=String(pwEl("invite-uid").value||"").trim();if(!uid)throw new Error("Enter the invitee's ThoVid user ID.");await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/invite",{method:"POST",body:JSON.stringify({recipientUid:uid})});pwStatus("Invitation sent to that ThoVid user.");pwEl("invite-uid").value="";}
+    catch(e){pwStatus(e.message);}
+   };
+   pwEl("chat-form").addEventListener("submit",async e=>{
+    e.preventDefault();const message=String(pwEl("chat-input").value||"").trim();if(!message)return;
+    try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/message",{method:"POST",body:JSON.stringify({message})});pwEl("chat-input").value="";}
+    catch(error){pwStatus(error.message);}
+   });
+   pwEl("leave").onclick=async()=>{
+    if(!thovidPartyRoomId)return;
+    if(thovidPartyHost){pwStatus("The host must use End meeting for everyone.");return;}
+    try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/leave",{method:"POST",body:"{}"});pwDetach();pwStatus("You left the meeting. The host's room remains open.");}
+    catch(e){pwStatus(e.message);}
+   };
+   pwEl("end").onclick=async()=>{
+    if(!thovidPartyHost||!thovidPartyRoomId)return;
+    if(!confirm("End this meeting for everyone? The room, participants, and all chat messages will be permanently deleted."))return;
+    try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/end",{method:"POST",body:"{}"});pwDetach();pwStatus("Meeting ended for everyone.");}
+    catch(e){pwStatus(e.message);}
+   };
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",pwInitControls,{once:true});
+  else pwInitControls();
 
-})();
+ })();
 
 </script>
 
