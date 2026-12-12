@@ -2607,11 +2607,12 @@ const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomai
 // All hosts are used for uploads, media failover, livestreams, games and Premium APIs.
 // Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
-    "https://thovidserver5.onrender.com",  // Main server (Server 5)
-    "https://thoserver-2.onrender.com",     // Backup 1
-    "https://thovidserver-3.onrender.com",  // Backup 2
-    "https://thovidserver4.onrender.com",   // Backup 3
-    "https://thovidserver6.onrender.com"    // Backup 4
+    "https://thovid-server.onrender.com",    // Main server (Server 1)
+    "https://thoserver-2.onrender.com",      // Backup 1 (Server 2)
+    "https://thovidserver-3.onrender.com",   // Backup 2 (Server 3)
+    "https://thovidserver4.onrender.com",    // Backup 3 (Server 4)
+    "https://thovidserver5.onrender.com",    // Backup 4 (Server 5)
+    "https://thovidserver6.onrender.com"     // Backup 5 (Server 6)
 ].map(url=>url.replace(/\/+$/, ""));
 
 
@@ -10945,6 +10946,34 @@ gameBack.onclick=closeGame;
 let currentThoVidGameId=null;
 // Send Games API requests to the server with the current persistent view/profile fixes first.
 // The remaining hosts stay available as fallbacks if that server is offline.
+
+/* Party Watch API: try Server 1 first, then every configured backup.
+   Each host must have the same Party Watch routes and shared Firebase data. */
+async function partyWatchApi(path, options={}) {
+    if(!currentUser) throw new Error("Please sign in first.");
+    const token=await currentUser.getIdToken();
+    let lastError=null;
+    for(const host of UPLOAD_SERVERS){
+        try{
+            const headers={Authorization:"Bearer "+token,...(options.headers||{})};
+            if(options.body && !headers["Content-Type"]) headers["Content-Type"]="application/json";
+            const response=await fetch(host+path,{...options,headers,cache:"no-store"});
+            if(response.ok) return await response.json().catch(()=>({}));
+            const body=await response.text().catch(()=>"");
+            // A missing route or unavailable host should fall through to the next backup.
+            if(response.status===404 || response.status===405 || response.status>=500){
+                lastError=new Error("HTTP "+response.status+" from "+host+(body?": "+body.slice(0,180):""));
+                continue;
+            }
+            // Authentication/permission/validation errors are real request errors, not failover.
+            throw new Error(body||("Party Watch request failed (HTTP "+response.status+")."));
+        }catch(error){
+            lastError=error;
+            console.warn("ThoVid Party Watch: trying next server after failure:",host,error.message);
+        }
+    }
+    throw new Error("Party Watch is unavailable on all "+UPLOAD_SERVERS.length+" configured servers. "+(lastError?.message||"No server responded."));
+}
 const GAME_API_SERVERS=[...UPLOAD_SERVERS];
 async function gameApi(path, options={}) {
     if(!currentUser) throw new Error("Please sign in first.");
