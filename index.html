@@ -15495,9 +15495,10 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    const q=String(pwEl("search").value||"").trim().toLowerCase();
    if(!q)throw new Error("Type a video title to search.");
    const snap=await get(ref(db,"videos"));const all=snap.val()||{};
-   const found=Object.entries(all).filter(([,v])=>v&&!v.terminated&&!(v.banned)&&String(v.title||"").toLowerCase().includes(q)).slice(0,30);
+   const found=Object.entries(all).filter(([,v])=>v&&!v.terminated&&!(v.banned)&&String(v.title||"").toLowerCase().includes(q)).slice(0,10);
    const box=pwEl("search-results");box.innerHTML="";
-   if(!found.length){box.textContent="No matching videos found.";return;}\n    pwStatus("Showing the first "+found.length+" matching videos (maximum 10).");
+    if(!found.length){box.textContent="No matching videos found.";return;}
+    pwStatus("Showing the first "+found.length+" matching videos (maximum 10).");
    for(const [id,v] of found){
     const card=document.createElement("div");card.className="pw-card";
     const img=document.createElement("img");img.alt="Video thumbnail";img.src=String(v.thumbnailUrl||v.thumbnail||v.thumbnailURL||"");img.onerror=()=>{img.style.visibility="hidden";};
