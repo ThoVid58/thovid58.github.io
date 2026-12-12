@@ -10944,11 +10944,14 @@ gameBack.onclick=closeGame;
 }
 
 let currentThoVidGameId=null;
+// Send Games API requests to the server with the current persistent view/profile fixes first.
+// The remaining hosts stay available as fallbacks if that server is offline.
+const GAME_API_SERVERS=["https://thovidserver4.onrender.com",...UPLOAD_SERVERS.filter(host=>host!=="https://thovidserver4.onrender.com")];
 async function gameApi(path, options={}) {
     if(!currentUser) throw new Error("Please sign in first.");
     const token=await currentUser.getIdToken();
     let lastError=null;
-    for(const host of UPLOAD_SERVERS){
+    for(const host of GAME_API_SERVERS){
         try{
             const headers={Authorization:"Bearer "+token,...(options.body instanceof FormData?{}:{"Content-Type":"application/json"})};
             const response=await fetch(host+path,{method:options.method||"POST",headers,body:options.body instanceof FormData?options.body:(options.body===undefined?undefined:JSON.stringify(options.body)),cache:"no-store"});
