@@ -1218,9 +1218,21 @@ body.auth-page-open #auth #auth-login-actions button:focus-visible{
 .video-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 body.dark-mode .thovid-share-button{background:#fff!important;color:#111!important;border-color:#ddd!important}
 #forums-view{display:none;position:fixed;inset:0;z-index:38000;background:#fafafa;color:#111;overflow:auto;padding:14px}
-.forums-inner{max-width:900px;margin:auto}
-.forum-group,.forum-post{border:1px solid #ddd;background:#fff;padding:12px;margin:9px 0}
-.forum-group{cursor:pointer}.forum-group:hover{background:#f5f5f5}
+.forums-inner{max-width:1100px;margin:auto}
+#forums-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+#forums-groups>h3,#forums-groups>p{grid-column:1/-1}
+.forum-group,.forum-post{border:1px solid #ddd;background:#fff;padding:12px;margin:0;min-width:0}
+.forum-group{cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;min-height:112px}.forum-group:hover{background:#f5f5f5}
+.forum-count{font-size:12px;color:#666;margin-top:10px;padding-top:7px;border-top:1px solid #e5e5e5}
+.forum-post-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:9px;border-top:1px solid #ddd}
+.forum-post-actions button{margin:0}
+.forum-post-actions button[aria-pressed="true"]{font-weight:700;border-color:#555;background:#eee}
+#forums-post-list{display:grid;grid-template-columns:1fr;gap:12px}
+#forums-post-list>.empty{grid-column:1/-1}
+body.dark-mode .forum-count{color:#bbb;border-color:#444}
+body.dark-mode .forum-post-actions{border-color:#444}
+@media(max-width:760px){#forums-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){#forums-groups{grid-template-columns:1fr}}
 .forum-meta{font-size:12px;color:#666;margin-top:5px}
 .forum-reply{border:1px solid #ddd;background:#fafafa;padding:10px;margin:8px 0 8px 18px}
 .forum-staff-reply{border:2px solid #777;background:#f1f4f8}
@@ -11793,7 +11805,7 @@ const thovidForumGroups={
  "playlists":"Playlists",
  "off-topic":"Off-topic lounge"
 };
-let thovidForumGroup=null,thovidForumUnsub=null;
+let thovidForumGroup=null,thovidForumUnsub=null,thovidForumCountsUnsub=null;
 function thovidForumName(){return currentUser?.displayName||currentUser?.email?.split("@")[0]||"ThoVid user";}
 async function thovidForumProfile(){
  let name=thovidForumName(),avatar="";
@@ -11805,6 +11817,8 @@ function thovidForumRole(){return isAdmin?"Developer":isModerator?"Moderator":"M
 function thovidForumPath(group,post){return "/forums/group="+encodeURIComponent(group)+(post?"/post="+encodeURIComponent(post):"");}
 function thovidForumOpen(group=null,post=null,replace=false){
  if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}
+ if(thovidForumCountsUnsub){thovidForumCountsUnsub();thovidForumCountsUnsub=null;}
+ if(!group){thovidForumCountsUnsub=onValue(ref(db,"forums/groups"),snap=>{const groups=snap.val()||{};document.querySelectorAll("[data-forum-count]").forEach(el=>{const key=el.dataset.forumCount;const posts=groups[key]?.posts||{};const count=Object.keys(posts).filter(id=>posts[id]&&typeof posts[id]==="object").length;el.textContent=count+" "+(count===1?"post":"posts");});},err=>console.warn("Forum post counts unavailable:",err));}
  ["auth","app","user-area","channel-view","video-view","premium-view","games-view","game-player-view","playlist-view","settings-view","dashboard-view","trendly-view","live-stream-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
  $("forums-view").style.display="block";
  $("forums-groups").style.display=group?"none":"block";
@@ -11828,8 +11842,18 @@ function thovidForumOpen(group=null,post=null,replace=false){
      const role=document.createElement("span");role.className="forum-role";role.textContent=String(p.authorRole||"Member");
      const meta=document.createElement("div");meta.className="forum-meta";meta.textContent=(p.createdAt?new Date(Number(p.createdAt)).toLocaleString():"");
      const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=String(p.body||"");
-     const link=document.createElement("button");link.type="button";link.textContent="Copy post link";link.onclick=()=>thovidCopyShareLink("forum",group+"/"+postId,link);
-     authorLine.append(avatar,author,role);card.append(title,authorLine,meta,body,link);if(currentUser&&(String(p.authorUid||"")===String(currentUser.uid)||isModerator||isAdmin)){const remove=document.createElement("button");remove.type="button";remove.textContent="Delete post";remove.style.cssText="margin-left:6px;padding:6px 10px;cursor:pointer";remove.onclick=async()=>{if(!confirm("Delete this forum post and all its replies? This cannot be undone."))return;remove.disabled=true;remove.textContent="Deleting...";try{await gameApi("/forums/groups/"+encodeURIComponent(group)+"/posts/"+encodeURIComponent(postId),{method:"DELETE"});showMessage("Forum post deleted.");}catch(err){remove.disabled=false;remove.textContent="Delete post";showMessage("Could not delete forum post: "+err.message);}};card.appendChild(remove);}
+     const votes=p.votes&&typeof p.votes==="object"?p.votes:{};
+     const voteValues=Object.values(votes);
+     const likeCount=voteValues.filter(v=>v==="like").length,dislikeCount=voteValues.filter(v=>v==="dislike").length;
+     const myVote=currentUser?votes[currentUser.uid]||"":"";
+     const actions=document.createElement("div");actions.className="forum-post-actions";
+     const like=document.createElement("button");like.type="button";like.textContent="Like ("+likeCount+")";like.setAttribute("aria-pressed",String(myVote==="like"));
+     const dislike=document.createElement("button");dislike.type="button";dislike.textContent="Dislike ("+dislikeCount+")";dislike.setAttribute("aria-pressed",String(myVote==="dislike"));
+     const share=document.createElement("button");share.type="button";share.textContent="Share post";
+     const sendVote=async value=>{if(!currentUser){showMessage("Sign in to like or dislike a forum post.");return;}like.disabled=true;dislike.disabled=true;try{await gameApi("/forums/groups/"+encodeURIComponent(group)+"/posts/"+encodeURIComponent(postId)+"/vote",{method:"POST",body:{vote:value}});}catch(err){showMessage("Could not save your post vote: "+err.message);}finally{like.disabled=false;dislike.disabled=false;}};
+     like.onclick=()=>sendVote("like");dislike.onclick=()=>sendVote("dislike");share.onclick=()=>thovidCopyShareLink("forum",group+"/"+postId,share);
+     actions.append(like,dislike,share);
+     authorLine.append(avatar,author,role);card.append(title,authorLine,meta,body,actions);if(currentUser&&(String(p.authorUid||"")===String(currentUser.uid)||isModerator||isAdmin)){const remove=document.createElement("button");remove.type="button";remove.textContent="Delete post";remove.style.cssText="margin-left:6px;padding:6px 10px;cursor:pointer";remove.onclick=async()=>{if(!confirm("Delete this forum post and all its replies? This cannot be undone."))return;remove.disabled=true;remove.textContent="Deleting...";try{await gameApi("/forums/groups/"+encodeURIComponent(group)+"/posts/"+encodeURIComponent(postId),{method:"DELETE"});showMessage("Forum post deleted.");}catch(err){remove.disabled=false;remove.textContent="Delete post";showMessage("Could not delete forum post: "+err.message);}};card.appendChild(remove);}
      const repliesBox=document.createElement("div");repliesBox.className="forum-replies";
      const replies=Object.entries(p.replies||{}).filter(([,v])=>v&&typeof v==="object").sort((a,b)=>((b[1].authorRole==="Moderator"||b[1].authorRole==="Developer")?1:0)-((a[1].authorRole==="Moderator"||a[1].authorRole==="Developer")?1:0)||Number(a[1].createdAt||0)-Number(b[1].createdAt||0));
      for(const [replyId,reply] of replies){
@@ -11859,7 +11883,7 @@ function thovidForumOpen(group=null,post=null,replace=false){
  const path=group?thovidForumPath(group,post):"/forums";
  try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"forums",group,post},"",path);}catch(e){console.warn("Forum URL update failed",e);}
 }
-$("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}$("forums-view").style.display="none";history.replaceState({thovidRoute:true,type:"home"},"","/");showApp();});
+$("forums-back")?.addEventListener("click",()=>{if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}if(thovidForumCountsUnsub){thovidForumCountsUnsub();thovidForumCountsUnsub=null;}$("forums-view").style.display="none";history.replaceState({thovidRoute:true,type:"home"},"","/");showApp();});
 $("forums-groups-back")?.addEventListener("click",()=>thovidForumOpen());
 document.querySelectorAll("[data-forum-group]").forEach(el=>el.addEventListener("click",()=>thovidForumOpen(el.dataset.forumGroup)));
 
@@ -11892,6 +11916,7 @@ function thovidSetSimpleUrl(path,replace=false,state={thovidRoute:true}){
 }
 function thovidShowHomeAndClearRoute(){
  if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}
+ if(thovidForumCountsUnsub){thovidForumCountsUnsub();thovidForumCountsUnsub=null;}
  const forum=$("forums-view");if(forum)forum.style.display="none";
  thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
  if(currentUser)showApp();else showAuth();
@@ -14264,21 +14289,21 @@ Ko-fi
   <p>Ask questions, report bugs, share ideas, and discuss ThoVid with the community.</p>
   <div id="forums-groups">
    <h3>Groups</h3>
-   <div class="forum-group" data-forum-group="bugs-and-glitches"><strong>Bugs and glitches</strong><div class="forum-meta">Report errors, broken features, and technical problems.</div></div>
-   <div class="forum-group" data-forum-group="feature-requests"><strong>Feature requests</strong><div class="forum-meta">Suggest improvements and new features.</div></div>
-   <div class="forum-group" data-forum-group="questions-and-help"><strong>Questions and help</strong><div class="forum-meta">Get help using ThoVid.</div></div>
-   <div class="forum-group" data-forum-group="general-discussion"><strong>General discussion</strong><div class="forum-meta">Talk about ThoVid and the community.</div></div>
-   <div class="forum-group" data-forum-group="video-ideas"><strong>Video ideas</strong><div class="forum-meta">Share concepts and inspiration for videos.</div></div>
-   <div class="forum-group" data-forum-group="creator-support"><strong>Creator support</strong><div class="forum-meta">Tips for uploading, growing, and managing a channel.</div></div>
-   <div class="forum-group" data-forum-group="channel-feedback"><strong>Channel feedback</strong><div class="forum-meta">Get constructive feedback on your channel.</div></div>
-   <div class="forum-group" data-forum-group="livestreams"><strong>Livestreams</strong><div class="forum-meta">Discuss live streaming and stream issues.</div></div>
-   <div class="forum-group" data-forum-group="games"><strong>ThoVid Games</strong><div class="forum-meta">Discuss games and game suggestions.</div></div>
-   <div class="forum-group" data-forum-group="premium"><strong>ThoVid Premium</strong><div class="forum-meta">Questions and feedback about Premium.</div></div>
-   <div class="forum-group" data-forum-group="site-updates"><strong>Announcements and updates</strong><div class="forum-meta">Platform news, releases, and changes.</div></div>
-   <div class="forum-group" data-forum-group="account-help"><strong>Account and login help</strong><div class="forum-meta">Get help with sign-in and account settings.</div></div>
-   <div class="forum-group" data-forum-group="safety-moderation"><strong>Safety and moderation</strong><div class="forum-meta">Report concerns and discuss community safety.</div></div>
-   <div class="forum-group" data-forum-group="playlists"><strong>Playlists</strong><div class="forum-meta">Share playlist ideas and troubleshoot playlists.</div></div>
-   <div class="forum-group" data-forum-group="off-topic"><strong>Off-topic lounge</strong><div class="forum-meta">Chat about things outside ThoVid.</div></div>
+   <div class="forum-group" data-forum-group="bugs-and-glitches"><strong>Bugs and glitches</strong><div class="forum-meta">Report errors, broken features, and technical problems.<div class="forum-count" data-forum-count="bugs-and-glitches">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="feature-requests"><strong>Feature requests</strong><div class="forum-meta">Suggest improvements and new features.<div class="forum-count" data-forum-count="feature-requests">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="questions-and-help"><strong>Questions and help</strong><div class="forum-meta">Get help using ThoVid.<div class="forum-count" data-forum-count="questions-and-help">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="general-discussion"><strong>General discussion</strong><div class="forum-meta">Talk about ThoVid and the community.<div class="forum-count" data-forum-count="general-discussion">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="video-ideas"><strong>Video ideas</strong><div class="forum-meta">Share concepts and inspiration for videos.<div class="forum-count" data-forum-count="video-ideas">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="creator-support"><strong>Creator support</strong><div class="forum-meta">Tips for uploading, growing, and managing a channel.<div class="forum-count" data-forum-count="creator-support">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="channel-feedback"><strong>Channel feedback</strong><div class="forum-meta">Get constructive feedback on your channel.<div class="forum-count" data-forum-count="channel-feedback">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="livestreams"><strong>Livestreams</strong><div class="forum-meta">Discuss live streaming and stream issues.<div class="forum-count" data-forum-count="livestreams">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="games"><strong>ThoVid Games</strong><div class="forum-meta">Discuss games and game suggestions.<div class="forum-count" data-forum-count="games">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="premium"><strong>ThoVid Premium</strong><div class="forum-meta">Questions and feedback about Premium.<div class="forum-count" data-forum-count="premium">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="site-updates"><strong>Announcements and updates</strong><div class="forum-meta">Platform news, releases, and changes.<div class="forum-count" data-forum-count="site-updates">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="account-help"><strong>Account and login help</strong><div class="forum-meta">Get help with sign-in and account settings.<div class="forum-count" data-forum-count="account-help">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="safety-moderation"><strong>Safety and moderation</strong><div class="forum-meta">Report concerns and discuss community safety.<div class="forum-count" data-forum-count="safety-moderation">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="playlists"><strong>Playlists</strong><div class="forum-meta">Share playlist ideas and troubleshoot playlists.<div class="forum-count" data-forum-count="playlists">0 posts</div></div></div>
+   <div class="forum-group" data-forum-group="off-topic"><strong>Off-topic lounge</strong><div class="forum-meta">Chat about things outside ThoVid.<div class="forum-count" data-forum-count="off-topic">0 posts</div></div></div>
   </div>
   <div id="forums-group-page" style="display:none">
    <button type="button" id="forums-groups-back">← All groups</button>
