@@ -15373,7 +15373,14 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    info.onclick=()=>{stopVideoPlayback();openChannel(id)};
    card.append(pic,info);
    card.onclick=()=>{stopVideoPlayback();openChannel(id)};
-   $("video-content")?.insertBefore(card,$("video-content").querySelector(".video-actions"));
+   // The video details are moved into .video-main-column before this
+   // renderer runs. Insert the collaborator card into that same column,
+   // before the action buttons. Inserting into #video-content here throws
+   // NotFoundError because .video-actions is no longer its direct child.
+   const channelHost=primary.closest(".video-main-column")||primary.parentElement;
+   const actionBar=channelHost?.querySelector(".video-actions");
+   if(!channelHost)continue;
+   channelHost.insertBefore(card,actionBar||null);
    await addFollowControls(card,id);
   }
  };
