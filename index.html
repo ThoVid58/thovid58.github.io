@@ -15344,7 +15344,20 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   const primary=document.getElementById("video-channel-card");
   if(!primary||token!==videoPageToken)return;
   await addFollowControls(primary,video.channelId);
-  const ids=(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]).filter(id=>id&&id!==video.channelId);
+  // Read the latest record so an accepted collaboration is reflected even
+  // when the video object passed into this renderer was loaded earlier.
+  try{
+   const latestSnap=await get(ref(db,"videos/"+(video.key||video.id||"")));
+   if(latestSnap.exists())video={...video,...latestSnap.val()};
+  }catch(error){console.warn("Could not refresh collaboration list:",error);}
+  if(token!==videoPageToken)return;
+  const acceptedIds=new Set(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]);
+  // Older records may have accepted invitations before the array was updated.
+  Object.entries(video.collaborationInvites||{}).forEach(([id,invite])=>{
+   if(invite&&invite.status==="accepted")acceptedIds.add(id);
+  });
+  const ids=[...acceptedIds].filter(id=>id&&id!==video.channelId);
+  $("video-content")?.querySelectorAll(".thovid-collaborator-channel-card").forEach(node=>node.remove());
   for(const id of ids){
    if(token!==videoPageToken)return;
    const channel=await getChannel(id);
@@ -15377,14 +15390,23 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    if(!invite||invite.invitedUid!==currentUser.uid||channel.ownerId!==currentUser.uid)throw new Error("This invitation is not assigned to your channel.");
    if(invite.status!=="pending")throw new Error("This invitation has already been answered.");
    if(accept){
-    const collaborators=[...new Set([...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]),channelId])];
-    await update(videoRef,{["collaborationInvites/"+channelId+"/status"]:"accepted",["collaborationInvites/"+channelId+"/acceptedAt"]:Date.now(),collaboratorChannelIds:collaborators});
-    await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse: "accepted"});
+    // Write only the invitation's child fields. The invited channel owner is
+    // not the video owner, so a write at videos/{videoId} is denied by rules.
+    const existingIds=Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[];
+    if(!existingIds.includes(channelId)){
+     const numericIndexes=Object.keys(existingIds).map(Number).filter(Number.isInteger);
+     const nextIndex=numericIndexes.length?Math.max(...numericIndexes)+1:0;
+     await set(ref(db,"videos/"+videoId+"/collaboratorChannelIds/"+nextIndex),channelId);
+    }
+    await set(ref(db,"videos/"+videoId+"/collaborationInvites/"+channelId+"/status"),"accepted");
+    await set(ref(db,"videos/"+videoId+"/collaborationInvites/"+channelId+"/acceptedAt"),Date.now());
+    await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse:"accepted"});
     const fresh=(await get(videoRef)).val()||video;
     if(typeof window.thovidNotifyChannelSubscribers==="function")void window.thovidNotifyChannelSubscribers(fresh,videoId);
     showMessage("Collaboration accepted. The video now appears on both channels.");
    }else{
-    await update(videoRef,{["collaborationInvites/"+channelId+"/status"]:"declined",["collaborationInvites/"+channelId+"/declinedAt"]:Date.now()});
+    await set(ref(db,"videos/"+videoId+"/collaborationInvites/"+channelId+"/status"),"declined");
+    await set(ref(db,"videos/"+videoId+"/collaborationInvites/"+channelId+"/declinedAt"),Date.now());
     await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse:"declined"});
     showMessage("Collaboration invitation declined.");
    }
