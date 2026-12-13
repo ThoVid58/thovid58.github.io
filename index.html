@@ -3248,10 +3248,54 @@ function startNotifications(uid) {
 
     button.hidden = false;
 
+    let collaborationRecoveryChecked = false;
     notificationsUnsubscribe = onValue(
         ref(db, "users/" + uid + "/notifications"),
         async snap => {
             const raw = snap.val() || {};
+
+            // Recover pending collaboration invitations if the original sender
+            // published the video but the notification write was missed.
+            if (!collaborationRecoveryChecked) {
+                collaborationRecoveryChecked = true;
+                try {
+                    const videosSnap = await get(ref(db, "videos"));
+                    const videos = videosSnap.val() || {};
+                    for (const [videoId, video] of Object.entries(videos)) {
+                        if (!video || !video.collaborationInvites) continue;
+                        for (const [channelId, invite] of Object.entries(video.collaborationInvites)) {
+                            if (!invite || invite.status !== "pending" || invite.invitedUid !== uid) continue;
+                            const alreadyNotified = Object.values(raw).some(n =>
+                                n && n.type === "collaboration_invite" &&
+                                n.videoId === videoId && n.collaboratorChannelId === channelId
+                            );
+                            if (alreadyNotified) continue;
+                            const channelSnap = await get(ref(db, "channels/" + channelId));
+                            if (!channelSnap.exists() || channelSnap.val()?.ownerId !== uid) continue;
+                            const recoveredRef = push(ref(db, "users/" + uid + "/notifications"));
+                            await set(recoveredRef, {
+                                title: "Video collaboration invitation",
+                                message: String(video.channelName || "A creator") +
+                                    " invited your channel to collaborate on “" +
+                                    String(video.title || "a video") +
+                                    "”. Accept to show the video on both channels.",
+                                type: "collaboration_invite",
+                                videoId,
+                                channelId: video.channelId || "",
+                                collaboratorChannelId: channelId,
+                                senderUid: video.ownerId || "",
+                                senderName: String(video.channelName || "ThoVid creator"),
+                                createdAt: Number(invite.invitedAt || video.publishedAt || Date.now()),
+                                read: false
+                            });
+                            console.info("Recovered missing ThoVid collaboration notification:", {uid, videoId, channelId});
+                        }
+                    }
+                } catch (recoveryError) {
+                    console.warn("Could not recover pending collaboration notifications:", recoveryError);
+                }
+            }
+
             let notificationPrefs={};
             try {
                 const prefsSnap=await get(ref(db,"users/"+uid+"/notificationPreferences"));
@@ -8082,6 +8126,7 @@ try{
 }finally{clearTimeout(saveTimer);}
 
 progressText.textContent="Video details saved. Finishing publication...";
+let collaborationDeliveryFailed = false;
 if(collaborationInvite){
     const invitationSent=await createNotification(collaborationInvite.invitedUid,{
         title:"Video collaboration invitation",
@@ -8091,8 +8136,13 @@ if(collaborationInvite){
         channelId:currentChannelId,
         collaboratorChannelId:selectedCollaboratorId
     });
+    collaborationDeliveryFailed = !invitationSent;
     if(!invitationSent){
-        showMessage("Your video was published, but the collaboration invitation could not be delivered. Check Firebase Database Rules and the invited channel owner's account.");
+        console.error("Collaboration invitation was not delivered; the recipient-side recovery will retry when they sign in.", {
+            invitedUid: collaborationInvite.invitedUid,
+            invitedChannelId: selectedCollaboratorId,
+            videoId: r.key
+        });
     }
 }
 
@@ -8121,7 +8171,9 @@ if(!scheduledAt){
 closeSiteBox();
 
 showMessage(
- scheduledAt?"Video uploaded and scheduled.":"Video uploaded and published."
+ collaborationDeliveryFailed
+    ? "Video published, but the collaboration notification could not be confirmed. The invitation is saved and will be recovered when the invited channel owner signs in."
+    : (scheduledAt?"Video uploaded and scheduled.":"Video uploaded and published.")
 );
 
 
