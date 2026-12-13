@@ -2801,7 +2801,9 @@ function loadThumbnailWithServerFallback(img,video){
     // Prefer embedded or non-Drive image URLs. Old Drive URLs are routed
     // through our proxy so a deleted image receives a clean placeholder.
     const savedIsDriveUrl = /^https?:\/\/(drive\.google\.com|drive\.usercontent\.google\.com)\//i.test(savedThumbnail);
-    if (savedThumbnail && !savedIsDriveUrl) candidates.push(savedThumbnail);
+    // Try the saved image URL first, including the public Google Drive URL.
+    // This avoids depending on a particular Render server for normal thumbnails.
+    if (savedThumbnail) candidates.push(savedThumbnail);
 
     if (thumbnailId) {
         const bases = [...new Set([
@@ -2812,14 +2814,6 @@ function loadThumbnailWithServerFallback(img,video){
             const proxy = base + "/thumbnail/" + encodeURIComponent(thumbnailId);
             if (!candidates.includes(proxy)) candidates.push(proxy);
         }
-        // Keep the public Drive thumbnail as the final fallback. Previously it
-        // was skipped whenever thumbnailFileId existed, so a failed/offline
-        // proxy could leave a valid thumbnail permanently blank.
-        if(savedThumbnail&&savedIsDriveUrl&&!candidates.includes(savedThumbnail)){
-            candidates.push(savedThumbnail);
-        }
-    } else if (savedThumbnail) {
-        candidates.push(savedThumbnail);
     }
 
     // A green Premium label is shown on the thumbnail without hiding the card.
