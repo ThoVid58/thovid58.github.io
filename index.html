@@ -2812,7 +2812,13 @@ function loadThumbnailWithServerFallback(img,video){
             const proxy = base + "/thumbnail/" + encodeURIComponent(thumbnailId);
             if (!candidates.includes(proxy)) candidates.push(proxy);
         }
-    } else if (savedThumbnail && savedIsDriveUrl) {
+        // Keep the public Drive thumbnail as the final fallback. Previously it
+        // was skipped whenever thumbnailFileId existed, so a failed/offline
+        // proxy could leave a valid thumbnail permanently blank.
+        if(savedThumbnail&&savedIsDriveUrl&&!candidates.includes(savedThumbnail)){
+            candidates.push(savedThumbnail);
+        }
+    } else if (savedThumbnail) {
         candidates.push(savedThumbnail);
     }
 
@@ -7361,6 +7367,14 @@ function thovidRelativeTime(timestamp){
   }else if(key==="m"){event.preventDefault();player.muted=!player.muted}
  },true);
 })();
+function getVideoCollaboratorIds(video){
+    const ids=new Set(Array.isArray(video?.collaboratorChannelIds)?video.collaboratorChannelIds:[]);
+    Object.entries(video?.collaborationInvites||{}).forEach(([id,invite])=>{
+        if(invite?.status==="accepted")ids.add(id);
+    });
+    return [...ids].filter(id=>id&&id!==video?.channelId);
+}
+
 function createVideoElement(v,key){
 const div=document.createElement("div");
 div.className="video";
@@ -7423,7 +7437,7 @@ showMessage("This video has no channel.")
 
 
 meta.appendChild(channel);
-(Array.isArray(v.collaboratorChannelIds)?v.collaboratorChannelIds:[]).forEach(collaboratorId=>{
+getVideoCollaboratorIds(v).forEach(collaboratorId=>{
  if(!collaboratorId||collaboratorId===v.channelId)return;
  const collaboratorLink=document.createElement("span");
  collaboratorLink.className="channel-link";
@@ -8321,7 +8335,7 @@ kidsLabel.append(madeForKids,document.createTextNode(" Made for kids (disables c
 
 // Collaboration can be changed after publishing: add channels by search or remove
 // accepted collaborators / outstanding invitations before saving the video.
-let editedCollaboratorIds=[...new Set(Array.isArray(v.collaboratorChannelIds)?v.collaboratorChannelIds:[])];
+let editedCollaboratorIds=[...new Set([...getVideoCollaboratorIds(v),...(Array.isArray(v.collaboratorChannelIds)?v.collaboratorChannelIds:[])])];
 let editedInvites={...(v.collaborationInvites||{})};
 const newCollaborationInvites=[];
 const editCollabTitle=document.createElement("strong");
@@ -9488,6 +9502,8 @@ Number(video.favorites||0)+
 
 
 $("video-content").appendChild(actions);
+// Keep the owner channel card directly below the Like/Dislike/Follow action row.
+actions.insertAdjacentElement("afterend",card);
 
 const uploadedDate=document.createElement("div");
 uploadedDate.id="video-uploaded-date";
@@ -9584,6 +9600,7 @@ $("dislike-video-btn").onclick=()=>dislikeVideo(key);
 $("favorite-video-btn").onclick=()=>toggleFavoriteVideo(key);
 $("report-video-btn").onclick=()=>reportVideo(key);
 
+let lastVideoCollaborationSignature=JSON.stringify(getVideoCollaboratorIds(video));
 currentVideoUnsubscribe=onValue(
 ref(db,"videos/"+key),
 snap=>{
@@ -9601,6 +9618,11 @@ return
 }
 
 const v=snap.val();
+const nextCollaborationSignature=JSON.stringify(getVideoCollaboratorIds(v));
+if(nextCollaborationSignature!==lastVideoCollaborationSignature){
+ lastVideoCollaborationSignature=nextCollaborationSignature;
+ void renderVideoCollaborationChannels(v,token,key);
+}
 
 if(
 v.terminated||
@@ -15351,12 +15373,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    if(latestSnap.exists())video={...video,...latestSnap.val()};
   }catch(error){console.warn("Could not refresh collaboration list:",error);}
   if(token!==videoPageToken)return;
-  const acceptedIds=new Set(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]);
-  // Older records may have accepted invitations before the array was updated.
-  Object.entries(video.collaborationInvites||{}).forEach(([id,invite])=>{
-   if(invite&&invite.status==="accepted")acceptedIds.add(id);
-  });
-  const ids=[...acceptedIds].filter(id=>id&&id!==video.channelId);
+  const ids=getVideoCollaboratorIds(video);
   $("video-content")?.querySelectorAll(".thovid-collaborator-channel-card").forEach(node=>node.remove());
   for(const id of ids){
    if(token!==videoPageToken)return;
@@ -15373,14 +15390,13 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    info.onclick=()=>{stopVideoPlayback();openChannel(id)};
    card.append(pic,info);
    card.onclick=()=>{stopVideoPlayback();openChannel(id)};
-   // The video details are moved into .video-main-column before this
-   // renderer runs. Insert the collaborator card into that same column,
-   // before the action buttons. Inserting into #video-content here throws
-   // NotFoundError because .video-actions is no longer its direct child.
+   // Stack each collaborator immediately below the owner channel card,
+   // which is positioned below the Like/Dislike action row.
    const channelHost=primary.closest(".video-main-column")||primary.parentElement;
-   const actionBar=channelHost?.querySelector(".video-actions");
    if(!channelHost)continue;
-   channelHost.insertBefore(card,actionBar||null);
+   const existingCards=channelHost.querySelectorAll(".thovid-collaborator-channel-card");
+   const lastCard=existingCards.length?existingCards[existingCards.length-1]:primary;
+   lastCard.insertAdjacentElement("afterend",card);
    await addFollowControls(card,id);
   }
  };
