@@ -10760,7 +10760,7 @@ const keys=Object.keys(videos)
 const v=videos[k];
 
 return v&&
-(v.channelId===channelId||(Array.isArray(v.collaboratorChannelIds)&&v.collaboratorChannelIds.includes(channelId)))&&
+(v.channelId===channelId||(Array.isArray(v.collaboratorChannelIds)&&v.collaboratorChannelIds.includes(channelId))||v.collaborationInvites?.[channelId]?.status==="accepted")&&
 (isChannelOwner||!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))&&
 !(safeSearch&&videoHasModerationWarning(v))&&
 !v.terminated&&
@@ -15392,12 +15392,8 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    if(accept){
     // Write only the invitation's child fields. The invited channel owner is
     // not the video owner, so a write at videos/{videoId} is denied by rules.
-    const existingIds=Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[];
-    if(!existingIds.includes(channelId)){
-     const numericIndexes=Object.keys(existingIds).map(Number).filter(Number.isInteger);
-     const nextIndex=numericIndexes.length?Math.max(...numericIndexes)+1:0;
-     await set(ref(db,"videos/"+videoId+"/collaboratorChannelIds/"+nextIndex),channelId);
-    }
+    // The accepted invite itself is the authoritative collaborator record.
+    // This avoids requiring a non-owner to rewrite the video's owner-only array.
     await set(ref(db,"videos/"+videoId+"/collaborationInvites/"+channelId+"/status"),"accepted");
     await set(ref(db,"videos/"+videoId+"/collaborationInvites/"+channelId+"/acceptedAt"),Date.now());
     await update(ref(db,"users/"+uid+"/notifications/"+notificationId),{read:true,collaborationResponse:"accepted"});
@@ -15414,7 +15410,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
  };
  window.thovidNotifyChannelSubscribers=async function(video,videoId){
   if(!video)return;
-  const channelIds=[...new Set([video.channelId,...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[])].filter(Boolean))];
+  const acceptedInviteIds=Object.entries(video.collaborationInvites||{}).filter(([,invite])=>invite?.status==="accepted").map(([id])=>id);\n  const channelIds=[...new Set([video.channelId,...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]),...acceptedInviteIds].filter(Boolean))];
   for(const channelId of channelIds){
    try{
     const followers=(await get(ref(db,"channelLikes/"+channelId))).val()||{};
