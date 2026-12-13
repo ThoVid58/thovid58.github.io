@@ -1209,7 +1209,7 @@ body.auth-page-open #auth #auth-login-actions button:focus-visible{
  font-size:10px;font-weight:700;letter-spacing:.25px;
  border-radius:2px;pointer-events:none
 }
-\n
+
 /* Share controls: white buttons; video share sits beside Like/Favorite. */
 .thovid-share-button{display:inline-flex!important;align-items:center;justify-content:center;margin:3px;padding:7px 12px;background:#fff!important;color:#111!important;border:1px solid #bbb!important;border-radius:4px;font:inherit;cursor:pointer}
 .thovid-share-button:hover{background:#f2f2f2!important;color:#111!important}
@@ -15433,7 +15433,8 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
  };
  window.thovidNotifyChannelSubscribers=async function(video,videoId){
   if(!video)return;
-  const acceptedInviteIds=Object.entries(video.collaborationInvites||{}).filter(([,invite])=>invite?.status==="accepted").map(([id])=>id);\n  const channelIds=[...new Set([video.channelId,...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]),...acceptedInviteIds].filter(Boolean))];
+  const acceptedInviteIds=Object.entries(video.collaborationInvites||{}).filter(([,invite])=>invite?.status==="accepted").map(([id])=>id);
+  const channelIds=[...new Set([video.channelId,...(Array.isArray(video.collaboratorChannelIds)?video.collaboratorChannelIds:[]),...acceptedInviteIds].filter(Boolean))];
   for(const channelId of channelIds){
    try{
     const followers=(await get(ref(db,"channelLikes/"+channelId))).val()||{};
