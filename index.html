@@ -8464,7 +8464,7 @@ const driveFileId=String(video?.driveFileId||"").trim();
 if(!driveFileId)return {skipped:true};
 if(!currentUser)throw new Error("Please sign in again before deleting this video.");
 const token=await currentUser.getIdToken(true);
-const servers=[...new Set((Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[]).map(url=>String(url||"").replace(/\\/+$/,"")).filter(Boolean))];
+const servers=[...new Set((Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[]).map(url=>String(url||"").replace(/\/+$/,"")).filter(Boolean))];
 if(!servers.length)throw new Error("No ThoVid media servers are configured.");
 const failures=[];
 for(let index=0;index<servers.length;index++){
@@ -13734,7 +13734,7 @@ function thovidDirectory(){
  const verify=async()=>{
   const entries=Object.entries(thovidDirectoryRows).filter(([id,v])=>v&&v.active);
   await Promise.all(entries.map(async([id,v])=>{
-   const preferred=String(v.liveServer||"").replace(/\\/+$/,"");
+   const preferred=String(v.liveServer||"").replace(/\/+$/,"");
    const hosts=[preferred,...THOVID_LIVE_SERVERS].filter((host,index,array)=>host&&array.indexOf(host)===index);
    let verified=false,lastError=null;
    for(const host of hosts){
