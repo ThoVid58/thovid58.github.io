@@ -9019,7 +9019,14 @@ function createPlayer(video,premiumStreamTickets={}) {
             console.warn(
                 "ThoVid: backup server failed:",
                 nextServer.name,
-                nextServer.url
+                nextServer.url,
+                {
+                    mediaErrorCode: player.error?.code || null,
+                    mediaErrorMessage: player.error?.message || "",
+                    currentSrc: player.currentSrc || player.src || "",
+                    networkState: player.networkState,
+                    readyState: player.readyState
+                }
             );
 
             tryNextServer();
