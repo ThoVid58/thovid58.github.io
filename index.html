@@ -8462,85 +8462,45 @@ $("site-box-container").style.display="flex"
 async function deleteDriveFilesOnly(video){
 const driveFileId=String(video?.driveFileId||"").trim();
 if(!driveFileId)return {skipped:true};
-
 if(!currentUser)throw new Error("Please sign in again before deleting this video.");
 const token=await currentUser.getIdToken(true);
-const servers=[...new Set((Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[])
-    .map(url=>String(url||"").replace(/\/+$/,""))
-    .filter(Boolean))];
+const servers=[...new Set((Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[]).map(url=>String(url||"").replace(/\\/+$/,"")).filter(Boolean))];
 if(!servers.length)throw new Error("No ThoVid media servers are configured.");
-
 const failures=[];
-for(const serverBase of servers){
-    const deleteUrl=serverBase+"/delete/"+encodeURIComponent(driveFileId);
-    let response;
-    try{
-        response=await fetch(deleteUrl,{
-            method:"DELETE",
-            headers:{
-                "Authorization":"Bearer "+token,
-                "Accept":"application/json"
-            },
-            cache:"no-store",
-            mode:"cors",
-            credentials:"omit",
-            signal:AbortSignal.timeout(45000)
-        });
-    }catch(networkError){
-        failures.push(serverBase+": "+(networkError?.message||"Network/CORS failure"));
-        console.warn("ThoVid deletion server unavailable; trying next server:",serverBase,networkError);
-        continue;
-    }
-
-    let data=null;
-    try{data=await response.json();}catch{}
-
-    if(response.ok&&data?.success){
-        return {...data,server:serverBase};
-    }
-
-    const message=data?.error||("HTTP "+response.status);
-    failures.push(serverBase+": "+message);
-
-    // A 404 may mean this backup does not have the deletion route deployed.
-    // 5xx indicates a server-side failure. Try the next configured server.
-    // Do not retry authorization/permission errors against other hosts.
-    if(response.status===404||response.status>=500){
-        console.warn("ThoVid deletion failed on this server; trying next server:",serverBase,message);
-        continue;
-    }
-    throw new Error("Video deletion was rejected by "+serverBase+" ("+message+"). The video record was kept.");
+for(let index=0;index<servers.length;index++){
+ const serverBase=servers[index];
+ console.info("ThoVid deletion: trying server",index+1,"of",servers.length,serverBase);
+ try{
+  const response=await fetch(serverBase+"/delete/"+encodeURIComponent(driveFileId),{
+   method:"DELETE",
+   headers:{"Authorization":"Bearer "+token,"Accept":"application/json"},
+   cache:"no-store",mode:"cors",credentials:"omit",signal:AbortSignal.timeout(45000)
+  });
+  const data=await response.json().catch(()=>null);
+  if(response.ok&&data?.success){console.info("ThoVid deletion: Drive file deleted through",serverBase);return {...data,server:serverBase};}
+  const message=data?.error||("HTTP "+response.status);
+  failures.push(serverBase+": "+message);
+  console.warn("ThoVid deletion: request failed; trying next backup:",serverBase,message);
+ }catch(error){
+  failures.push(serverBase+": "+(error?.message||"Network/CORS failure"));
+  console.warn("ThoVid deletion: server unavailable; trying next backup:",serverBase,error);
+ }
 }
-
-const openedFromFile=window.location.protocol==="file:"||window.location.origin==="null";
-const originHint=openedFromFile
-    ?" This page is opened as a local file (origin: null); host ThoVid on HTTPS instead."
-    :"";
-throw new Error(
-    "Could not delete the video from any of the "+servers.length+" configured ThoVid servers. "+
-    "Check that each backend has the DELETE /delete/:fileId route and CORS allows this site's origin, "+
-    "the DELETE method, and the Authorization and Accept headers. "+
-    "Your video record and comments were kept. "+failures.join(" | ")+originHint
-);
+throw new Error("Could not delete the video from any of the "+servers.length+" configured servers. All configured servers, including Server 6, were attempted. Verify that every backend has DELETE /delete/:fileId, Google Drive credentials, and CORS allowing https://thovid58.github.io, DELETE, and Authorization. The Firebase record was kept. "+failures.join(" | "));
 }
 
 async function deleteVideoEverywhere(video,key){
 await deleteDriveFilesOnly(video);
-await update(ref(db), {
-    ["videos/" + key]: null,
-    ["videoComments/" + key]: null
-});
-
+// Separate writes avoid a root multi-location update being rejected as a whole.
+// Firebase rules must explicitly allow this owner to delete both paths.
+await set(ref(db,"videoComments/"+key),null);
+await set(ref(db,"videos/"+key),null);
 try{
-const reportsSnap=await get(ref(db,"videoReports"));
-for(const [reportId,report] of Object.entries(reportsSnap.val()||{})){
-if(report?.videoId===key){
-await set(ref(db,"videoReports/"+reportId),null);
-}
-}
-}catch(reportCleanupError){
-console.warn("Video deleted, but report cleanup was not permitted:",reportCleanupError);
-}
+ const reportsSnap=await get(ref(db,"videoReports"));
+ for(const [reportId,report] of Object.entries(reportsSnap.val()||{})){
+  if(report?.videoId===key)await set(ref(db,"videoReports/"+reportId),null);
+ }
+}catch(error){console.warn("Video deleted, but report cleanup was not permitted:",error);}
 }
 
 async function loadVideoChannel(channelId,token){
@@ -13601,12 +13561,22 @@ let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:global.stun.twilio.com:3478"}];
  let thovidIceServers=THOVID_ICE_SERVERS;
  async function thovidLoadIceServers(server){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
-  try{const response=await fetch(server+"/live/config",{cache:"no-store",signal:controller.signal});if(!response.ok)return;
-   const config=await response.json();if(Array.isArray(config.iceServers)&&config.iceServers.length)thovidIceServers=config.iceServers;
-  }catch(e){console.warn("Could not load live ICE configuration from "+server+"; using public STUN:",e);}
-  finally{clearTimeout(timer);}
+  const candidates=[server,...THOVID_LIVE_SERVERS].filter((host,index,array)=>host&&array.indexOf(host)===index);
+  for(const host of candidates){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);
+   try{
+    const response=await fetch(host+"/live/config",{cache:"no-store",signal:controller.signal});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const config=await response.json();
+    if(Array.isArray(config.iceServers)&&config.iceServers.length){thovidIceServers=config.iceServers;return true;}
+    throw new Error("No ICE server configuration returned");
+   }catch(error){console.warn("ThoVid live config unavailable on "+host+"; trying next backup:",error.message);}
+   finally{clearTimeout(timer);}
+  }
+  console.warn("ThoVid: no live server returned ICE configuration; using public STUN servers.");
+  return false;
  }
+
 let thovidLiveStream=null,thovidRecorder=null,thovidRecordedChunks=[],thovidLiveStartedAt=0;
 let thovidLiveId=null,thovidLiveSocket=null,thovidLiveBusy=false,thovidLiveMode="";
 let thovidCameraSource=null,thovidScreenSource=null,thovidMicSource=null,thovidCanvas=null,thovidCanvasContext=null;
@@ -13764,16 +13734,21 @@ function thovidDirectory(){
  const verify=async()=>{
   const entries=Object.entries(thovidDirectoryRows).filter(([id,v])=>v&&v.active);
   await Promise.all(entries.map(async([id,v])=>{
-   const host=String(v.liveServer||"").replace(/\/+$/,"");
-   if(!host){thovidDirectoryOffline.add(id);return;}
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
-   try{
-    const response=await fetch(host+"/live/status/"+encodeURIComponent(id),{cache:"no-store",signal:controller.signal});
-    const status=await response.json().catch(()=>({}));
-    if(!response.ok||status.status!=="live"||status.success!==true)thovidDirectoryOffline.add(id);
-    else thovidDirectoryOffline.delete(id);
-   }catch(error){thovidDirectoryOffline.add(id);console.warn("Hiding unverified/offline livestream:",id,error.message);}
-   finally{clearTimeout(timer);}
+   const preferred=String(v.liveServer||"").replace(/\\/+$/,"");
+   const hosts=[preferred,...THOVID_LIVE_SERVERS].filter((host,index,array)=>host&&array.indexOf(host)===index);
+   let verified=false,lastError=null;
+   for(const host of hosts){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+    try{
+     const response=await fetch(host+"/live/status/"+encodeURIComponent(id),{cache:"no-store",signal:controller.signal});
+     const status=await response.json().catch(()=>({}));
+     if(response.ok&&status.status==="live"&&status.success===true){verified=true;break;}
+     lastError=new Error(status.error||"HTTP "+response.status);
+    }catch(error){lastError=error;}
+    finally{clearTimeout(timer);}
+   }
+   if(verified)thovidDirectoryOffline.delete(id);
+   else{thovidDirectoryOffline.add(id);console.warn("Hiding livestream not verified on its saved host or backups:",id,lastError?.message||"No server responded");}
   }));
   render();
  };
