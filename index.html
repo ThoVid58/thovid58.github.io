@@ -15314,6 +15314,13 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 /* THOVID_COLLABORATIONS_AND_CHANNEL_NAMES_V1 */
 (function(){
  "use strict";
+ function getCollaboratorIds(video){
+  const ids=new Set(Array.isArray(video?.collaboratorChannelIds)?video.collaboratorChannelIds:[]);
+  Object.entries(video?.collaborationInvites||{}).forEach(([id,invite])=>{
+   if(invite?.status==="accepted")ids.add(id);
+  });
+  return [...ids].filter(id=>id&&id!==video?.channelId);
+ }
  const nameCache=new Map();
  async function getChannel(id){
   if(!id)return null;
@@ -15373,7 +15380,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
    if(latestSnap.exists())video={...video,...latestSnap.val()};
   }catch(error){console.warn("Could not refresh collaboration list:",error);}
   if(token!==videoPageToken)return;
-  const ids=getVideoCollaboratorIds(video);
+  const ids=getCollaboratorIds(video);
   $("video-content")?.querySelectorAll(".thovid-collaborator-channel-card").forEach(node=>node.remove());
   for(const id of ids){
    if(token!==videoPageToken)return;
