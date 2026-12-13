@@ -4750,7 +4750,7 @@ async function applyChannelPremiumRing(element,channel){
     element.classList.remove("thovid-premium-ring");
     element.style.removeProperty("--thovid-premium-ring-color");
     let lastError=null;
-    for(const server of UPLOAD_SERVERS){
+    for(const server of UPLOAD_SERVERS.filter((_,index)=>index!==4)){
         try{
             const response=await fetch(server+"/premium/profile/"+encodeURIComponent(channel.ownerId),{cache:"no-store"});
             if(!response.ok){
@@ -4765,7 +4765,7 @@ async function applyChannelPremiumRing(element,channel){
             return;
         }catch(error){lastError=error;}
     }
-    if(lastError)console.warn("Could not load channel Premium ring from any server:",lastError.message);
+    if(lastError)console.warn("Could not load channel Premium ring from available API servers:",lastError.message);
 }
 function updatePremiumPresentation(){
     const partyButton=$("party-watch-menu-btn");
