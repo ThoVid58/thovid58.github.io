@@ -9572,7 +9572,7 @@ if(token!==videoPageToken)return;
 })();
 
 loadVideoChannel(video.channelId,token);
-void renderVideoCollaborationChannels(video,token);
+void renderVideoCollaborationChannels(video,token,key);
 if(video.madeForKids||video.commentsDisabled){
     comments.innerHTML='<h2>Comments</h2><p class="empty">Comments are turned off for this video.</p>';
 }else{
@@ -15340,14 +15340,14 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   controls.append(follow,bell);host.appendChild(controls);
   await setFollowState(id,follow,bell);
  }
- window.renderVideoCollaborationChannels=async function(video,token){
+ window.renderVideoCollaborationChannels=async function(video,token,videoId){
   const primary=document.getElementById("video-channel-card");
   if(!primary||token!==videoPageToken)return;
   await addFollowControls(primary,video.channelId);
   // Read the latest record so an accepted collaboration is reflected even
   // when the video object passed into this renderer was loaded earlier.
   try{
-   const latestSnap=await get(ref(db,"videos/"+(video.key||video.id||"")));
+   const latestSnap=await get(ref(db,"videos/"+videoId));
    if(latestSnap.exists())video={...video,...latestSnap.val()};
   }catch(error){console.warn("Could not refresh collaboration list:",error);}
   if(token!==videoPageToken)return;
