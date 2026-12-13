@@ -3153,16 +3153,12 @@ async function ensureNotificationsFolder(uid) {
 }
 
 async function createNotification(recipientUid, notification) {
-
-
-    if (
-        !recipientUid ||
-        !notification ||
-        (recipientUid === currentUser?.uid && notification.type !== "takedown")
-    ) {
-        return;
+    const recipient = String(recipientUid || "").trim();
+    if (!recipient || !notification || typeof notification !== "object") {
+        console.warn("ThoVid notification was not sent: recipient or notification data is missing.");
+        return false;
     }
-
+    if (recipient === currentUser?.uid && notification.type !== "takedown") return false;
     try {
         let senderName = String(currentUser?.displayName || "ThoVid user").trim();
         if (currentChannelId) {
@@ -3175,39 +3171,34 @@ async function createNotification(recipientUid, notification) {
             }
         }
         if (!senderName || senderName.includes("@")) senderName = "ThoVid user";
-        const itemRef = push(
-            ref(db, "users/" + recipientUid + "/notifications")
-        );
-
-        await set(itemRef, {
-            title: String(
-                notification.title || "ThoVid notification"
-            ).slice(0, 120),
-
-            message: String(
-                notification.message || ""
-            ).slice(0, 500),
-
+        const itemRef = push(ref(db, "users/" + recipient + "/notifications"));
+        const record = {
+            title: String(notification.title || "ThoVid notification").slice(0, 120),
+            message: String(notification.message || "").slice(0, 500),
             type: String(notification.type || "general"),
-
             videoId: notification.videoId || "",
             channelId: notification.channelId || "",
             forumGroup: notification.forumGroup || "",
             postId: notification.postId || "",
             collaboratorChannelId: notification.collaboratorChannelId || "",
-
+            partyWatchId: notification.partyWatchId || "",
             senderUid: currentUser?.uid || "",
             senderChannelId: currentChannelId || "",
-            senderName: senderName,
-
+            senderName,
             createdAt: Date.now(),
             read: false
-        });
-    } catch (e) {
-        console.warn(
-            "ThoVid notification could not be saved:",
-            e
-        );
+        };
+        await set(itemRef, record);
+        const verification = await get(itemRef);
+        if (!verification.exists()) {
+            console.error("ThoVid notification write was not confirmed:", {recipientUid:recipient, notificationType:record.type});
+            return false;
+        }
+        console.info("ThoVid notification delivered:", {recipientUid:recipient, notificationId:itemRef.key, notificationType:record.type});
+        return true;
+    } catch (error) {
+        console.error("ThoVid notification could not be delivered:", {recipientUid:recipient, notificationType:notification.type||"general", error});
+        return false;
     }
 }
 
@@ -8092,7 +8083,7 @@ try{
 
 progressText.textContent="Video details saved. Finishing publication...";
 if(collaborationInvite){
-    void createNotification(collaborationInvite.invitedUid,{
+    const invitationSent=await createNotification(collaborationInvite.invitedUid,{
         title:"Video collaboration invitation",
         message:String(publishingChannel.name||"A creator")+" invited your channel to collaborate on “"+t+"”. Accept to show the video on both channels.",
         type:"collaboration_invite",
@@ -8100,6 +8091,9 @@ if(collaborationInvite){
         channelId:currentChannelId,
         collaboratorChannelId:selectedCollaboratorId
     });
+    if(!invitationSent){
+        showMessage("Your video was published, but the collaboration invitation could not be delivered. Check Firebase Database Rules and the invited channel owner's account.");
+    }
 }
 
 const selectedPlaylistIds=Array.from(uploadPlaylistChoices.querySelectorAll(".upload-playlist-choice:checked")).map(input=>input.value);
@@ -8401,19 +8395,19 @@ await update(
 ref(db,"videos/"+key),
 changes
 );
+let collaborationDeliveryFailed=false;
 for(const collaboratorId of newCollaborationInvites){
  const invite=editedInvites[collaboratorId];
  if(invite?.invitedUid){
-  try{
-   await createNotification(invite.invitedUid,{
-    title:"Video collaboration invitation",
-    message:String(v.channelName||"A creator")+" invited your channel to collaborate on “"+t+"”. Accept to show the video on both channels.",
-    type:"collaboration_invite",
-    videoId:key,
-    channelId:v.channelId,
-    collaboratorChannelId:collaboratorId
-   });
-  }catch(notificationError){console.warn("Could not send collaboration invitation:",notificationError);}
+  const sent=await createNotification(invite.invitedUid,{
+   title:"Video collaboration invitation",
+   message:String(v.channelName||"A creator")+" invited your channel to collaborate on “"+t+"”. Accept to show the video on both channels.",
+   type:"collaboration_invite",
+   videoId:key,
+   channelId:v.channelId,
+   collaboratorChannelId:collaboratorId
+  });
+  if(!sent)collaborationDeliveryFailed=true;
  }
 }
 
@@ -8422,7 +8416,7 @@ imgElem.src=th;
 
 closeSiteBox();
 
-showMessage("Video saved!")
+showMessage(collaborationDeliveryFailed?"Video saved, but at least one collaboration invitation could not be delivered. Check Firebase rules and the invited channel owner account.":"Video saved! Collaboration invitation(s) delivered.")
 }catch(e){
 showMessage("Could not save: "+e.message)
 }
