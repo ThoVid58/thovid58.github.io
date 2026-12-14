@@ -13631,7 +13631,7 @@ let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:global.stun.twilio.com:3478"}];
  let thovidIceServers=THOVID_ICE_SERVERS;
  async function thovidLoadIceServers(server){
-  const candidates=[server,...THOVID_LIVE_SERVERS].filter((host,index,array)=>host&&array.indexOf(host)===index);
+  const candidates=[server].filter(Boolean);
   for(const host of candidates){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
    try{
