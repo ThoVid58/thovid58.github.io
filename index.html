@@ -13626,7 +13626,7 @@ document.querySelectorAll("[data-trendly-sort]").forEach(button=>button.addEvent
 // Server 4 is primary; Servers 1, 2, 3, 5 and 6 are backups.
 // Each server is attempted independently for HTTPS signaling and WebSocket auth.
 // Recording uploads remain pinned to the server that successfully creates the stream.
-const THOVID_LIVE_SERVERS=[...new Set(UPLOAD_SERVERS.map(url=>String(url).replace(/\\/+$/,"")))];
+const THOVID_LIVE_SERVERS=[...new Set(UPLOAD_SERVERS.map(url=>String(url).replace(/\/+$/,"")))];
 let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:global.stun.twilio.com:3478"}];
  let thovidIceServers=THOVID_ICE_SERVERS;
