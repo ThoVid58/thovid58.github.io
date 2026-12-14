@@ -2619,10 +2619,10 @@ const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomai
 // All hosts are used for uploads, media failover, livestreams, games and Premium APIs.
 // Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
-    "https://thovid-server.onrender.com",    // Main server (Server 1)
+    "https://thovidserver4.onrender.com",    // Main server (Server 4)
+    "https://thovid-server.onrender.com",    // Backup (Server 1)
     "https://thoserver-2.onrender.com",      // Backup (Server 2)
     "https://thovidserver-3.onrender.com",   // Backup (Server 3)
-    "https://thovidserver4.onrender.com",    // Backup (Server 4)
     "https://thovidserver5.onrender.com",    // Backup (Server 5)
     "https://thovidserver6.onrender.com"     // Backup (Server 6)
 ].map(url=>url.replace(/\/+$/, ""));
@@ -13647,6 +13647,7 @@ const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun
  }
 
 let thovidLiveStream=null,thovidRecorder=null,thovidRecordedChunks=[],thovidLiveStartedAt=0;
+let thovidChunkUploadQueue=Promise.resolve(),thovidChunkIndex=0,thovidChunkUploaded=0,thovidChunkUploadError=null,thovidRecordingServer="",thovidPendingLiveChunks=new Map();
 let thovidLiveId=null,thovidLiveSocket=null,thovidLiveBusy=false,thovidLiveMode="";
 let thovidCameraSource=null,thovidScreenSource=null,thovidMicSource=null,thovidCanvas=null,thovidCanvasContext=null;
 let thovidAudioContext=null,thovidAudioDestination=null,thovidDesktopGainNode=null,thovidMicGainNode=null,thovidDesktopSourceNode=null,thovidMicSourceNode=null;
@@ -13658,6 +13659,70 @@ const thovid$=id=>document.getElementById(id);
 const thovidWsUrl=(server=thovidLiveServer)=>server.replace(/^http/,"ws")+"/live-signal";
 function thovidStatus(text,live=false){thovid$("live-recording-status").textContent=text;thovid$("live-status").style.display=live?"inline-block":"none";}
 function thovidSend(x){if(thovidLiveSocket?.readyState===WebSocket.OPEN)thovidLiveSocket.send(JSON.stringify(x));}
+
+async function thovidUploadOneLiveChunk(streamId,index,blob,server){
+ let lastError=null;
+ for(let attempt=0;attempt<8;attempt++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
+  try{
+   const token=await currentUser.getIdToken();
+   const form=new FormData();form.append("streamId",streamId);form.append("index",String(index));
+   form.append("chunk",blob,"segment-"+String(index).padStart(8,"0")+".bin");
+   const response=await fetch(server+"/live/recording/chunk",{method:"POST",headers:{Authorization:"Bearer "+token},body:form,signal:controller.signal,cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||!data.success)throw new Error(data.error||"Segment "+index+" save failed (HTTP "+response.status+").");
+   thovidChunkUploaded++;
+   thovid$("live-upload-text").textContent="Saved "+thovidChunkUploaded+" recording segments to Google Drive...";
+   return data;
+  }catch(error){
+   lastError=error;
+   if(attempt<7)await new Promise(resolve=>setTimeout(resolve,Math.min(15000,1000*Math.pow(2,attempt))));
+  }finally{clearTimeout(timer);}
+ }
+ throw lastError||new Error("Could not save recording segment "+index+".");
+}
+function thovidQueueRecordingChunk(blob){
+ if(!blob?.size||!thovidLiveId||!thovidRecordingServer)return;
+ const index=thovidChunkIndex++,streamId=thovidLiveId,server=thovidRecordingServer;
+ thovidPendingLiveChunks.set(index,blob);
+ thovidChunkUploadQueue=thovidChunkUploadQueue.then(async()=>{
+  try{await thovidUploadOneLiveChunk(streamId,index,blob,server);thovidPendingLiveChunks.delete(index);}
+  catch(error){thovidChunkUploadError=error;console.error("ThoVid live segment remains queued:",index,error);}
+ });
+}
+async function thovidFlushLiveChunks(streamId,server){
+ await thovidChunkUploadQueue;
+ for(let pass=0;pass<8&&thovidPendingLiveChunks.size;pass++){
+  const pending=[...thovidPendingLiveChunks.entries()].sort((a,b)=>a[0]-b[0]);
+  for(const [index,blob] of pending){
+   await thovidUploadOneLiveChunk(streamId,index,blob,server);
+   thovidPendingLiveChunks.delete(index);
+  }
+ }
+ if(thovidPendingLiveChunks.size)throw thovidChunkUploadError||new Error("Some recording segments could not be saved to Google Drive.");
+}
+async function thovidWatchLiveFinalization(streamId,server,token){
+ for(let attempt=0;attempt<360;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,5000));
+  try{
+   const response=await fetch(server+"/live/recording/status/"+encodeURIComponent(streamId),{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)continue;
+   if(data.status==="complete"){
+    thovid$("live-upload-progress-bar").style.width="100%";
+    thovid$("live-upload-text").textContent="MP4 ready. Your livestream recording is published on ThoVid.";
+    thovidStatus("Stream ended. Your MP4 recording is ready on ThoVid.");return;
+   }
+   if(data.status==="failed"){
+    thovid$("live-upload-text").textContent="Render could not finish the MP4: "+(data.error||"Unknown processing error");
+    thovidStatus("Your recording segments are safe in Google Drive, but MP4 processing needs a retry.");
+    console.error("ThoVid live MP4 processing failed:",data.error);return;
+   }
+   thovid$("live-upload-text").textContent=data.status==="processing"?"Google Drive segments saved. Render is converting the MP4 in the background...":"Google Drive segments saved. Render is preparing the MP4...";
+  }catch(error){console.warn("Live finalization status check:",error.message);}
+ }
+}
+
 function thovidStopMedia(){
  if(thovidDrawFrame)cancelAnimationFrame(thovidDrawFrame);thovidDrawFrame=0;
  if(thovidDrawTimer){clearInterval(thovidDrawTimer);thovidDrawTimer=0;}
@@ -13866,7 +13931,7 @@ async function thovidConnectPublisher(){
    socket.onerror=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket connection failed on "+new URL(server).hostname));}else thovidStatus("Connection to live server interrupted.");};
    socket.onclose=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket closed before authentication on "+new URL(server).hostname));}else if(thovidRecorder?.state==="recording")thovidStatus("Live server disconnected. End stream to save recording.");};
   });
-  console.info("ThoVid livestream connected to",server);return;
+  thovidRecordingServer=server;console.info("ThoVid livestream connected to",server);return;
  }catch(error){lastError=error;try{socket?.close()}catch{}if(createdStreamId)fetch(server+"/live/end/"+encodeURIComponent(createdStreamId),{method:"POST",headers:{"Authorization":"Bearer "+token}}).catch(()=>{});console.warn("Live server unavailable; trying next backup:",server,error.message);}}
  throw new Error("Could not connect to any of the five live servers. Last error: "+(lastError?.message||"Unknown connection error")+". The Render service must be running and allow this site's CORS preflight.");
 }
@@ -13950,35 +14015,51 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
  const thovidRecordingStream=new MediaStream([...recordingVideoTracks,...recordingAudioTracks]);
  // Prefer WebM with Opus so microphone and desktop audio are encoded with the video.
  const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
- thovidRecordedChunks=[];
+ thovidRecordedChunks=[];thovidChunkUploadQueue=Promise.resolve();thovidChunkIndex=0;thovidChunkUploaded=0;thovidChunkUploadError=null;thovidPendingLiveChunks.clear();thovidRecordingServer=thovidLiveServer;
  const recorderOptions={videoBitsPerSecond:2000000,audioBitsPerSecond:160000};if(mime)recorderOptions.mimeType=mime;
  thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
- thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidRecordedChunks.push(e.data);};
- thovidRecorder.onstop=()=>thovidSaveRecording();thovidRecorder.onerror=e=>console.error("Live recorder",e);
- thovidRecorder.start(1000);thovidLiveStartedAt=Date.now();
+ thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidQueueRecordingChunk(e.data);};
+ thovidRecorder.onstop=()=>{void thovidSaveRecording();};thovidRecorder.onerror=e=>{thovidChunkUploadError=new Error("The browser recording process failed.");console.error("Live recorder",e);};
+ thovidRecorder.start(5000);thovidLiveStartedAt=Date.now();
  await set(ref(db,"activeLiveStreams/"+thovidLiveId),{active:true,title:thovidLiveTitle,description:thovidLiveDescription,category:thovidLiveCategory,madeForKids:thovidLiveMadeForKids,thumbnail:thovidThumbnail||"",ownerId:currentUser.uid,channelId:currentChannelId,startedAt:Date.now(),liveServer:thovidLiveServer});
  thovid$("live-share-area").style.display="block";thovid$("live-share-link").value=location.origin+"/live="+encodeURIComponent(thovidLiveId);thovid$("live-stop-recording").disabled=false;thovidStartChat(thovidLiveId);thovidStatus("Broadcasting live! The recording is being saved and will upload as a ThoVid video after you end the stream.",true);
  }catch(e){console.error(e);if(thovidRecorder?.state==="recording")thovidRecorder.stop();thovidRecorder=null;thovidCloseSocket();thovidClosePeers();thovidStatus("Could not go live: "+e.message);showMessage(e.message);if(thovidLiveId){remove(ref(db,"activeLiveStreams/"+thovidLiveId)).catch(()=>{});thovidLiveId=null;}}
  finally{thovidLiveBusy=false;thovidUpdateControls();}});
 function thovidEndStream(){if(thovidRecorder?.state==="recording"){thovid$("live-stop-recording").disabled=true;thovidStatus("Ending live stream, preparing recording...");thovidRecorder.stop();}}
 thovid$("live-stop-recording").addEventListener("click",thovidEndStream);
-async function thovidSaveRecording(){const recorder=thovidRecorder;thovidRecorder=null;thovidSend({type:"publisher-ended"});thovidClosePeers();thovidCloseSocket();thovidStopChat();
- if(thovidLiveId)await update(ref(db,"activeLiveStreams/"+thovidLiveId),{active:false,endedAt:Date.now()}).catch(e=>console.warn("Live metadata",e));
- thovid$("live-stop-recording").disabled=true;const blob=new Blob(thovidRecordedChunks,{type:recorder?.mimeType||"video/webm"});thovidRecordedChunks=[];
- thovidStopMedia();if(!blob.size){thovidStatus("Stream ended. No recording was captured.");return;}
- thovidLiveBusy=true;thovid$("live-upload-progress").style.display="block";thovid$("live-upload-progress-bar").style.width="0%";thovid$("live-upload-text").textContent="Preparing recording...";
- const url=URL.createObjectURL(blob);try{if(blob.size>1024*1024*1024)throw new Error("Recording is over 1 GB.");const vid=document.createElement("video");vid.muted=true;vid.playsInline=true;vid.preload="auto";vid.src=url;await new Promise((resolve,reject)=>{vid.onloadedmetadata=resolve;vid.onerror=()=>reject(new Error("Cannot read recording"));vid.load();});
- // Seek away from the first often-black frame and wait for a decoded frame.
- if(Number.isFinite(vid.duration)&&vid.duration>0){const seekTo=Math.min(Math.max(0.5,vid.duration*0.15),Math.max(0,vid.duration-0.1));if(seekTo>0){await new Promise(resolve=>{const done=()=>resolve();vid.addEventListener("seeked",done,{once:true});try{vid.currentTime=seekTo}catch{resolve()}setTimeout(resolve,1500);});}}
- const c=document.createElement("canvas");c.width=640;c.height=360;c.getContext("2d").drawImage(vid,0,0,640,360);
- const thumbBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));if(!thumbBlob)throw new Error("Cannot create thumbnail");
- const liveExtension=/mp4/i.test(blob.type)?"mp4":"webm";const videoFile=new File([blob],"thovid-live."+liveExtension,{type:blob.type||"video/webm"}),thumbFile=new File([thumbBlob],"thovid-live-thumbnail.jpg",{type:"image/jpeg"});const form=new FormData();form.append("video",videoFile,videoFile.name);form.append("name",videoFile.name);form.append("thumbnail",thumbFile,thumbFile.name);form.append("thumbnailName",thumbFile.name);form.append("uploadId",crypto.randomUUID?.()||String(Date.now()));
- const result=await uploadToAvailableServer(form,(percent,server,stage)=>{thovid$("live-upload-progress-bar").style.width=Math.round(percent)+"%";const host=server?new URL(server).hostname:"server";thovid$("live-upload-text").textContent=stage==="processing"?"Recording received by "+host+"; saving without unnecessary re-encoding...":stage==="checking"?"Checking whether "+host+" finished saving the recording...":stage==="complete"?"Recording saved successfully.":"Uploading recording to "+host+": "+Math.round(percent)+"%";});const data=result.data,serverBase=result.server.replace(/\/$/,""),fileId=data.fileId||"";if(!fileId&&!data.downloadUrl)throw new Error("No playable video URL returned.");
- const videoRef=push(ref(db,"videos"));await set(videoRef,{title:thovidLiveTitle||"Live stream",description:thovidLiveDescription||"Recorded live stream",thumbnail:thovidThumbnail||data.thumbnailPreviewUrl||"",thumbnailFileId:thovidThumbnail?"":data.thumbnailFileId||"",videoUrl:fileId?serverBase+"/stream/"+encodeURIComponent(fileId):data.downloadUrl,serverBase,driveFileId:fileId,driveUrl:data.driveUrl||"",previewUrl:data.previewUrl||"",premiumOnly:false,views:0,likes:0,dislikes:0,likedBy:{},dislikedBy:{},channelId:currentChannelId,ownerId:currentUser.uid,ownerEmail:currentUser.email||"",uploaded:new Date().toISOString(),publishedAt:Date.now(),scheduledAt:null,liveStream:true,liveStartedAt:thovidLiveStartedAt,endedAt:Date.now(),liveDurationMs:Math.max(0,Date.now()-thovidLiveStartedAt),sourceMode:thovidLiveMode});
- void thovidAiWakeAfterUpload();
- thovidStatus("Stream ended. Your recording is ready on ThoVid.");thovid$("live-upload-progress-bar").style.width="100%";thovid$("live-upload-text").textContent="Recording uploaded successfully.";
- }catch(e){console.error(e);const link=document.createElement("a");link.href=url;link.download="ThoVid-"+(thovidLiveTitle||"Live").replace(/[^a-z0-9_-]/gi,"-")+( /mp4/i.test(blob.type)?".mp4":".webm");document.body.append(link);link.click();link.remove();thovidStatus("The recording could not be saved to ThoVid. A backup copy was downloaded. "+e.message);}
- finally{setTimeout(()=>URL.revokeObjectURL(url),60000);thovidLiveBusy=false;thovidUpdateControls();thovidLiveId=null;}}
+async function thovidSaveRecording(){
+ const streamId=thovidLiveId,server=thovidRecordingServer||thovidLiveServer;
+ thovidRecorder=null;
+ thovidSend({type:"publisher-ended"});thovidClosePeers();thovidCloseSocket();thovidStopChat();
+ if(streamId)await update(ref(db,"activeLiveStreams/"+streamId),{active:false,endedAt:Date.now()}).catch(e=>console.warn("Live metadata",e));
+ thovid$("live-stop-recording").disabled=true;thovidStopMedia();
+ if(!streamId||!server||!thovidChunkIndex){thovidStatus("Stream ended, but no recording segments were captured.");thovidLiveId=null;return;}
+ thovidLiveBusy=true;thovid$("live-upload-progress").style.display="block";thovid$("live-upload-progress-bar").style.width="15%";
+ thovid$("live-upload-text").textContent="Waiting for the last recording segments to save to Google Drive...";
+ try{
+  await thovidFlushLiveChunks(streamId,server);
+  const token=await currentUser.getIdToken();
+  const response=await fetch(server+"/live/recording/finalize/"+encodeURIComponent(streamId),{
+   method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+   body:JSON.stringify({chunkCount:thovidChunkIndex,thumbnail:thovidThumbnail||"",sourceMode:thovidLiveMode}),
+   cache:"no-store",signal:AbortSignal.timeout(30000)
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.error||"Render did not accept the recording for finalization.");
+  thovid$("live-upload-progress-bar").style.width="35%";
+  thovid$("live-upload-text").textContent="All "+thovidChunkUploaded+" segments are saved in Google Drive. Render is converting and publishing the MP4 in the background. You can close this page.";
+  thovidStatus("Stream ended. Your recording is safely saved; Render is finishing the MP4 in the background.");
+  void thovidWatchLiveFinalization(streamId,server,token);
+ }catch(error){
+  console.error("ThoVid live recording save failed:",error);
+  thovid$("live-upload-text").textContent="Recording save needs attention: "+error.message;
+  thovidStatus("Some recording segments may still be waiting to upload. Keep this page open and retry the save.");
+  showMessage("Live recording could not be finalized: "+error.message);
+ }finally{
+  thovidLiveBusy=false;thovidUpdateControls();thovidLiveId=null;thovidRecordingServer="";
+ }
+}
+
 thovidDirectory();
 const thovidIncomingLive=new URLSearchParams(location.search).get("live");if(thovidIncomingLive){let attempts=0;const timer=setInterval(()=>{if(currentUser){clearInterval(timer);thovidOpenLive(thovidIncomingLive);}else if(++attempts>60)clearInterval(timer);},500);}
 
