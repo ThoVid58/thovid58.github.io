@@ -1,0 +1,35 @@
+name: Validate website JavaScript
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check inline JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const { execFileSync } = require("node:child_process");
+          const html = fs.readFileSync("index.html", "utf8");
+          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+          let checked = 0;
+          for (let i = 0; i < scripts.length; i++) {
+            const attrs = scripts[i][1];
+            const type = attrs.match(/\\btype\\s*=\\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
+            if (/\\bsrc\\s*=/.test(attrs) || (type && !["module", "text/javascript", "application/javascript"].includes(type))) continue;
+            const extension = type === "module" ? "mjs" : "cjs";
+            const file = `/tmp/thovid-inline-${i}.${extension}`;
+            fs.writeFileSync(file, scripts[i][2]);
+            execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
+            checked++;
+          }
+          if (!checked) throw new Error("No inline JavaScript found.");
+          console.log(`Checked ${checked} inline script(s).`);
+          NODE
