@@ -13622,19 +13622,18 @@ $("trendly-back")?.addEventListener("click",()=>showMainView("app"));
 document.querySelectorAll("[data-trendly-sort]").forEach(button=>button.addEventListener("click",()=>openTrendly(button.dataset.trendlySort)));
 
 
-// ThoVid livestream failover: one primary Render server followed by four backups.
-// The first server is tried first; the next server is used if a request or websocket fails.
-// Keep livestream signaling on the same verified primary service as uploads.
-// Continuous recording endpoints are deployed on Server 4; do not route new
-// livestreams to older servers that do not have the segment/finalize API.
-const THOVID_LIVE_SERVERS=[UPLOAD_SERVERS[0]];
+// ThoVid livestream failover: try all SIX configured Render servers in order.
+// Server 4 is primary; Servers 1, 2, 3, 5 and 6 are backups.
+// Each server is attempted independently for HTTPS signaling and WebSocket auth.
+// Recording uploads remain pinned to the server that successfully creates the stream.
+const THOVID_LIVE_SERVERS=[...new Set(UPLOAD_SERVERS.map(url=>String(url).replace(/\\/+$/,"")))];
 let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:global.stun.twilio.com:3478"}];
  let thovidIceServers=THOVID_ICE_SERVERS;
  async function thovidLoadIceServers(server){
   const candidates=[server,...THOVID_LIVE_SERVERS].filter((host,index,array)=>host&&array.indexOf(host)===index);
   for(const host of candidates){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
    try{
     const response=await fetch(host+"/live/config",{cache:"no-store",signal:controller.signal});
     if(!response.ok)throw new Error("HTTP "+response.status);
@@ -13916,11 +13915,11 @@ async function thovidConnectPublisher(){
  const token=await currentUser.getIdToken();let lastError=null;
  for(const server of THOVID_LIVE_SERVERS){let createdStreamId=null,socket=null;try{
   await thovidLoadIceServers(server);thovidStatus("Connecting to "+new URL(server).hostname+"...");
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);let response;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);let response;
   try{response=await fetch(server+"/live/create",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({channelId:currentChannelId,title:thovidLiveTitle,description:thovidLiveDescription,category:thovidLiveCategory,madeForKids:thovidLiveMadeForKids}),signal:controller.signal});}finally{clearTimeout(timer);}
   const data=await response.json().catch(()=>({}));if(!response.ok||!data.success||!data.streamId)throw new Error(data.error||"HTTP "+response.status+" from "+server);
   createdStreamId=data.streamId;socket=new WebSocket(server.replace(/^http/,"ws")+"/live-signal");
-  await new Promise((resolve,reject)=>{let ready=false;const timeout=setTimeout(()=>{if(!ready)reject(new Error("Live connection timed out on "+new URL(server).hostname));},9000);
+  await new Promise((resolve,reject)=>{let ready=false;const timeout=setTimeout(()=>{if(!ready)reject(new Error("WebSocket authentication timed out on "+new URL(server).hostname));},18000);
    socket.onopen=()=>socket.send(JSON.stringify({type:"auth",token,streamId:createdStreamId,role:"publisher"}));
    socket.onmessage=async ev=>{let m;try{m=JSON.parse(ev.data)}catch{return;}
     if(m.type==="ready"){ready=true;clearTimeout(timeout);thovidLiveServer=server;thovidLiveId=createdStreamId;thovidLiveSocket=socket;resolve();}
@@ -13935,7 +13934,7 @@ async function thovidConnectPublisher(){
   });
   thovidRecordingServer=server;console.info("ThoVid livestream connected to",server);return;
  }catch(error){lastError=error;try{socket?.close()}catch{}if(createdStreamId)fetch(server+"/live/end/"+encodeURIComponent(createdStreamId),{method:"POST",headers:{"Authorization":"Bearer "+token}}).catch(()=>{});console.warn("Live server unavailable; trying next backup:",server,error.message);}}
- throw new Error("Could not connect to any of the five live servers. Last error: "+(lastError?.message||"Unknown connection error")+". The Render service must be running and allow this site's CORS preflight.");
+ throw new Error("Could not connect to any of the six configured live servers. Last error: "+(lastError?.message||"Unknown connection error")+". Check that the selected Render service is awake, deployed with the live API, and returning CORS headers for https://thovid58.github.io.");
 }
 async function thovidCreatePublisherPeer(viewerId){if(!viewerId||thovidPublisherPeers.has(viewerId)||!thovidLiveStream)return;const pc=new RTCPeerConnection({iceServers:thovidIceServers});thovidPublisherPeers.set(viewerId,pc);thovidLiveStream.getTracks().forEach(t=>pc.addTrack(t,thovidLiveStream));thovidAttachIce(pc,viewerId);const offer=await pc.createOffer();await pc.setLocalDescription(offer);thovidSend({type:"signal",to:viewerId,data:{type:"offer",sdp:offer.sdp}});}
 async function thovidJoinViewer(streamId){
