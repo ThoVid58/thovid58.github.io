@@ -8513,7 +8513,7 @@ $("site-box-container").appendChild(b);
 $("site-box-container").style.display="flex"
 }
 
-async function deleteDriveFilesOnly(video){
+async function deleteDriveFilesOnly(video,videoKey){
 const driveFileId=String(video?.driveFileId||"").trim();
 if(!driveFileId)return {skipped:true};
 if(!currentUser)throw new Error("Please sign in again before deleting this video.");
@@ -8525,7 +8525,7 @@ for(let index=0;index<servers.length;index++){
  const serverBase=servers[index];
  console.info("ThoVid deletion: trying server",index+1,"of",servers.length,serverBase);
  try{
-  const response=await fetch(serverBase+"/delete/"+encodeURIComponent(driveFileId),{
+  const response=await fetch(serverBase+"/delete/"+encodeURIComponent(driveFileId)+"?videoId="+encodeURIComponent(String(videoKey||"")),{
    method:"DELETE",
    headers:{"Authorization":"Bearer "+token,"Accept":"application/json"},
    cache:"no-store",mode:"cors",credentials:"omit",signal:AbortSignal.timeout(45000)
@@ -8540,11 +8540,11 @@ for(let index=0;index<servers.length;index++){
   console.warn("ThoVid deletion: server unavailable; trying next backup:",serverBase,error);
  }
 }
-throw new Error("Could not delete the video from any of the "+servers.length+" configured servers. All configured servers, including Server 6, were attempted. Verify that every backend has DELETE /delete/:fileId, Google Drive credentials, and CORS allowing https://thovid58.github.io, DELETE, and Authorization. The Firebase record was kept. "+failures.join(" | "));
+throw new Error("Could not delete the video. Attempted all "+servers.length+" configured servers (Server 1 through Server "+servers.length+"). Per-server results: "+failures.join(" | ")+". The Firebase video record was kept because Drive deletion was not confirmed.");
 }
 
 async function deleteVideoEverywhere(video,key){
-await deleteDriveFilesOnly(video);
+await deleteDriveFilesOnly(video,key);
 // Separate writes avoid a root multi-location update being rejected as a whole.
 // Firebase rules must explicitly allow this owner to delete both paths.
 await set(ref(db,"videoComments/"+key),null);
