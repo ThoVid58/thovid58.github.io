@@ -6218,148 +6218,74 @@ const reason=$("ban-reason").value.trim();
 if(!target)return showMessage("Select content to moderate.");
 if(!reason)return showMessage("Enter a reason.");
 
-const channelAction=type==="channel"?($("channel-ban-action")?.value||"days"):"video";
+const action=type==="video"?"remove":(($("channel-ban-action")?.value||"days")==="terminated"?"terminate":"ban");
 let days=0;
-if(type==="channel"&&channelAction==="days"){
-    const daysText=$("ban-days").value.trim();
-    if(daysText==="")return showMessage("Enter the number of ban days.");
-    days=Number(daysText);
-    if(!Number.isInteger(days)||days<1||days>3650)return showMessage("Ban days must be a whole number between 1 and 3650.");
+if(type==="channel"&&action==="ban"){
+    const value=$("ban-days").value.trim();
+    days=Number(value);
+    if(value===""||!Number.isInteger(days)||days<1||days>3650)
+        return showMessage("Ban days must be a whole number between 1 and 3650.");
+}
+if(type==="channel"&&action==="terminate"){
+    const confirmed=await askSiteConfirmation(
+        "Terminate Channel",
+        "Terminate this channel now? Its videos will be hidden, while uploaded video files are preserved until a moderator separately deletes the account data.",
+        "Terminate",
+        true
+    );
+    if(!confirmed)return;
 }
 
-const path=(type==="video"?"videos/":"channels/")+target;
 const button=$("ban-content-btn");
 button.disabled=true;
 try{
-    const snap=await get(ref(db,path));
-    if(!snap.exists())return showMessage("That content no longer exists.");
-    const item=snap.val()||{};
-    if(item.terminated)return showMessage("That content is already terminated.");
-    if(item.banned&&banIsActive(item.ban))return showMessage("That content is already banned.");
-    if(type==="channel"&&channelAction==="terminated"){
-        if(!item.ownerId)return showMessage("This channel has no owner UID. Cannot safely terminate this account.");
-        const confirmed=await askSiteConfirmation(
-            "Terminate Channel",
-            "Terminate this channel now? Its videos will be hidden from viewers, but their Google Drive uploads will be preserved. A moderator can permanently delete the account data later from Terminated Accounts.",
-            "Terminate",
-            true
-        );
-        if(!confirmed)return;
-    }
-
-    const now=Date.now();
-    const changes={};
-    let matchedVideos=0;
-
-    if(type==="video"){
-        // Delete media first. If Drive deletion fails, leave the Firebase record intact.
-        await deleteDriveFilesOnly(item);
-        changes[path]=null;
-        changes["videoComments/"+target]=null;
-        const reportsSnap=await get(ref(db,"videoReports"));
-        for(const [reportId,report] of Object.entries(reportsSnap.val()||{})){
-            if(report?.videoId===target)changes["videoReports/"+reportId]=null;
-        }
-        if(item.ownerId){
-            const ban={type:"video",reason,days:0,createdAt:now,expiresAt:0,moderatorUid:currentUser.uid,moderatorEmail:currentUser.email||""};
-            changes["moderationBans/"+item.ownerId+"/"+target]={...ban,videoTitle:item.title||"Untitled"};
-        }
-    }else if(channelAction==="days"){
-        const ban={type:"channel",reason,days,createdAt:now,expiresAt:now+days*86400000,moderatorUid:currentUser.uid,moderatorEmail:currentUser.email||""};
-        changes[path+"/banned"]=true;
-        changes[path+"/ban"]=ban;
-        if(item.ownerId){
-            changes["premiumEntitlements/"+item.ownerId+"/active"]=false;
-            changes["premiumEntitlements/"+item.ownerId+"/status"]="REVOKED";
-            changes["premiumEntitlements/"+item.ownerId+"/revokedAt"]=now;
-            changes["premiumEntitlements/"+item.ownerId+"/revokedBy"]=currentUser.uid;
-            changes["premiumEntitlements/"+item.ownerId+"/revokedReason"]="account-banned";
-            changes["premiumEntitlements/"+item.ownerId+"/updatedAt"]=now;
-        }
-    }else{
-        // Termination is recorded for manual moderator review; no automatic deletion is scheduled.
-        changes[path+"/banned"]=null;
-        changes[path+"/ban"]=null;
-        changes[path+"/terminated"]=true;
-        changes[path+"/terminationReason"]=reason;
-        changes[path+"/terminatedAt"]=now;
-        changes[path+"/terminatedBy"]=currentUser.uid;
-        changes[path+"/terminationByEmail"]=currentUser.email||"";
-        if(item.ownerId){
-            changes["premiumEntitlements/"+item.ownerId+"/active"]=false;
-            changes["premiumEntitlements/"+item.ownerId+"/status"]="REVOKED";
-            changes["premiumEntitlements/"+item.ownerId+"/revokedAt"]=now;
-            changes["premiumEntitlements/"+item.ownerId+"/revokedBy"]=currentUser.uid;
-            changes["premiumEntitlements/"+item.ownerId+"/revokedReason"]="account-terminated";
-            changes["premiumEntitlements/"+item.ownerId+"/updatedAt"]=now;
-        }
-
-        const videosSnap=await get(ref(db,"videos"));
-        const videos=videosSnap.val()||{};
-        for(const[videoId,v] of Object.entries(videos)){
-            if(!v)continue;
-            const belongsToChannel=String(v.channelId||"")===target||
-                (item.ownerId&&String(v.ownerId||"")===String(item.ownerId));
-            if(!belongsToChannel)continue;
-            // IMPORTANT: channel termination is a reversible moderation state,
-            // not a media-deletion command. Never delete Drive files here.
-            // Mark owned videos unavailable in the same Firebase update; preserve
-            // their Drive originals/thumbnails until a moderator explicitly runs
-            // the separately confirmed permanent account-deletion workflow.
-            changes["videos/"+videoId+"/terminated"]=true;
-            changes["videos/"+videoId+"/terminatedAt"]=now;
-            changes["videos/"+videoId+"/terminationReason"]=reason;
-            matchedVideos++;
-        }
-        if(item.ownerId){
-        }
-    }
-
-    if(item.ownerId){
-        const noticeRef=push(ref(db,"users/"+item.ownerId+"/notifications"));
-        const terminated=type==="channel"&&channelAction==="terminated";
-        changes["users/"+item.ownerId+"/notifications/"+noticeRef.key]={
-            title:type==="video"?"Your video was removed":(terminated?"Your channel and account were terminated":"Channel banned"),
-            message:type==="video"
-                ?"Your video '"+(item.title||"Untitled")+"' was permanently removed. Reason: "+reason
-                :(terminated
-                    ?"Your channel and account have been terminated. A moderator may manually delete the account data. Reason: "+reason
-                    :"Your channel was banned for "+days+" day"+(days===1?"":"s")+". After the ban ends, you must accept the Terms of Service before using ThoVid again. Reason: "+reason),
-            type:"takedown",videoId:"",channelId:target,
-            videoTitle:type==="video"?(item.title||"Untitled"):"",
-            reason,senderUid:currentUser.uid,senderChannelId:currentChannelId||"",
-            createdAt:now,read:false
-        };
-    }
-
-    await update(ref(db),changes);
-    let artworkCleanupWarning="";
-    if(type==="channel"&&channelAction==="terminated"){
+    const token=await currentUser.getIdToken(true);
+    const servers=[...new Set((Array.isArray(UPLOAD_SERVERS)?UPLOAD_SERVERS:[]).map(url=>String(url||"").replace(/\/+$/,"")).filter(Boolean))];
+    if(!servers.length)throw new Error("No ThoVid moderation servers are configured.");
+    let result=null;
+    let lastError=null;
+    for(const host of servers){
         try{
-            await gameApi("/moderation/cleanup-terminated-channel-artwork",{body:{channelId:target}});
-        }catch(cleanupError){
-            console.error("TERMINATED CHANNEL ARTWORK CLEANUP:",cleanupError);
-            artworkCleanupWarning=" The channel is terminated, but its profile/banner Drive folder could not be deleted yet: "+cleanupError.message;
+            const response=await fetch(host+"/moderation/apply-content-action",{
+                method:"POST",
+                headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"},
+                body:JSON.stringify({type,target,action,reason,days}),
+                cache:"no-store",mode:"cors",credentials:"omit",signal:AbortSignal.timeout(45000)
+            });
+            const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));
+            if(response.ok&&data.success){result={...data,host};break;}
+            const error=new Error(data.error||("Moderation failed (HTTP "+response.status+")."));
+            error.status=response.status;
+            if([404,405,408,425,429,501].includes(response.status)||response.status>=500){
+                lastError=error;
+                console.warn("Moderation route unavailable on "+host+"; trying next server.",error.message);
+                continue;
+            }
+            throw error;
+        }catch(error){
+            if(error.status&&![404,405,408,425,429,501].includes(error.status)&&error.status<500)throw error;
+            lastError=error;
+            console.warn("Moderation server unavailable; trying next server:",host,error.message);
         }
     }
+    if(!result)throw new Error("Could not reach a server with the moderation endpoint. "+(lastError?.message||"All configured servers failed."));
     $("ban-reason").value="";
     $("ban-days").value="3";
     $("ban-target").value="";
     showMessage(type==="video"
-        ?"Video permanently removed from Firebase; owner notified."
-        :(channelAction==="terminated"
-            ?"Channel terminated. "+matchedVideos+" video(s) hidden. Its profile picture, banner, and artwork folder were deleted from Google Drive; video files remain available for the separate account-deletion process."+artworkCleanupWarning
+        ?"Video permanently removed and its owner notified."
+        :(action==="terminate"
+            ?"Channel terminated. "+Number(result.matchedVideos||0)+" video(s) hidden. Uploaded video files were preserved for the separate account-deletion process."+String(result.artworkWarning||"")
             :"Channel banned for "+days+" day"+(days===1?"":"s")+". The owner must accept the Terms of Service after the ban expires."));
     await loadModerationTargets();
+    if(action==="terminate")await loadTerminatedAccounts();
 }catch(e){
-    console.error("BAN ERROR:",e);
-    showMessage(e.code==="PERMISSION_DENIED"
-        ?"Firebase denied the operation. Check moderator write/delete permissions for channels, videos, comments, reports and user notifications."
-        :"Could not moderate content: "+e.message);
+    console.error("BAN / TERMINATE ERROR:",e);
+    showMessage("Could not complete moderation action: "+(e.message||"Unknown error"));
 }finally{
     button.disabled=false;
 }
-};
+}
 
 $("unban-content-btn").onclick=async()=>{
 if(!currentUser||!isModerator){
