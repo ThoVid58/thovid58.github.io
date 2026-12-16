@@ -2661,28 +2661,63 @@ async function uploadToAvailableServer(form, onProgress) {
         if (!uploadId) return null;
         const deadline = Date.now() + waitMs;
         let consecutiveNetworkErrors = 0;
+        let lastStateLogAt = 0;
+
+        // A transient CORS/network failure must not cancel recovery after only
+        // two polls. Keep checking this same server until the full recovery
+        // window expires, without ever resending the large video prematurely.
         while (Date.now() < deadline) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 12000);
             try {
                 const response = await fetch(server + "/upload/status/" + encodeURIComponent(uploadId), {
-                    cache: "no-store", headers: { "Accept": "application/json" }, signal: controller.signal
+                    cache: "no-store",
+                    headers: { "Accept": "application/json" },
+                    signal: controller.signal
                 });
-                if (response.status === 404) return null;
                 const status = await response.json().catch(() => null);
-                if (response.ok && status?.success && status.fileId) return status;
+
+                if (response.ok && status?.success && status.fileId) {
+                    return status;
+                }
+
+                // A missing status record can be temporary (for example, after
+                // a Render restart); continue polling until the recovery deadline.
                 if (status && status.pending === false) {
-                    console.error("ThoVid: server reports upload failure:", status.error || response.status);
+                    console.error("ThoVid: server confirmed upload failure:", status.error || response.status);
                     return null;
                 }
+
                 consecutiveNetworkErrors = 0;
+                if (Date.now() - lastStateLogAt >= 15000) {
+                    console.info("ThoVid: upload is not confirmed yet; continuing recovery checks:", {
+                        server,
+                        httpStatus: response.status,
+                        state: status?.state || (response.status === 404 ? "status-not-found" : "pending"),
+                        secondsRemaining: Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+                    });
+                    lastStateLogAt = Date.now();
+                }
             } catch (statusError) {
                 consecutiveNetworkErrors++;
-                console.warn("ThoVid: upload status check failed:", server, statusError.message);
-                if (consecutiveNetworkErrors >= 2) break;
-            } finally { clearTimeout(timer); }
-            await new Promise(resolve => setTimeout(resolve, 4000));
+                // Log each network failure, but never stop early just because
+                // two consecutive status checks were interrupted.
+                console.warn("ThoVid: upload status check failed; will retry:", server, statusError.message);
+            } finally {
+                clearTimeout(timer);
+            }
+
+            const remaining = deadline - Date.now();
+            if (remaining > 0) {
+                await new Promise(resolve => setTimeout(resolve, Math.min(4000, remaining)));
+            }
         }
+
+        console.warn("ThoVid: upload recovery window expired without confirmation:", {
+            server,
+            uploadId,
+            consecutiveNetworkErrors
+        });
         return null;
     }
 
