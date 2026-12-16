@@ -2764,10 +2764,13 @@ async function uploadToAvailableServer(form, onProgress) {
                 pollQueue();
 
                 xhr.upload.onprogress = event => {
-                    if (event.lengthComputable && onProgress) {
+                    if (event.lengthComputable) {
                         const percent = event.total ? event.loaded / event.total * 100 : 0;
                         lastPercent = percent;
-                        onProgress(percent, server, percent >= 100 ? "processing" : "sending");
+                        // Some browsers fire the upload error after all bytes
+                        // were sent but before upload.onload. Preserve recovery.
+                        if (event.total > 0 && event.loaded >= event.total) requestBodySent = true;
+                        if (onProgress) onProgress(percent, server, percent >= 100 ? "processing" : "sending");
                     }
                 };
                 xhr.upload.onload = () => {
