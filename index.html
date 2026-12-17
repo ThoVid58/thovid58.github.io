@@ -3289,7 +3289,7 @@ function thovidReplaceEmails(value, replacement = "ThoVid channel") {
     return String(value || "").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, replacement);
 }
 
-function createNotification(recipientUid, notification) {
+async function createNotification(recipientUid, notification) {
     const recipient = String(recipientUid || "").trim();
     if (!recipient || !notification || typeof notification !== "object") {
         console.warn("ThoVid notification was not sent: recipient or notification data is missing.");
@@ -15959,7 +15959,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
  let thovidPartyRoomId=null, thovidPartyRoomUnsub=null, thovidPartyChatUnsub=null;
  let thovidPartyPlaybackUnsub=null, thovidPartyVideoUnsub=null, thovidPartyPlayerCleanup=null;
  let thovidPartyHost=false, thovidPartyLastVideoId="", thovidPartyApplyingRemote=false;
- const pwEl=id=>document.getElementById("thovid-party-"+id);
+ const pwEl=id=>document.getElementById(id==="open"?"party-watch-menu-btn":"thovid-party-"+id);
  function pwStatus(message){const el=pwEl("status");if(el)el.textContent=String(message||"");}
  function pwPanel(open=true){const panel=pwEl("panel");if(panel)panel.style.display=open?"block":"none";}
  // Bridge the Party Watch module to the profile menu and notification scripts.
