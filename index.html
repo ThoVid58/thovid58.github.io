@@ -14810,69 +14810,54 @@ for(const prefix of ["premium-channel","settings-channel"])$(prefix+"-target")?.
 $("premium-open-multichannel")?.addEventListener("click",()=>openPremiumMultiChannels());
 $("thovid-multichannel-menu")?.addEventListener("click",()=>openPremiumMultiChannels());
 $("thovid-multichannel-back")?.addEventListener("click",()=>{thovidMultiView.style.display="none";if($("premium-view").style.display!=="block")showApp();});
+async function thovidSyncMultiChannelMenu(){
+ const button=$("thovid-multichannel-menu");if(!button)return;if(!currentUser){button.style.display="none";return;}
+ try{const mine=await findMyChannels();const hasExtras=mine.some(([id,c])=>!!c?.parentChannelId);button.style.display=(isPremium||hasExtras)?"block":"none";}catch(e){button.style.display=isPremium?"block":"none";}
+}
 async function openPremiumMultiChannels(){
- closeProfileMenu();
- if(!currentUser)return showMessage("Sign in to use ThoVid Multi-Channel.");
- // Refresh entitlement before opening this Premium-only area; fail closed.
- const active=await refreshPremiumStatus();
- if(!active){
-  thovidMultiView.style.display="none";
-  showMessage("ThoVid Multi-Channel is available to active Premium members only.");
-  return;
- }
- $("premium-view").style.display="none";
- $("settings-view").style.display="none";
- $("dashboard-view").style.display="none";
- $("games-view").style.display="none";
- $("game-player-view").style.display="none";
- $("app").style.display="none";$("user-area").style.display="none";$("search-area").style.display="none";
- thovidMultiView.style.display="block";
- await thovidLoadMultiChannels();
+ closeProfileMenu();if(!currentUser)return showMessage("Sign in to use ThoVid Multi-Channel.");
+ const active=await refreshPremiumStatus();const mine=await findMyChannels();const hasExtras=mine.some(([id,c])=>!!c?.parentChannelId);
+ if(!active&&!hasExtras){thovidMultiView.style.display="none";return showMessage("Creating ThoVid Multi-Channels requires active Premium membership.");}
+ $("premium-view").style.display="none";$("settings-view").style.display="none";$("dashboard-view").style.display="none";$("games-view").style.display="none";$("game-player-view").style.display="none";$("app").style.display="none";$("user-area").style.display="none";$("search-area").style.display="none";
+ thovidMultiView.style.display="block";await thovidLoadMultiChannels();
 }
 async function thovidLoadMultiChannels(){
- const list=$("thovid-multichannel-list"),status=$("thovid-multichannel-status");
- if(!list||!currentUser)return;
- if(!await refreshPremiumStatus()){
-  thovidMultiView.style.display="none";
-  showMessage("ThoVid Multi-Channel is available to active Premium members only.");
-  return;
- }
- list.innerHTML='<p class="empty">Loading linked channels...</p>';
- try{
-  const mine=await findMyChannels();
-  const main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];
-  if(!main){list.textContent="Create your main channel before adding linked channels.";return;}
-  const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);
-  status.textContent="Main channel: "+(main[1].name||"My Channel")+" · "+(linked.length+1)+" of 3 total channels used.";
-  list.replaceChildren();
-  if(!linked.length)list.innerHTML='<p class="empty">You have not created any additional channels yet.</p>';
-  linked.forEach(([id,c])=>{
-   const row=document.createElement("div");row.className="channel";const title=document.createElement("strong");title.textContent=c.name||"Additional channel";
-   const meta=document.createElement("p");meta.textContent="@"+(c.username||"no-username")+" · "+Number(c.likes||0)+" followers";
-   const open=document.createElement("button");open.textContent="Open channel";open.onclick=()=>{thovidMultiView.style.display="none";openChannel(id);};
-   const manage=document.createElement("button");manage.textContent="Manage in Studio";manage.onclick=async()=>{try{if(!await refreshPremiumStatus())throw new Error("An active Premium subscription is required to manage linked channels.");await update(ref(db,"users/"+currentUser.uid),{channelId:id,channelName:c.name||"My Channel"});currentChannelId=id;thovidMultiView.style.display="none";await openDashboard();}catch(e){showMessage("Could not switch Studio channel: "+e.message);}};
-   row.append(title,meta,open,manage);list.appendChild(row);
-  });
-  $("thovid-multichannel-create").disabled=linked.length>=2;
-  if(linked.length>=2)status.textContent+=" You have reached the limit.";
- }catch(e){console.error("Multi-Channel list:",e);list.textContent="Could not load linked channels: "+e.message;}
+ const list=$("thovid-multichannel-list"),status=$("thovid-multichannel-status");if(!list||!currentUser)return;await refreshPremiumStatus();
+ const mine=await findMyChannels(),main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];if(!main){list.textContent="Create your main channel before using Multi-Channel.";return;}
+ const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);const createButton=$("thovid-multichannel-create");const createPanel=$("thovid-multichannel-create-panel");const createNote=$("thovid-multichannel-create-note");
+ if(createButton)createButton.disabled=!isPremium||linked.length>=2;if(createPanel)createPanel.style.display=linked.length>=2?"none":"block";
+ if(createNote)createNote.textContent=isPremium?"Premium lets you create up to two extra channels (three total including your main channel).":"Your Premium membership has expired. You keep your existing Multi-Channels and can continue using and managing them, but creating another channel requires active Premium."; 
+ status.textContent="Main channel: "+(main[1].name||"My Channel")+" · "+(linked.length+1)+" of 3 total channels used.";list.replaceChildren();
+ if(!linked.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="You have not created any other channels yet.";list.appendChild(empty);}
+ linked.forEach(([id,c])=>{
+  const row=document.createElement("div");row.className="channel";row.style.cssText="border:1px solid #ddd;background:#fff;padding:14px;margin:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+  const details=document.createElement("div");details.style.cssText="flex:1;min-width:180px";const title=document.createElement("strong");title.textContent=c.name||"Additional channel";
+  const meta=document.createElement("p");meta.textContent="@"+(c.username||"no-username")+" · "+Number(c.likes||0)+" followers";meta.style.margin="5px 0";details.append(title,meta);
+  const open=document.createElement("button");open.textContent="View channel";open.onclick=()=>{thovidMultiView.style.display="none";openChannel(id);};
+  const manage=document.createElement("button");manage.textContent="Switch to this channel";manage.onclick=async()=>{try{const snap=await get(ref(db,"channels/"+id));const record=snap.val()||{};if(!snap.exists()||record.ownerId!==currentUser.uid||record.parentChannelId!==main[0])throw new Error("This linked channel is no longer available.");await update(ref(db,"users/"+currentUser.uid),{channelId:id,channelName:record.name||"My Channel"});currentChannelId=id;thovidMultiView.style.display="none";await openDashboard();showMessage("Switched to "+(record.name||"your other channel")+". Uploads and Studio changes will use this channel.");}catch(e){showMessage("Could not switch channel: "+e.message);}};
+  const del=document.createElement("button");del.textContent="Delete channel";del.className="site-box-danger";del.onclick=()=>thovidDeleteMultiChannel(id,c.name||"this channel",main[0]);
+  row.append(details,open,manage,del);list.appendChild(row);
+ });
+ if(linked.length>=2)status.textContent+=" You have reached the three-channel limit.";await thovidSyncMultiChannelMenu();
+}
+async function thovidDeleteMultiChannel(channelId,channelName,mainChannelId){
+ if(!currentUser)return showMessage("Sign in to delete a channel.");
+ if(!confirm("Are you sure you want to permanently delete "+channelName+"? Its channel page, community posts, playlists, and follower records will be removed. Uploaded videos will remain published."))return;
+ if(!(currentUser.providerData||[]).some(p=>p.providerId==="password"))return showMessage("This account does not use email-and-password sign-in. Password confirmation is unavailable for this account.");
+ const password=prompt("Enter your ThoVid account password to confirm deleting "+channelName+".");if(password===null)return;if(!password)return showMessage("A password is required.");
+ try{await reauthenticateWithCredential(currentUser,EmailAuthProvider.credential(currentUser.email,password));
+  const snap=await get(ref(db,"channels/"+channelId));const channel=snap.val()||{};if(!snap.exists()||channel.ownerId!==currentUser.uid||channel.parentChannelId!==mainChannelId)throw new Error("You can only delete an extra channel that belongs to your account.");
+  const updates={};updates["channels/"+channelId]=null;updates["channelPlaylists/"+channelId]=null;updates["communityPosts/"+channelId]=null;updates["channelLikes/"+channelId]=null;await update(ref(db),updates);
+  if(currentChannelId===channelId){const mainSnap=await get(ref(db,"channels/"+mainChannelId));const main=mainSnap.val()||{};currentChannelId=mainChannelId;await update(ref(db,"users/"+currentUser.uid),{channelId:mainChannelId,channelName:main.name||"My Channel"});}
+  showMessage("The channel "+channelName+" was deleted.");await thovidLoadMultiChannels();
+ }catch(e){console.error("Delete Multi-Channel:",e);showMessage(e.code==="auth/invalid-credential"||e.code==="auth/wrong-password"?"Incorrect password. The channel was not deleted.":"Could not delete channel: "+e.message);}
 }
 $("thovid-multichannel-create")?.addEventListener("click",async()=>{
- const button=$("thovid-multichannel-create"),name=$("thovid-multichannel-name").value.trim();
- if(!currentUser)return showMessage("Sign in to use ThoVid Multi-Channel.");
- if(!await refreshPremiumStatus())return showMessage("An active Premium subscription is required to create additional channels.");
- if(!name)return showMessage("Enter a channel name.");
- if(name.length>60)return showMessage("Channel names can contain up to 60 characters.");
- button.disabled=true;
- try{
-  const mine=await findMyChannels(),main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];
-  if(!main)throw new Error("Create your main channel first.");
-  const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);
-  if(linked.length>=2)throw new Error("You can have up to three channels total, including your main channel.");
-  const newRef=push(ref(db,"channels"));
-  await set(newRef,{name,ownerId:currentUser.uid,ownerEmail:currentUser.email||"",parentChannelId:main[0],mainChannelId:main[0],channelType:"multichannel",followDisabled:true,likes:0,description:"",createdAt:Date.now()});
-  $("thovid-multichannel-name").value="";$("thovid-multichannel-status").textContent="Channel created successfully.";await thovidLoadMultiChannels();
- }catch(e){console.error("Create Multi-Channel:",e);showMessage("Could not create channel: "+e.message);}
+ const button=$("thovid-multichannel-create"),name=$("thovid-multichannel-name").value.trim();if(!currentUser)return showMessage("Sign in to use ThoVid Multi-Channel.");
+ if(!await refreshPremiumStatus())return showMessage("Active Premium is required to create another channel. Your existing channels are still available.");
+ if(!name)return showMessage("Enter a channel name.");if(name.length>60)return showMessage("Channel names can contain up to 60 characters.");button.disabled=true;
+ try{const mine=await findMyChannels();const main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];if(!main)throw new Error("Create your main channel first.");const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);if(linked.length>=2)throw new Error("You can have up to three channels total, including your main channel.");const newRef=push(ref(db,"channels"));await set(newRef,{name,ownerId:currentUser.uid,ownerEmail:currentUser.email||"",parentChannelId:main[0],mainChannelId:main[0],channelType:"multichannel",followDisabled:true,likes:0,description:"",createdAt:Date.now()});$("thovid-multichannel-name").value="";showMessage("Your new channel was created. Switch to it to upload videos and manage its content.");await thovidLoadMultiChannels();}
+ catch(e){console.error("Create Multi-Channel:",e);showMessage("Could not create channel: "+e.message);}
  finally{button.disabled=false;}
 });
 async function thovidLoadChannelGames(channelId,channel){
