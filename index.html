@@ -10673,6 +10673,11 @@ currentChannelUnsubscribe=onValue(
 channelRef,
 async s=>{
 const c=s.val();
+const announcementEl=$("channel-announcement");
+if(announcementEl){announcementEl.textContent=String(c?.announcement?.text||"");announcementEl.style.display=c?.announcement?.text?"block":"none";}
+const announcementEditor=$("channel-announcement-editor");
+if(announcementEditor)announcementEditor.style.display=currentUser?.uid===c?.ownerId?"block":"none";
+if(c?.appearance)thovidApplyChannelAppearance?.(c);
 
 if(!c){
 name.textContent="Channel not found";
@@ -10753,8 +10758,9 @@ if (preview && fullButton && descriptionArea) {
 }
 
 const isOwner=currentUser?.uid===c.ownerId;
+const cannotFollow=!!(c.parentChannelId||c.followDisabled);
 likeBtn.style.display=
-currentUser&&!isOwner
+currentUser&&!isOwner&&!cannotFollow
 ?"inline-block"
 :"none";
 
@@ -10783,6 +10789,8 @@ x.exists()
 
 likeBtn.onclick=async()=>{
 if(!currentUser)return;
+const followChannelSnap=await get(channelRef);
+if(followChannelSnap.val()?.parentChannelId||followChannelSnap.val()?.followDisabled)return showMessage("Additional Multi-Channel pages cannot follow channels.");
 
 try{
 const likeRef=ref(
@@ -14878,6 +14886,52 @@ async function thovidLoadStudioOverviewVideos(){
 }
 const thovidOriginalLoadStudio=loadStudio;
 loadStudio=async function(){await thovidOriginalLoadStudio();await thovidLoadStudioOverviewVideos();};
+
+
+/* Finish realtime channel and Studio metrics after the original page modules load. */
+const thovidBaseStudioAnalytics=loadStudioAnalytics;
+loadStudioAnalytics=async function(){
+ await thovidBaseStudioAnalytics();
+ const panel=$("studio-advanced-analytics");if(panel)panel.style.display=isPremium?"block":"none";
+ if(!currentUser||!currentChannelId)return;
+ try{
+  const [channelSnap,videoSnap,commentSnap]=await Promise.all([get(ref(db,"channels/"+currentChannelId)),get(ref(db,"videos")),get(ref(db,"videoComments"))]);
+  const channel=channelSnap.val()||{},allVideos=videoSnap.val()||{},comments=commentSnap.val()||{};
+  const mine=Object.entries(allVideos).filter(([id,v])=>v&&(v.channelId===currentChannelId||v.ownerId===currentUser.uid)&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()));
+  const scheduled=Object.values(allVideos).filter(v=>v&&v.ownerId===currentUser.uid&&v.scheduledAt&&Number(v.scheduledAt)>Date.now()).length;
+  const views=mine.reduce((n,[id,v])=>n+Number(v.views||0),0);
+  const likes=mine.reduce((n,[id,v])=>n+Number(v.likes||0),0);
+  const watch=mine.reduce((n,[id,v])=>n+Number(v.watchSeconds||0),0);
+  let commentCount=0;
+  for(const [videoId,records] of Object.entries(comments)){
+   if(!allVideos[videoId]||allVideos[videoId].ownerId!==currentUser.uid||!records||typeof records!=="object")continue;
+   commentCount+=Object.keys(records).length;
+   for(const item of Object.values(records))if(item?.replies&&typeof item.replies==="object")commentCount+=Object.keys(item.replies).length;
+  }
+  const put=(id,value)=>{const el=$(id);if(el)el.textContent=String(value);};
+  put("studio-prem-followers",Number(channel.likes||0).toLocaleString());
+  put("studio-prem-views-video",mine.length?Math.round(views/mine.length).toLocaleString():"0");
+  put("studio-prem-watch-view",views?(watch/views).toFixed(1)+"s":"0s");
+  put("studio-prem-engagement",(likes+commentCount).toLocaleString());
+  put("studio-prem-comments-rate",views?((commentCount/views)*1000).toFixed(1):"0");
+  put("studio-prem-scheduled",scheduled.toLocaleString());
+ }catch(error){console.warn("Advanced Premium analytics:",error);}
+};
+const thovidBaseOpenGame=openGame;
+let thovidGameReturnToChannel=false;
+openGame=async function(id,game){
+ thovidGameReturnToChannel=$("channel-view")?.style.display==="block";
+ return thovidBaseOpenGame(id,game);
+};
+const thovidBaseCloseGame=closeGame;
+closeGame=function(){
+ thovidBaseCloseGame();
+ if(thovidGameReturnToChannel){
+  thovidGameReturnToChannel=false;
+  $("games-view").style.display="none";
+  $("channel-view").style.display="block";
+ }
+};
 
 </script>
 
