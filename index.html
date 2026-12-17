@@ -1568,6 +1568,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <div id="profile-menu" class="profile-menu">
 <button id="dashboard-menu-btn">ThoVid Studio</button>
 <button id="thovid-multichannel-menu" type="button">ThoVid Multi-Channel</button>
+<button id="thovid-switch-main-menu" type="button" style="display:none">Switch back to main channel</button>
 
 <button id="playlist-menu-btn">Playlist</button>
 <button id="party-watch-menu-btn" type="button" style="display:none">Party Watch</button>
@@ -6879,18 +6880,20 @@ await loadProfileButton();
 return;
 }
 
-active.sort((a,b)=>
-(Number(b[1].likes||0)*100+Number(b[1].views||0))-
-(Number(a[1].likes||0)*100+Number(a[1].views||0))
-);
-const[id,c]=active[0];
+const accountSnap=await get(ref(db,"users/"+currentUser.uid));
+const savedChannelId=accountSnap.val()?.channelId||"";
+let selected=active.find(([id])=>id===savedChannelId);
+if(!selected)selected=active.find(([id,c])=>!c.parentChannelId)||active[0];
+const[id,c]=selected;
 currentChannelId=id;
 await update(ref(db,"users/"+currentUser.uid),{
 email:currentUser.email||"",
 channelId:id,
 channelName:c.name||""
 });
-$("channel-info").textContent="Your channel: "+(c.name||"Unnamed");
+const switchMainButton=$("thovid-switch-main-menu");
+if(switchMainButton)switchMainButton.style.display=c.parentChannelId?"block":"none";
+$("channel-info").textContent="Your channel: "+(c.name||"Unnamed")+(c.parentChannelId?" · Multi-Channel":"");
 await loadProfileButton();
 }
 
@@ -13088,7 +13091,7 @@ v.scheduledAt&&
 Number(v.scheduledAt)>Date.now()
 )return;
 
-if(v.ownerId===currentUser.uid){
+if(v.ownerId===currentUser.uid&&String(v.channelId||"")===String(currentChannelId)){
 
 mine.push({
 id,
@@ -13156,7 +13159,7 @@ get(ref(db,"videoComments")),
 get(ref(db,"communityPosts/"+currentChannelId))
 ]);
 const channel=channelSnap.val()||{}, videos=videosSnap.val()||{}, comments=commentsSnap.val()||{}, posts=postsSnap.val()||{};
-const mine=Object.entries(videos).filter(([id,v])=>v&&v.ownerId===currentUser.uid&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()));
+const mine=Object.entries(videos).filter(([id,v])=>v&&v.ownerId===currentUser.uid&&String(v.channelId||"")===String(currentChannelId)&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()));
 const views=mine.reduce((n,[id,v])=>n+Number(v.views||0),0);
 const totalWatchSeconds=mine.reduce((n,[id,v])=>n+Number(v.watchSeconds||0),0);
 const videoLikes=mine.reduce((n,[id,v])=>n+Number(v.likes||0),0);
@@ -13219,7 +13222,7 @@ Object.entries(videos).forEach(([id,v])=>{
 
 if(!v)return;
 
-if(v.ownerId===currentUser.uid){
+if(v.ownerId===currentUser.uid&&String(v.channelId||"")===String(currentChannelId)){
 
 mine.push({
 id,
@@ -14821,6 +14824,31 @@ async function openPremiumMultiChannels(){
  $("premium-view").style.display="none";$("settings-view").style.display="none";$("dashboard-view").style.display="none";$("games-view").style.display="none";$("game-player-view").style.display="none";$("app").style.display="none";$("user-area").style.display="none";$("search-area").style.display="none";
  thovidMultiView.style.display="block";await thovidLoadMultiChannels();
 }
+async function thovidSwitchActiveChannel(targetId,expectedParentId){
+ if(!currentUser)throw new Error("Sign in first.");
+ const channelSnap=await get(ref(db,"channels/"+targetId));
+ const channel=channelSnap.val()||{};
+ if(!channelSnap.exists()||channel.ownerId!==currentUser.uid)throw new Error("This channel does not belong to your account.");
+ if(expectedParentId&&channel.parentChannelId!==expectedParentId)throw new Error("This is not one of your linked channels.");
+ if(channel.terminated||(channel.banned&&banIsActive(channel.ban)))throw new Error("This channel is currently unavailable.");
+ await update(ref(db,"users/"+currentUser.uid),{channelId:targetId,channelName:channel.name||"My Channel"});
+ currentChannelId=targetId;
+ const switchMainButton=$("thovid-switch-main-menu");
+ if(switchMainButton)switchMainButton.style.display=channel.parentChannelId?"block":"none";
+ thovidMultiView.style.display="none";
+ await openDashboard();
+ await loadProfileButton();
+ showMessage("You are now using "+(channel.name||"your channel")+". Studio, uploads, channel settings, and posts will use this channel.");
+}
+$("thovid-switch-main-menu")?.addEventListener("click",async()=>{
+ try{
+  const activeSnap=await get(ref(db,"channels/"+currentChannelId));
+  const active=activeSnap.val()||{};
+  const mainId=active.parentChannelId||active.mainChannelId;
+  if(!mainId)throw new Error("Could not find your main channel.");
+  await thovidSwitchActiveChannel(mainId);
+ }catch(error){showMessage("Could not switch to your main channel: "+error.message);}
+});
 async function thovidLoadMultiChannels(){
  const list=$("thovid-multichannel-list"),status=$("thovid-multichannel-status");if(!list||!currentUser)return;await refreshPremiumStatus();
  const mine=await findMyChannels(),main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];if(!main){list.textContent="Create your main channel before using Multi-Channel.";return;}
@@ -14834,7 +14862,7 @@ async function thovidLoadMultiChannels(){
   const details=document.createElement("div");details.style.cssText="flex:1;min-width:180px";const title=document.createElement("strong");title.textContent=c.name||"Additional channel";
   const meta=document.createElement("p");meta.textContent="@"+(c.username||"no-username")+" · "+Number(c.likes||0)+" followers";meta.style.margin="5px 0";details.append(title,meta);
   const open=document.createElement("button");open.textContent="View channel";open.onclick=()=>{thovidMultiView.style.display="none";openChannel(id);};
-  const manage=document.createElement("button");manage.textContent="Switch to this channel";manage.onclick=async()=>{try{const snap=await get(ref(db,"channels/"+id));const record=snap.val()||{};if(!snap.exists()||record.ownerId!==currentUser.uid||record.parentChannelId!==main[0])throw new Error("This linked channel is no longer available.");await update(ref(db,"users/"+currentUser.uid),{channelId:id,channelName:record.name||"My Channel"});currentChannelId=id;thovidMultiView.style.display="none";await openDashboard();showMessage("Switched to "+(record.name||"your other channel")+". Uploads and Studio changes will use this channel.");}catch(e){showMessage("Could not switch channel: "+e.message);}};
+  const manage=document.createElement("button");manage.textContent="Switch to this channel";manage.onclick=async()=>{try{await thovidSwitchActiveChannel(id,main[0]);}catch(e){showMessage("Could not switch channel: "+e.message);}};
   const del=document.createElement("button");del.textContent="Delete channel";del.className="site-box-danger";del.onclick=()=>thovidDeleteMultiChannel(id,c.name||"this channel",main[0]);
   row.append(details,open,manage,del);list.appendChild(row);
  });
