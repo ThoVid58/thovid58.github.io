@@ -1917,7 +1917,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
     <h2>ThoVid Premium</h2>
     <p style="color:#666">Explore Premium by category. Each feature below explains what it does and where you use it.</p>
     <div class="thovid-premium-categories">
-      <section class="settings-group"><h3>1. Personalization</h3><p><strong>Custom profile ring</strong> — choose the color around your profile picture.</p><p><strong>Channel appearance studio</strong> — customize the public channel background, accent color, and font. Everyone who visits your channel sees the saved design.</p><div id="premium-channel-design-controls"><label>Apply design to <select id="premium-channel-target"><option value="">Loading your channels...</option></select></label><label>Channel background <input id="premium-channel-bg" type="color" value="#ffffff"></label><label>Accent color <input id="premium-channel-accent" type="color" value="#f5b301"></label><label>Text color <input id="premium-channel-text" type="color" value="#111111"></label><label>Card background <input id="premium-channel-card" type="color" value="#ffffff"></label><label>Channel title font <select id="premium-channel-title-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label>Channel font <select id="premium-channel-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><button id="premium-channel-design-save" type="button">Save channel design</button><span id="premium-channel-design-status" role="status"></span></div></section>
+      <section class="settings-group"><h3>1. Personalization</h3><p><strong>Custom profile ring</strong> — choose a distinctive color ring around your profile picture so viewers can recognize your channel.</p><p><strong>Channel appearance</strong> — personalize your public channel with your own background, accent color, text and card colors, and font choices. Your saved design is visible to people who visit your channel. Change it anytime in ThoVid Studio or Settings.</p></section>
       <section class="settings-group"><h3>2. Creator tools</h3><p><strong>ThoVid Studio</strong> — manage uploads, edit video details, preview videos, organize playlists, drafts, scheduled uploads, and view creator analytics.</p><p><strong>Advanced statistics</strong> — see followers, views per video, watch time per view, engagement actions, comment rate, and scheduled video totals.</p><p><strong>ThoVid Multi-Channel</strong> — create up to three channels total connected to your main channel. Those extra channels can receive followers, but cannot follow other channels or use the follow button themselves.</p><button id="premium-open-multichannel" type="button">Manage Multi-Channel</button></section>
       <section class="settings-group"><h3>3. Games and community</h3><p><strong>Publish ThoVid Games</strong> — upload self-contained HTML games to the Games directory and show them on your channel's Games tab.</p><p><strong>Party Watch</strong> — host or join shared viewing meetings with up to six people.</p><p><strong>GIF profile picture</strong> — use an animated GIF as your profile picture.</p></section>
       <section class="settings-group"><h3>4. Viewing experience</h3><p><strong>Ad-free ThoVid</strong> — Premium accounts do not receive ThoVid advertisements.</p></section>
@@ -1994,6 +1994,18 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
         <textarea id="settings-channel-description" maxlength="5000" placeholder="Describe your channel..." rows="5" style="width:100%;max-width:600px;display:block"></textarea>
         <div style="font-size:13px;color:#666;margin:4px 0">Tell viewers what your channel is about. Maximum 5,000 characters.</div>
         <button id="save-channel-description" type="button">Save Description</button>
+        <hr style="margin:18px 0"><h3>Channel appearance</h3>
+        <p>Customize the public look of your channel. The saved design is visible to visitors.</p>
+        <div id="settings-channel-design-controls">
+          <label>Apply design to <select id="settings-channel-target"><option value="">Loading your channels...</option></select></label>
+          <label>Channel background <input id="settings-channel-bg" type="color" value="#ffffff"></label>
+          <label>Accent color <input id="settings-channel-accent" type="color" value="#f5b301"></label>
+          <label>Text color <input id="settings-channel-text" type="color" value="#111111"></label>
+          <label>Card background <input id="settings-channel-card" type="color" value="#ffffff"></label>
+          <label>Channel title font <select id="settings-channel-title-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label>
+          <label>Channel font <select id="settings-channel-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label>
+          <button id="settings-channel-design-save" type="button">Save channel design</button><span id="settings-channel-design-status" role="status"></span>
+        </div>
     </details>
 
     <details class="settings-group" open>
@@ -2449,6 +2461,7 @@ Warnings do not ban or remove a video.
 <hr style="margin:18px 0">
 <label for="studio-profile-description">Channel description</label><br><textarea id="studio-profile-description" maxlength="5000" rows="5" style="width:100%;max-width:600px"></textarea><br>
 <button id="studio-profile-save" type="button">Save Channel Profile</button>
+<hr style="margin:18px 0"><div id="premium-channel-design-controls"><label>Apply design to <select id="premium-channel-target"><option value="">Loading your channels...</option></select></label><label>Channel background <input id="premium-channel-bg" type="color" value="#ffffff"></label><label>Accent color <input id="premium-channel-accent" type="color" value="#f5b301"></label><label>Text color <input id="premium-channel-text" type="color" value="#111111"></label><label>Card background <input id="premium-channel-card" type="color" value="#ffffff"></label><label>Channel title font <select id="premium-channel-title-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label>Channel font <select id="premium-channel-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><button id="premium-channel-design-save" type="button">Save channel design</button><span id="premium-channel-design-status" role="status"></span></div></div>
 </div></div>
 
 <div id="studio-scheduled" class="studio-page" style="display:none">
@@ -14770,22 +14783,26 @@ function thovidApplyChannelAppearance(channel){
   view.style.setProperty("--thovid-channel-text",validColor(a.text)?a.text:"#111111");
   view.style.setProperty("--thovid-channel-card",validColor(a.card)?a.card:"#ffffff");
  }else{view.classList.remove("thovid-channel-customized");["--thovid-channel-bg","--thovid-channel-accent","--thovid-channel-font","--thovid-channel-title-font","--thovid-channel-text","--thovid-channel-card"].forEach(key=>view.style.removeProperty(key));}
- $("premium-channel-bg").value=validColor(a.background)?a.background:"#ffffff";
- $("premium-channel-accent").value=validColor(a.accent)?a.accent:"#f5b301";
- $("premium-channel-font").value=a.font||"Arial, sans-serif";
- $("premium-channel-title-font").value=a.titleFont||a.font||"Arial, sans-serif";
- $("premium-channel-text").value=/^#[0-9a-f]{6}$/i.test(a.text||"")?a.text:"#111111";
- $("premium-channel-card").value=/^#[0-9a-f]{6}$/i.test(a.card||"")?a.card:"#ffffff";
+ const values={"bg":validColor(a.background)?a.background:"#ffffff","accent":validColor(a.accent)?a.accent:"#f5b301","font":a.font||"Arial, sans-serif","title-font":a.titleFont||a.font||"Arial, sans-serif","text":validColor(a.text)?a.text:"#111111","card":validColor(a.card)?a.card:"#ffffff"};
+ ["premium-channel","settings-channel"].forEach(prefix=>Object.entries(values).forEach(([key,value])=>{const el=$(prefix+"-"+key);if(el)el.value=value;}));
 }
-async function thovidSaveChannelAppearance(){
+async function thovidSaveChannelAppearance(prefix){
  if(!currentUser||!currentChannelId)return showMessage("Open your channel first.");
  if(!isPremium)return showMessage("Channel appearance customization requires Premium.");
- const appearance={background:$("premium-channel-bg").value,accent:$("premium-channel-accent").value,text:$("premium-channel-text").value,card:$("premium-channel-card").value,font:$("premium-channel-font").value,titleFont:$("premium-channel-title-font").value,updatedAt:Date.now()};
- try{const targetId=$("premium-channel-target")?.value||currentChannelId;await update(ref(db,"channels/"+targetId),{appearance});$("premium-channel-design-status").textContent="Saved. Your public channel now uses this design.";thovidApplyChannelAppearance({appearance});}
- catch(e){console.error("Channel design save:",e);$("premium-channel-design-status").textContent="Could not save: "+e.message;}
+ const getValue=key=>$(prefix+"-"+key)?.value;
+ const status=$(prefix+"-design-status");
+ const appearance={background:getValue("bg"),accent:getValue("accent"),text:getValue("text"),card:getValue("card"),font:getValue("font"),titleFont:getValue("title-font"),updatedAt:Date.now()};
+ try{const targetId=$(prefix+"-target")?.value||currentChannelId;const snap=await get(ref(db,"channels/"+targetId));if(!snap.exists()||(snap.val()||{}).ownerId!==currentUser.uid)throw new Error("You can only customize a channel you own.");await update(ref(db,"channels/"+targetId),{appearance});if(status)status.textContent="Saved. Your public channel now uses this design.";thovidApplyChannelAppearance({appearance});}
+ catch(e){console.error("Channel design save:",e);if(status)status.textContent="Could not save: "+e.message;}
 }
-$("premium-channel-design-save")?.addEventListener("click",thovidSaveChannelAppearance);
-$("premium-channel-target")?.addEventListener("change",async()=>{try{const id=$("premium-channel-target").value;if(!id)return;const snap=await get(ref(db,"channels/"+id));thovidApplyChannelAppearance(snap.val()||{});}catch(e){console.warn("Could not load selected channel theme:",e);}});
+$("premium-channel-design-save")?.addEventListener("click",()=>thovidSaveChannelAppearance("premium-channel"));
+$("settings-channel-design-save")?.addEventListener("click",()=>thovidSaveChannelAppearance("settings-channel"));
+async function thovidLoadAppearanceTargets(){
+ if(!currentUser)return;
+ try{const mine=await findMyChannels();for(const prefix of ["premium-channel","settings-channel"]){const selector=$(prefix+"-target");if(!selector)continue;selector.replaceChildren();mine.forEach(([id,c])=>{const option=document.createElement("option");option.value=id;option.textContent=(c.name||"Channel")+(c.parentChannelId?" · Multi-Channel":" · Main channel");selector.appendChild(option);});selector.value=mine.some(([id])=>id===currentChannelId)?currentChannelId:(mine[0]?.[0]||"");const chosen=mine.find(([id])=>id===selector.value)?.[1];if(chosen)thovidApplyChannelAppearance(chosen);}}
+ catch(e){console.warn("Channel appearance targets:",e);}
+}
+for(const prefix of ["premium-channel","settings-channel"])$(prefix+"-target")?.addEventListener("change",async()=>{try{const id=$(prefix+"-target").value;if(!id)return;const snap=await get(ref(db,"channels/"+id));thovidApplyChannelAppearance(snap.val()||{});}catch(e){console.warn("Could not load selected channel theme:",e);}});
 $("premium-open-multichannel")?.addEventListener("click",()=>openPremiumMultiChannels());
 $("thovid-multichannel-menu")?.addEventListener("click",()=>openPremiumMultiChannels());
 $("thovid-multichannel-back")?.addEventListener("click",()=>{thovidMultiView.style.display="none";if($("premium-view").style.display!=="block")showApp();});
@@ -14925,6 +14942,7 @@ loadStudio=async function(){await thovidOriginalLoadStudio();await thovidLoadStu
 
 
 /* Finish realtime channel and Studio metrics after the original page modules load. */
+$("settings-shortcut")?.addEventListener("click",()=>setTimeout(thovidLoadAppearanceTargets,0));
 const thovidBaseStudioAnalytics=loadStudioAnalytics;
 loadStudioAnalytics=async function(){
  await thovidBaseStudioAnalytics();
@@ -14971,19 +14989,11 @@ closeGame=function(){
 
 
 const thovidOriginalOpenPremium=openPremium;
-openPremium=async function(){
- await thovidOriginalOpenPremium();
- const selector=$("premium-channel-target");if(!selector||!currentUser)return;
- try{
-  const mine=await findMyChannels();selector.replaceChildren();
-  mine.forEach(([id,c])=>{const option=document.createElement("option");option.value=id;option.textContent=(c.name||"Channel")+(c.parentChannelId?" · Multi-Channel":" · Main channel");selector.appendChild(option);});
-  selector.value=currentChannelId||mine[0]?.[0]||"";
-  const chosen=mine.find(([id])=>id===selector.value)?.[1];if(chosen)thovidApplyChannelAppearance(chosen);
- }catch(e){console.warn("Premium channel list:",e);}
-};
+openPremium=async function(){await thovidOriginalOpenPremium();};
 const thovidOriginalStudioLoad=loadStudio;
 loadStudio=async function(){
  await thovidOriginalStudioLoad();
+ await thovidLoadAppearanceTargets();
  try{
   const snap=await get(ref(db,"channels/"+currentChannelId)),c=snap.val()||{};
   const image=$("studio-sidebar-profile");if(image){image.src=channelArtworkImageUrl(c,"profile");image.onerror=()=>image.src=NO_PROFILE;}
