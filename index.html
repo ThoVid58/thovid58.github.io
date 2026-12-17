@@ -14882,7 +14882,7 @@ document.querySelectorAll("[data-channel-tab]").forEach(button=>button.addEventL
 async function thovidLoadStudioOverviewVideos(){
  const list=$("studio-overview-videos");if(!list||!currentUser)return;
  try{
-  const snap=await get(ref(db,"videos")),mine=Object.entries(snap.val()||{}).filter(([id,v])=>v&&v.ownerId===currentUser.uid).sort((a,b)=>Number(b[1].uploaded||0)-Number(a[1].uploaded||0)).slice(0,5);
+  const snap=await get(ref(db,"videos")),mine=Object.entries(snap.val()||{}).filter(([id,v])=>v&&v.ownerId===currentUser.uid).sort((a,b)=>Number(b[1].uploaded||0)-Number(a[1].uploaded||0));
   list.replaceChildren();
   if(!mine.length){list.innerHTML='<p class="empty">No uploaded videos yet.</p>';return;}
   mine.forEach(([id,v])=>{
