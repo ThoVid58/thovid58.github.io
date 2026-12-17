@@ -1567,6 +1567,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 
 <div id="profile-menu" class="profile-menu">
 <button id="dashboard-menu-btn">ThoVid Studio</button>
+<button id="thovid-multichannel-menu" type="button">ThoVid Multi-Channel</button>
 
 <button id="playlist-menu-btn">Playlist</button>
 <button id="party-watch-menu-btn" type="button" style="display:none">Party Watch</button>
@@ -1914,6 +1915,13 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
   <div style="max-width:760px;margin:auto">
     <button id="premium-back" type="button">Back</button>
     <h2>ThoVid Premium</h2>
+    <p style="color:#666">Explore Premium by category. Each feature below explains what it does and where you use it.</p>
+    <div class="thovid-premium-categories">
+      <section class="settings-group"><h3>1. Personalization</h3><p><strong>Custom profile ring</strong> — choose the color around your profile picture.</p><p><strong>Channel appearance studio</strong> — customize the public channel background, accent color, and font. Everyone who visits your channel sees the saved design.</p><div id="premium-channel-design-controls"><label>Channel background <input id="premium-channel-bg" type="color" value="#ffffff"></label><label>Accent color <input id="premium-channel-accent" type="color" value="#f5b301"></label><label>Channel font <select id="premium-channel-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><button id="premium-channel-design-save" type="button">Save channel design</button><span id="premium-channel-design-status" role="status"></span></div></section>
+      <section class="settings-group"><h3>2. Creator tools</h3><p><strong>ThoVid Studio</strong> — manage uploads, edit video details, preview videos, organize playlists, drafts, scheduled uploads, and view creator analytics.</p><p><strong>Advanced statistics</strong> — see followers, views per video, watch time per view, engagement actions, comment rate, and scheduled video totals.</p><p><strong>ThoVid Multi-Channel</strong> — create up to three additional channels connected to your main channel. Those extra channels can receive followers, but cannot follow other channels or use the follow button themselves.</p><button id="premium-open-multichannel" type="button">Manage Multi-Channel</button></section>
+      <section class="settings-group"><h3>3. Games and community</h3><p><strong>Publish ThoVid Games</strong> — upload self-contained HTML games to the Games directory and show them on your channel's Games tab.</p><p><strong>Party Watch</strong> — host or join shared viewing meetings with up to six people.</p><p><strong>GIF profile picture</strong> — use an animated GIF as your profile picture.</p></section>
+      <section class="settings-group"><h3>4. Viewing experience</h3><p><strong>Ad-free ThoVid</strong> — Premium accounts do not receive ThoVid advertisements.</p></section>
+    </div>
     <div class="settings-group">
       <h3>ThoVid Premium</h3>
       <p>Enjoy ThoVid without ads, get a custom profile ring, upload games to ThoVid Games, upload a GIF profile picture, and host or join Premium Party Watch meetings with up to 6 people.</p>
@@ -1946,6 +1954,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
   </div>
 </section>
 
+<section id="thovid-multichannel-view" style="display:none;position:fixed;inset:0;z-index:39000;background:#fafafa;overflow:auto;padding:16px"><div style="max-width:760px;margin:auto"><button id="thovid-multichannel-back" type="button">Back</button><h2>ThoVid Multi-Channel</h2><p>Create up to three additional channels connected to your main channel. Each extra channel has its own name, public page, videos, games, and follower count. Extra channels cannot follow other channels, including your main channel.</p><p id="thovid-multichannel-status" role="status"></p><div id="thovid-multichannel-list"></div><div class="settings-group"><h3>Create an additional channel</h3><label for="thovid-multichannel-name">Channel name</label><input id="thovid-multichannel-name" maxlength="60" style="width:100%" placeholder="New channel name"><button id="thovid-multichannel-create" type="button">Create channel</button></div></div></section>
 <section id="settings-view">
     <button id="settings-back">Back</button>
     <h2>Settings</h2>
@@ -2059,7 +2068,10 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <button type="button" class="channel-tab active" data-channel-tab="videos">Videos</button>
 <button type="button" class="channel-tab" data-channel-tab="community">Community</button>
 <button type="button" class="channel-tab" data-channel-tab="playlists">Playlists</button>
+<button type="button" class="channel-tab" data-channel-tab="games">ThoVid Games</button>
 </div>
+<div id="channel-announcement" style="display:none;margin:12px 0;padding:14px;border:1px solid #d6b34b;background:#fff4c2;color:#222;white-space:pre-wrap;overflow-wrap:anywhere"></div>
+<div id="channel-announcement-editor" style="display:none;margin:10px 0;padding:12px;border:1px solid #ddd;background:#fff"><strong>Channel announcement</strong><p style="font-size:13px;color:#666">Publish an update that appears on your channel immediately for everyone.</p><textarea id="channel-announcement-input" maxlength="500" rows="3" style="width:100%" placeholder="Write a channel announcement..."></textarea><button id="channel-announcement-publish" type="button">Publish announcement</button><button id="channel-announcement-clear" type="button">Remove announcement</button><span id="channel-announcement-status" role="status"></span></div>
 <div id="channel-videos-panel">
 <h3>Videos</h3>
 <div id="channel-videos"></div>
@@ -2073,6 +2085,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 </div>
 <div id="community-post-list"><p class="empty">Open Community to load posts.</p></div>
 </div>
+<div id="channel-games-panel" style="display:none"><h3>Games created by this channel</h3><div id="channel-games-list"><p class="empty">Open this tab to load games.</p></div></div>
 <div id="channel-playlists-panel" style="display:none">
 <h3>Playlists</h3>
 <div id="channel-playlists-list"><p class="empty">Loading playlists...</p></div>
@@ -2245,6 +2258,7 @@ Warnings do not ban or remove a video.
 
 </div>
 
+<div class="studio-section" style="margin-top:18px"><h2>Latest videos</h2><p style="color:#666;font-size:13px">Open a video to preview it or edit its information.</p><div id="studio-overview-videos"><p class="empty">Loading your videos...</p></div></div>
 <div class="studio-tools">
 
 <button class="studio-tool" data-studio-tab="analytics">
@@ -2311,6 +2325,7 @@ Warnings do not ban or remove a video.
 <div class="studio-stat"><div>Community Posts</div><strong id="studio-community-count">0</strong></div>
 <div class="studio-stat"><div>Like Rate</div><strong id="studio-like-rate">0%</strong></div>
 </div>
+<div class="studio-section" id="studio-advanced-analytics"><h2>Advanced channel statistics · Premium</h2><p style="font-size:13px;color:#666">Calculated from the video, comment, and channel records currently stored by ThoVid. These are lifetime totals, not estimated unique viewers.</p><div class="studio-stat-row"><div class="studio-stat"><div>Followers</div><strong id="studio-prem-followers">0</strong></div><div class="studio-stat"><div>Views per video</div><strong id="studio-prem-views-video">0</strong></div><div class="studio-stat"><div>Average watch time per view</div><strong id="studio-prem-watch-view">0s</strong></div></div><div class="studio-stat-row" style="margin-top:10px"><div class="studio-stat"><div>Engagement actions</div><strong id="studio-prem-engagement">0</strong></div><div class="studio-stat"><div>Comments per 1,000 views</div><strong id="studio-prem-comments-rate">0</strong></div><div class="studio-stat"><div>Scheduled videos</div><strong id="studio-prem-scheduled">0</strong></div></div></div>
 </div>
 
 <div class="studio-section">
@@ -14703,6 +14718,167 @@ window.thovidPageData={
  window.db=db;window.ref=ref;window.get=get;window.set=set;window.update=update;window.remove=remove;window.onValue=onValue;
  window.showMessage=showMessage;window.refreshPremiumStatus=refreshPremiumStatus;
  window.createNotification=createNotification;window.partyWatchApi=partyWatchApi;window.openVideo=openVideo;
+
+/* ThoVid Premium creator upgrades: channel themes, announcements, linked channels,
+   channel Games tab, and a more useful Studio overview. */
+const thovidMultiView=$("thovid-multichannel-view");
+function thovidApplyChannelAppearance(channel){
+ const view=$("channel-view"),a=channel?.appearance||{};
+ if(!view)return;
+ const validColor=v=>/^#[0-9a-f]{6}$/i.test(String(v||""));
+ if(validColor(a.background)||validColor(a.accent)||a.font){
+  view.classList.add("thovid-channel-customized");
+  view.style.setProperty("--thovid-channel-bg",validColor(a.background)?a.background:"#ffffff");
+  view.style.setProperty("--thovid-channel-accent",validColor(a.accent)?a.accent:"#d6b34b");
+  view.style.setProperty("--thovid-channel-font",["Arial, sans-serif","Georgia, serif","Trebuchet MS, sans-serif","Verdana, sans-serif","Impact, sans-serif","monospace"].includes(a.font)?a.font:"Arial, sans-serif");
+ }else{view.classList.remove("thovid-channel-customized");view.removeAttribute("style");}
+ $("premium-channel-bg").value=validColor(a.background)?a.background:"#ffffff";
+ $("premium-channel-accent").value=validColor(a.accent)?a.accent:"#f5b301";
+ $("premium-channel-font").value=a.font||"Arial, sans-serif";
+}
+async function thovidSaveChannelAppearance(){
+ if(!currentUser||!currentChannelId)return showMessage("Open your channel first.");
+ if(!isPremium)return showMessage("Channel appearance customization requires Premium.");
+ const appearance={background:$("premium-channel-bg").value,accent:$("premium-channel-accent").value,font:$("premium-channel-font").value,updatedAt:Date.now()};
+ try{await update(ref(db,"channels/"+currentChannelId),{appearance});$("premium-channel-design-status").textContent="Saved. Your public channel now uses this design.";thovidApplyChannelAppearance({appearance});}
+ catch(e){console.error("Channel design save:",e);$("premium-channel-design-status").textContent="Could not save: "+e.message;}
+}
+$("premium-channel-design-save")?.addEventListener("click",thovidSaveChannelAppearance);
+$("premium-open-multichannel")?.addEventListener("click",()=>openPremiumMultiChannels());
+$("thovid-multichannel-menu")?.addEventListener("click",()=>openPremiumMultiChannels());
+$("thovid-multichannel-back")?.addEventListener("click",()=>{thovidMultiView.style.display="none";if($("premium-view").style.display!=="block")showApp();});
+async function openPremiumMultiChannels(){
+ if(!currentUser)return showMessage("Sign in to use Multi-Channel.");
+ if(!isPremium){showMessage("ThoVid Multi-Channel is a Premium feature.");return openPremium();}
+ $("premium-view").style.display="none";$("app").style.display="none";$("user-area").style.display="none";
+ thovidMultiView.style.display="block";await thovidLoadMultiChannels();
+}
+async function thovidLoadMultiChannels(){
+ const list=$("thovid-multichannel-list"),status=$("thovid-multichannel-status");
+ if(!list||!currentUser)return;
+ list.innerHTML='<p class="empty">Loading linked channels...</p>';
+ try{
+  const mine=await findMyChannels();
+  const main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];
+  if(!main){list.textContent="Create your main channel before adding linked channels.";return;}
+  const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);
+  status.textContent="Main channel: "+(main[1].name||"My Channel")+" · "+linked.length+" of 3 additional channels used.";
+  list.replaceChildren();
+  if(!linked.length)list.innerHTML='<p class="empty">You have not created any additional channels yet.</p>';
+  linked.forEach(([id,c])=>{
+   const row=document.createElement("div");row.className="channel";const title=document.createElement("strong");title.textContent=c.name||"Additional channel";
+   const meta=document.createElement("p");meta.textContent="@"+(c.username||"no-username")+" · "+Number(c.likes||0)+" followers";
+   const open=document.createElement("button");open.textContent="Open channel";open.onclick=()=>{thovidMultiView.style.display="none";openChannel(id);};
+   row.append(title,meta,open);list.appendChild(row);
+  });
+  $("thovid-multichannel-create").disabled=linked.length>=3;
+  if(linked.length>=3)status.textContent+=" You have reached the limit.";
+ }catch(e){console.error("Multi-Channel list:",e);list.textContent="Could not load linked channels: "+e.message;}
+}
+$("thovid-multichannel-create")?.addEventListener("click",async()=>{
+ const button=$("thovid-multichannel-create"),name=$("thovid-multichannel-name").value.trim();
+ if(!currentUser||!name)return showMessage("Enter a channel name.");
+ if(name.length>60)return showMessage("Channel names can contain up to 60 characters.");
+ if(!isPremium)return showMessage("Premium is required.");
+ button.disabled=true;
+ try{
+  const mine=await findMyChannels(),main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];
+  if(!main)throw new Error("Create your main channel first.");
+  const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);
+  if(linked.length>=3)throw new Error("You can create up to three additional channels.");
+  const newRef=push(ref(db,"channels"));
+  await set(newRef,{name,ownerId:currentUser.uid,ownerEmail:currentUser.email||"",parentChannelId:main[0],mainChannelId:main[0],channelType:"multichannel",followDisabled:true,likes:0,description:"",createdAt:Date.now()});
+  $("thovid-multichannel-name").value="";$("thovid-multichannel-status").textContent="Channel created successfully.";await thovidLoadMultiChannels();
+ }catch(e){console.error("Create Multi-Channel:",e);showMessage("Could not create channel: "+e.message);}
+ finally{button.disabled=false;}
+});
+async function thovidLoadChannelGames(channelId,channel){
+ const list=$("channel-games-list");if(!list)return;
+ list.innerHTML='<p class="empty">Loading games...</p>';
+ try{
+  const snap=await get(ref(db,"games")),games=snap.val()||{};
+  const rows=Object.entries(games).filter(([id,g])=>g&&g.status!=="hidden"&&g.status!=="removed"&&(String(g.channelId||"")===String(channelId)||(!g.channelId&&String(g.ownerId||"")===String(channel.ownerId))));
+  rows.sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0));list.replaceChildren();
+  if(!rows.length){list.innerHTML='<p class="empty">This channel has not published any games yet.</p>';return;}
+  rows.forEach(([id,g])=>{
+   const card=document.createElement("article");card.className="channel-game-card";
+   const img=document.createElement("img");img.src=g.thumbnail||NO_PROFILE;img.alt=(g.title||g.name||"Game")+" thumbnail";img.onerror=()=>img.src=NO_PROFILE;
+   const title=document.createElement("h4");title.textContent=g.title||g.name||"Untitled game";
+   const stats=document.createElement("p");stats.textContent=Number(g.views||0).toLocaleString()+" views · "+Number(g.likes||0).toLocaleString()+" likes";
+   const play=document.createElement("button");play.type="button";play.textContent="Play";play.onclick=()=>openGame(id,g);
+   card.append(img,title,stats,play);list.appendChild(card);
+  });
+ }catch(e){console.error("Channel Games tab:",e);list.innerHTML='<p class="empty">Could not load this channel’s games: '+String(e.message||"Unknown error").replace(/[<>]/g,"")+'</p>';}
+}
+async function thovidPublishChannelAnnouncement(remove=false){
+ if(!currentUser||!currentViewedChannelId)return;
+ const status=$("channel-announcement-status"),text=$("channel-announcement-input").value.trim();
+ try{
+  await update(ref(db,"channels/"+currentViewedChannelId),{announcement:remove?null:(text?{text,updatedAt:Date.now(),updatedBy:currentUser.uid}:null)});
+  status.textContent=remove?"Announcement removed.":"Announcement published.";
+ }catch(e){console.error("Channel announcement:",e);status.textContent="Could not save announcement: "+e.message;}
+}
+$("channel-announcement-publish")?.addEventListener("click",()=>thovidPublishChannelAnnouncement(false));
+$("channel-announcement-clear")?.addEventListener("click",()=>thovidPublishChannelAnnouncement(true));
+const thovidOriginalOpenChannel= openChannel;
+openChannel=async function(channelId){
+ const result=await thovidOriginalOpenChannel(channelId);
+ try{
+  const snap=await get(ref(db,"channels/"+channelId)),c=snap.val()||{};
+  thovidApplyChannelAppearance(c);
+  const isOwner=currentUser?.uid===c.ownerId;
+  $("channel-announcement-editor").style.display=isOwner?"block":"none";
+  $("channel-announcement-input").value=c.announcement?.text||"";
+  const announcement=$("channel-announcement");
+  announcement.textContent=String(c.announcement?.text||"");
+  announcement.style.display=c.announcement?.text?"block":"none";
+  if(c.parentChannelId||c.followDisabled){$("like-channel").style.display="none";}
+  else if(isOwner){$("like-channel").style.display="none";}
+  else if(currentUser){$("like-channel").style.display="inline-block";}
+ }catch(e){console.warn("Channel extras:",e);}
+ return result;
+};
+const thovidOriginalChannelTabClick=button=>button.addEventListener("click",()=>{
+ const tab=button.dataset.channelTab;
+ $("channel-games-panel").style.display=tab==="games"?"block":"none";
+ if(tab==="games"&&currentViewedChannelId)get(ref(db,"channels/"+currentViewedChannelId)).then(s=>thovidLoadChannelGames(currentViewedChannelId,s.val()||{})).catch(e=>console.warn(e));
+});
+document.querySelectorAll('[data-channel-tab="games"]').forEach(thovidOriginalChannelTabClick);
+const thovidExistingChannelTabHandler=document.querySelectorAll("[data-channel-tab]");
+thovidExistingChannelTabHandler.forEach(button=>{
+ const prior=button.onclick;
+});
+/* The existing tab handler is extended through a capture listener so all four
+   panels stay mutually exclusive without replacing the original playlist logic. */
+document.querySelectorAll("[data-channel-tab]").forEach(button=>button.addEventListener("click",()=>{
+ const tab=button.dataset.channelTab;
+ $("channel-videos-panel").style.display=tab==="videos"?"block":"none";
+ $("channel-community-panel").style.display=tab==="community"?"block":"none";
+ $("channel-playlists-panel").style.display=tab==="playlists"?"block":"none";
+ $("channel-games-panel").style.display=tab==="games"?"block":"none";
+ if(tab==="games"&&currentViewedChannelId)get(ref(db,"channels/"+currentViewedChannelId)).then(s=>thovidLoadChannelGames(currentViewedChannelId,s.val()||{})).catch(e=>console.warn(e));
+}));
+async function thovidLoadStudioOverviewVideos(){
+ const list=$("studio-overview-videos");if(!list||!currentUser)return;
+ try{
+  const snap=await get(ref(db,"videos")),mine=Object.entries(snap.val()||{}).filter(([id,v])=>v&&v.ownerId===currentUser.uid).sort((a,b)=>Number(b[1].uploaded||0)-Number(a[1].uploaded||0)).slice(0,5);
+  list.replaceChildren();
+  if(!mine.length){list.innerHTML='<p class="empty">No uploaded videos yet.</p>';return;}
+  mine.forEach(([id,v])=>{
+   const row=document.createElement("div");row.className="studio-video-item";
+   const img=document.createElement("img");img.src=v.thumbnail||NO_THUMBNAIL;img.onerror=()=>img.src=NO_THUMBNAIL;
+   const info=document.createElement("div");info.className="studio-video-info";
+   const title=document.createElement("strong");title.textContent=v.title||"Untitled video";
+   const meta=document.createElement("p");meta.className="studio-video-meta";meta.textContent=Number(v.views||0).toLocaleString()+" views · "+Number(v.likes||0).toLocaleString()+" likes";
+   const view=document.createElement("button");view.textContent="View";view.onclick=()=>openVideo(v,id);
+   const edit=document.createElement("button");edit.textContent="Edit";edit.onclick=()=>openEditModal({...v,id});
+   info.append(title,meta,view,edit);row.append(img,info);list.appendChild(row);
+  });
+ }catch(e){console.error("Studio overview videos:",e);list.innerHTML='<p class="empty">Could not load videos.</p>';}
+}
+const thovidOriginalLoadStudio=loadStudio;
+loadStudio=async function(){await thovidOriginalLoadStudio();await thovidLoadStudioOverviewVideos();};
+
 </script>
 
 <div style="margin-top:25px;width:45%;">
@@ -16015,5 +16191,26 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 }
 </style>
 
+<style id="thovid-premium-studio-enhancements">
+.thovid-premium-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.thovid-premium-categories>.settings-group{margin:0;padding:14px;border:1px solid #ddd;background:#fff;min-width:0}
+#premium-channel-design-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+#premium-channel-design-controls label{display:flex;flex-direction:column;gap:5px;font-size:13px}
+#premium-channel-design-controls input,#premium-channel-design-controls select{width:100%;min-width:0}
+#studio-advanced-analytics{margin-top:16px}
+#dashboard-view .studio-inner{max-width:1400px;margin-left:205px;margin-right:12px}
+#dashboard-view .studio-tabs{position:fixed;left:12px;top:90px;bottom:12px;width:175px;display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden;border:1px solid #ddd;background:#fff;padding:7px;gap:4px}
+#dashboard-view .studio-tab{text-align:left;width:100%;white-space:normal;margin:0}
+#dashboard-view .studio-header{min-height:70px}
+#studio-overview-videos .studio-video-item{align-items:center}
+#channel-games-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#channel-games-list .channel-game-card{border:1px solid #ddd;background:#fff;padding:10px;min-width:0}
+#channel-games-list img{width:100%;aspect-ratio:16/9;object-fit:cover}
+#channel-view.thovid-channel-customized{background:var(--thovid-channel-bg,#fff);color:var(--thovid-channel-text,#111);font-family:var(--thovid-channel-font,Arial,sans-serif)}
+#channel-view.thovid-channel-customized .channel-tabs,#channel-view.thovid-channel-customized .channel{border-color:var(--thovid-channel-accent,#ddd)}
+#channel-view.thovid-channel-customized .channel-tab.active{background:var(--thovid-channel-accent,#111);border-color:var(--thovid-channel-accent,#111);color:#fff}
+#channel-view.thovid-channel-customized #channel-announcement{border-color:var(--thovid-channel-accent,#d6b34b)}
+@media(max-width:760px){.thovid-premium-categories{grid-template-columns:1fr}#dashboard-view .studio-inner{margin:0;max-width:none}#dashboard-view .studio-tabs{position:static;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}#dashboard-view .studio-tab{width:100%;text-align:center}#channel-games-list{grid-template-columns:repeat(2,minmax(0,1fr))}#premium-channel-design-controls{grid-template-columns:1fr}}
+</style>
 </body>
 </html>
