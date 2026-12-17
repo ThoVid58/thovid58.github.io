@@ -14807,14 +14807,32 @@ $("premium-open-multichannel")?.addEventListener("click",()=>openPremiumMultiCha
 $("thovid-multichannel-menu")?.addEventListener("click",()=>openPremiumMultiChannels());
 $("thovid-multichannel-back")?.addEventListener("click",()=>{thovidMultiView.style.display="none";if($("premium-view").style.display!=="block")showApp();});
 async function openPremiumMultiChannels(){
- if(!currentUser)return showMessage("Sign in to use Multi-Channel.");
- if(!isPremium){showMessage("ThoVid Multi-Channel is a Premium feature.");return openPremium();}
- $("premium-view").style.display="none";$("app").style.display="none";$("user-area").style.display="none";
- thovidMultiView.style.display="block";await thovidLoadMultiChannels();
+ closeProfileMenu();
+ if(!currentUser)return showMessage("Sign in to use ThoVid Multi-Channel.");
+ // Refresh entitlement before opening this Premium-only area; fail closed.
+ const active=await refreshPremiumStatus();
+ if(!active){
+  thovidMultiView.style.display="none";
+  showMessage("ThoVid Multi-Channel is available to active Premium members only.");
+  return;
+ }
+ $("premium-view").style.display="none";
+ $("settings-view").style.display="none";
+ $("dashboard-view").style.display="none";
+ $("games-view").style.display="none";
+ $("game-player-view").style.display="none";
+ $("app").style.display="none";$("user-area").style.display="none";$("search-area").style.display="none";
+ thovidMultiView.style.display="block";
+ await thovidLoadMultiChannels();
 }
 async function thovidLoadMultiChannels(){
  const list=$("thovid-multichannel-list"),status=$("thovid-multichannel-status");
  if(!list||!currentUser)return;
+ if(!await refreshPremiumStatus()){
+  thovidMultiView.style.display="none";
+  showMessage("ThoVid Multi-Channel is available to active Premium members only.");
+  return;
+ }
  list.innerHTML='<p class="empty">Loading linked channels...</p>';
  try{
   const mine=await findMyChannels();
@@ -14828,7 +14846,7 @@ async function thovidLoadMultiChannels(){
    const row=document.createElement("div");row.className="channel";const title=document.createElement("strong");title.textContent=c.name||"Additional channel";
    const meta=document.createElement("p");meta.textContent="@"+(c.username||"no-username")+" · "+Number(c.likes||0)+" followers";
    const open=document.createElement("button");open.textContent="Open channel";open.onclick=()=>{thovidMultiView.style.display="none";openChannel(id);};
-   const manage=document.createElement("button");manage.textContent="Manage in Studio";manage.onclick=async()=>{try{await update(ref(db,"users/"+currentUser.uid),{channelId:id,channelName:c.name||"My Channel"});currentChannelId=id;thovidMultiView.style.display="none";await openDashboard();}catch(e){showMessage("Could not switch Studio channel: "+e.message);}};
+   const manage=document.createElement("button");manage.textContent="Manage in Studio";manage.onclick=async()=>{try{if(!await refreshPremiumStatus())throw new Error("An active Premium subscription is required to manage linked channels.");await update(ref(db,"users/"+currentUser.uid),{channelId:id,channelName:c.name||"My Channel"});currentChannelId=id;thovidMultiView.style.display="none";await openDashboard();}catch(e){showMessage("Could not switch Studio channel: "+e.message);}};
    row.append(title,meta,open,manage);list.appendChild(row);
   });
   $("thovid-multichannel-create").disabled=linked.length>=2;
@@ -14837,9 +14855,10 @@ async function thovidLoadMultiChannels(){
 }
 $("thovid-multichannel-create")?.addEventListener("click",async()=>{
  const button=$("thovid-multichannel-create"),name=$("thovid-multichannel-name").value.trim();
- if(!currentUser||!name)return showMessage("Enter a channel name.");
+ if(!currentUser)return showMessage("Sign in to use ThoVid Multi-Channel.");
+ if(!await refreshPremiumStatus())return showMessage("An active Premium subscription is required to create additional channels.");
+ if(!name)return showMessage("Enter a channel name.");
  if(name.length>60)return showMessage("Channel names can contain up to 60 characters.");
- if(!isPremium)return showMessage("Premium is required.");
  button.disabled=true;
  try{
   const mine=await findMyChannels(),main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];
