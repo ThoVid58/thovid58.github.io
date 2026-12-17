@@ -3310,8 +3310,8 @@ function createNotification(recipientUid, notification) {
         if (!senderName || senderName.includes("@")) senderName = "ThoVid user";
         const itemRef = push(ref(db, "users/" + recipient + "/notifications"));
         const record = {
-            title: String(notification.title || "ThoVid notification").slice(0, 120),
-            message: String(notification.message || "").slice(0, 500),
+            title: thovidReplaceEmails(String(notification.title || "ThoVid notification").slice(0, 120), senderName),
+            message: thovidReplaceEmails(String(notification.message || "").slice(0, 500), senderName),
             type: String(notification.type || "general"),
             videoId: notification.videoId || "",
             channelId: notification.channelId || "",
@@ -10302,11 +10302,11 @@ openChannel(channel.id)
 user.onclick=open;
 img.onclick=open
 }else{
-user.textContent=c.email||"Unknown User"
+user.textContent="ThoVid user"
 }
 })
 .catch(()=>{
-user.textContent=c.email||"Unknown User"
+user.textContent="ThoVid user"
 });
 
 const replyData=c.replies||{};
@@ -10370,7 +10370,7 @@ openChannel(channel.id)
 ru.onclick=open;
 ri.onclick=open
 }else{
-ru.textContent=r.email||"Unknown User"
+ru.textContent="ThoVid user"
 }
 });
 
