@@ -3281,7 +3281,15 @@ async function ensureNotificationsFolder(uid) {
     }
 }
 
-async function createNotification(recipientUid, notification) {
+async function thovidSafeChannelLabel(value, fallback = "ThoVid channel") {
+    const label = String(value || "").trim();
+    return label && !label.includes("@") ? label : fallback;
+}
+function thovidReplaceEmails(value, replacement = "ThoVid channel") {
+    return String(value || "").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, replacement);
+}
+
+function createNotification(recipientUid, notification) {
     const recipient = String(recipientUid || "").trim();
     if (!recipient || !notification || typeof notification !== "object") {
         console.warn("ThoVid notification was not sent: recipient or notification data is missing.");
@@ -3476,10 +3484,11 @@ function startNotifications(uid) {
                     "flex:1;min-width:0;cursor:pointer";
 
                 const title = document.createElement("strong");
-                title.textContent = n.title || "ThoVid notification";
+                const safeSender = thovidSafeChannelLabel(n.senderName, "ThoVid channel");
+                title.textContent = thovidReplaceEmails(n.title || "ThoVid notification", safeSender);
 
                 const message = document.createElement("div");
-                message.textContent = n.message || "";
+                message.textContent = thovidReplaceEmails(n.message || "", safeSender);
                 message.style.marginTop = "3px";
 
                 const date = document.createElement("small");
@@ -11232,7 +11241,7 @@ async function loadGames(){
             const channelEntry=Object.entries(channels).find(([channelId,c])=>channelId===String(game.channelId||"")||(c&&c.ownerId===game.ownerId));
             const channelId=String(game.channelId||(channelEntry&&channelEntry[0])||"");
             const channel=channelId?channels[channelId]:null;
-            const channelName=String(game.channelName||channel?.name||"ThoVid creator").trim()||"ThoVid creator";
+            const channelName=thovidSafeChannelLabel(channel?.name||game.channelName,"ThoVid creator");
             const creator=document.createElement("p");creator.style.cssText="margin:5px 0;color:#555;font-size:13px";
             if(channelId){const link=document.createElement("a");link.href="/channel="+encodeURIComponent(channelId);link.textContent=channelName;link.style.cssText="color:#065fd4;text-decoration:none;font-weight:bold";link.onclick=e=>{e.preventDefault();openChannel(channelId)};creator.append("By ",link);}
             else creator.textContent="By "+channelName;
@@ -11311,7 +11320,7 @@ async function loadGameComments(id){
             const item=document.createElement("div");item.className="game-comment";
             const header=document.createElement("div");header.className="game-comment-header";
             const img=document.createElement("img");img.className="game-comment-profile";img.alt="Channel profile picture";img.src=comment.profilePic||NO_PROFILE;
-            const author=document.createElement("a");author.className="game-comment-author";author.textContent=String(comment.channelName||comment.author||"").includes("@")?"ThoVid user":(comment.channelName||comment.author||"ThoVid user");
+            const author=document.createElement("a");author.className="game-comment-author";author.textContent=thovidSafeChannelLabel(comment.channelName||comment.author,"ThoVid user");
             const channelId=String(comment.channelId||"");
             const setChannel=(channel)=>{
                 if(channel){
@@ -11326,7 +11335,11 @@ async function loadGameComments(id){
                 }
             };
             if(channelId){
-                setChannel({id:channelId,name:comment.channelName||comment.author,profilePic:comment.profilePic,profilePicDriveFileId:comment.profilePicDriveFileId});
+                get(ref(db,"channels/"+channelId)).then(channelSnap=>{
+                    const publicChannel=channelSnap.val();
+                    if(publicChannel)setChannel({...publicChannel,id:channelId});
+                    else setChannel(null);
+                }).catch(()=>setChannel(null));
             }else if(comment.uid){
                 author.textContent="Loading channel...";
                 getUserChannel(comment.uid).then(setChannel).catch(()=>setChannel(null));
