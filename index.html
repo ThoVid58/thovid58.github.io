@@ -5101,6 +5101,13 @@ async function loadPremiumAdminList(){
             const row=document.createElement("div");row.className="mod-row";
             const info=document.createElement("span"),until=entry.expiresAt?new Date(entry.expiresAt).toLocaleString():"No expiry date";
             info.textContent=(entry.email||entry.channel||entry.uid)+" — "+(entry.channel||"No channel")+" — "+(entry.status||(entry.active?"ACTIVE":"INACTIVE"))+" — "+entry.source+" — "+until;row.appendChild(info);
+            if((entry.status==="EXPIRED"||entry.status==="REVOKED")&&Number(entry.cleanupAt||0)>0){
+                const notice=document.createElement("small");
+                notice.style.cssText="display:block;margin:5px 0;color:#a33;font-weight:600";
+                const days=Math.max(0,Math.ceil((Number(entry.cleanupAt)-Date.now())/86400000));
+                notice.textContent=(entry.email||entry.channel||entry.uid)+(entry.status==="REVOKED"?" revoked. ":" Premium expired. ")+"This record will be removed in "+days+" day(s).";
+                row.appendChild(notice);
+            }
             const choose=document.createElement("button");choose.type="button";choose.textContent="Select";
             choose.onclick=()=>{if(selector)selector.value=entry.uid;const date=$("premium-admin-expiry-date");if(date&&entry.expiresAt){const d=new Date(Number(entry.expiresAt));date.value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}$("premium-admin-expiry-message").textContent="Selected "+(entry.email||entry.channel||entry.uid)+".";selector?.scrollIntoView({behavior:"smooth",block:"center"});};
             row.appendChild(choose);
