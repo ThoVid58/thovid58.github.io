@@ -2461,7 +2461,7 @@ Warnings do not ban or remove a video.
 <hr style="margin:18px 0">
 <label for="studio-profile-description">Channel description</label><br><textarea id="studio-profile-description" maxlength="5000" rows="5" style="width:100%;max-width:600px"></textarea><br>
 <button id="studio-profile-save" type="button">Save Channel Profile</button>
-<hr style="margin:18px 0"><div id="premium-channel-design-controls"><label>Apply design to <select id="premium-channel-target"><option value="">Loading your channels...</option></select></label><label>Channel background <input id="premium-channel-bg" type="color" value="#ffffff"></label><label>Accent color <input id="premium-channel-accent" type="color" value="#f5b301"></label><label>Text color <input id="premium-channel-text" type="color" value="#111111"></label><label>Card background <input id="premium-channel-card" type="color" value="#ffffff"></label><label>Channel title font <select id="premium-channel-title-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label>Channel font <select id="premium-channel-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><button id="premium-channel-design-save" type="button">Save channel design</button><span id="premium-channel-design-status" role="status"></span></div></div>
+<hr style="margin:18px 0"><h2>Channel appearance</h2><p>Customize the public look of this channel. Choose its background, colors, and fonts, then save to publish the design for visitors.</p><div id="premium-channel-design-controls"><label>Apply design to <select id="premium-channel-target"><option value="">Loading your channels...</option></select></label><label>Channel background <input id="premium-channel-bg" type="color" value="#ffffff"></label><label>Accent color <input id="premium-channel-accent" type="color" value="#f5b301"></label><label>Text color <input id="premium-channel-text" type="color" value="#111111"></label><label>Card background <input id="premium-channel-card" type="color" value="#ffffff"></label><label>Channel title font <select id="premium-channel-title-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label>Channel font <select id="premium-channel-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><button id="premium-channel-design-save" type="button">Save channel design</button><span id="premium-channel-design-status" role="status"></span></div></div>
 </div></div>
 
 <div id="studio-scheduled" class="studio-page" style="display:none">
@@ -16316,6 +16316,20 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 </style>
 
 <style id="thovid-premium-studio-enhancements">
+#premium-view{background:#f8f9fa!important}
+#premium-view>div{max-width:1040px!important}
+#premium-view>div>h2{font-size:30px;margin:16px 0 6px}
+#premium-view .thovid-premium-categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}
+#premium-view .thovid-premium-categories>.settings-group{border:1px solid #dadce0;border-radius:12px;padding:20px;background:#fff;box-shadow:0 1px 2px #0000000d}
+#premium-view .thovid-premium-categories h3{font-size:19px;margin:0 0 12px}
+#premium-view .thovid-premium-categories p{color:#444;line-height:1.55;margin:9px 0}
+#premium-view>div>.settings-group{border:1px solid #dadce0;border-radius:14px;padding:22px;background:#fff;margin-top:20px}
+#settings-channel-design-controls,#premium-channel-design-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#settings-channel-design-controls label,#premium-channel-design-controls label{display:flex;flex-direction:column;gap:5px;font-size:13px}
+#settings-channel-design-controls input,#settings-channel-design-controls select,#premium-channel-design-controls input,#premium-channel-design-controls select{width:100%;min-width:0;min-height:36px}
+#settings-channel-design-controls button,#premium-channel-design-controls button{justify-self:start}
+@media(max-width:760px){#premium-view .thovid-premium-categories{grid-template-columns:1fr}#settings-channel-design-controls,#premium-channel-design-controls{grid-template-columns:1fr}}
+
 .thovid-premium-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
 .thovid-premium-categories>.settings-group{margin:0;padding:14px;border:1px solid #ddd;background:#fff;min-width:0}
 #premium-channel-design-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
