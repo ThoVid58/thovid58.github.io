@@ -4925,7 +4925,10 @@ async function premiumApi(path,body){
     const token=await currentUser.getIdToken();
     let lastError=null;
     // Always try the primary server first; continue through backups on failure.
-    for(const server of UPLOAD_SERVERS){
+    // Premium expiry/retention support is deployed on Server 4 and backup Server 5 first.
+    // All other configured servers remain in the fallback chain.
+    const premiumServers=[UPLOAD_SERVERS[3],UPLOAD_SERVERS[4],...UPLOAD_SERVERS.filter((_,index)=>index!==3&&index!==4)].filter(Boolean);
+    for(const server of premiumServers){
         try{
             const controller=new AbortController();
             const requestTimeout=setTimeout(()=>controller.abort(),30000);
