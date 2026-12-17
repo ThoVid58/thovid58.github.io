@@ -14791,7 +14791,7 @@ async function thovidLoadMultiChannels(){
    const manage=document.createElement("button");manage.textContent="Manage in Studio";manage.onclick=async()=>{try{await update(ref(db,"users/"+currentUser.uid),{channelId:id,channelName:c.name||"My Channel"});currentChannelId=id;thovidMultiView.style.display="none";await openDashboard();}catch(e){showMessage("Could not switch Studio channel: "+e.message);}};
    row.append(title,meta,open,manage);list.appendChild(row);
   });
-  $("thovid-multichannel-create").disabled=linked.length>=3;
+  $("thovid-multichannel-create").disabled=linked.length>=2;
   if(linked.length>=2)status.textContent+=" You have reached the limit.";
  }catch(e){console.error("Multi-Channel list:",e);list.textContent="Could not load linked channels: "+e.message;}
 }
