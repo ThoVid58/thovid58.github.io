@@ -1918,7 +1918,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
     <p style="color:#666">Explore Premium by category. Each feature below explains what it does and where you use it.</p>
     <div class="thovid-premium-categories">
       <section class="settings-group"><h3>1. Personalization</h3><p><strong>Custom profile ring</strong> — choose the color around your profile picture.</p><p><strong>Channel appearance studio</strong> — customize the public channel background, accent color, and font. Everyone who visits your channel sees the saved design.</p><div id="premium-channel-design-controls"><label>Apply design to <select id="premium-channel-target"><option value="">Loading your channels...</option></select></label><label>Channel background <input id="premium-channel-bg" type="color" value="#ffffff"></label><label>Accent color <input id="premium-channel-accent" type="color" value="#f5b301"></label><label>Text color <input id="premium-channel-text" type="color" value="#111111"></label><label>Card background <input id="premium-channel-card" type="color" value="#ffffff"></label><label>Channel title font <select id="premium-channel-title-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label>Channel font <select id="premium-channel-font"><option value="Arial, sans-serif">Classic Arial</option><option value="Georgia, serif">Georgia</option><option value="Trebuchet MS, sans-serif">Trebuchet</option><option value="Verdana, sans-serif">Verdana</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><button id="premium-channel-design-save" type="button">Save channel design</button><span id="premium-channel-design-status" role="status"></span></div></section>
-      <section class="settings-group"><h3>2. Creator tools</h3><p><strong>ThoVid Studio</strong> — manage uploads, edit video details, preview videos, organize playlists, drafts, scheduled uploads, and view creator analytics.</p><p><strong>Advanced statistics</strong> — see followers, views per video, watch time per view, engagement actions, comment rate, and scheduled video totals.</p><p><strong>ThoVid Multi-Channel</strong> — create up to three additional channels connected to your main channel. Those extra channels can receive followers, but cannot follow other channels or use the follow button themselves.</p><button id="premium-open-multichannel" type="button">Manage Multi-Channel</button></section>
+      <section class="settings-group"><h3>2. Creator tools</h3><p><strong>ThoVid Studio</strong> — manage uploads, edit video details, preview videos, organize playlists, drafts, scheduled uploads, and view creator analytics.</p><p><strong>Advanced statistics</strong> — see followers, views per video, watch time per view, engagement actions, comment rate, and scheduled video totals.</p><p><strong>ThoVid Multi-Channel</strong> — create up to three channels total connected to your main channel. Those extra channels can receive followers, but cannot follow other channels or use the follow button themselves.</p><button id="premium-open-multichannel" type="button">Manage Multi-Channel</button></section>
       <section class="settings-group"><h3>3. Games and community</h3><p><strong>Publish ThoVid Games</strong> — upload self-contained HTML games to the Games directory and show them on your channel's Games tab.</p><p><strong>Party Watch</strong> — host or join shared viewing meetings with up to six people.</p><p><strong>GIF profile picture</strong> — use an animated GIF as your profile picture.</p></section>
       <section class="settings-group"><h3>4. Viewing experience</h3><p><strong>Ad-free ThoVid</strong> — Premium accounts do not receive ThoVid advertisements.</p></section>
     </div>
@@ -1954,7 +1954,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
   </div>
 </section>
 
-<section id="thovid-multichannel-view" style="display:none;position:fixed;inset:0;z-index:39000;background:#fafafa;overflow:auto;padding:16px"><div style="max-width:760px;margin:auto"><button id="thovid-multichannel-back" type="button">Back</button><h2>ThoVid Multi-Channel</h2><p>Create up to three additional channels connected to your main channel. Each extra channel has its own name, public page, videos, games, and follower count. Extra channels cannot follow other channels, including your main channel.</p><p id="thovid-multichannel-status" role="status"></p><div id="thovid-multichannel-list"></div><div class="settings-group"><h3>Create an additional channel</h3><label for="thovid-multichannel-name">Channel name</label><input id="thovid-multichannel-name" maxlength="60" style="width:100%" placeholder="New channel name"><button id="thovid-multichannel-create" type="button">Create channel</button></div></div></section>
+<section id="thovid-multichannel-view" style="display:none;position:fixed;inset:0;z-index:39000;background:#fafafa;overflow:auto;padding:16px"><div style="max-width:760px;margin:auto"><button id="thovid-multichannel-back" type="button">Back</button><h2>ThoVid Multi-Channel</h2><p>Create up to three channels total, including your main channel. The other channels stay linked to your main channel. Each extra channel has its own name, public page, videos, games, and follower count. Extra channels cannot follow other channels, including your main channel.</p><p id="thovid-multichannel-status" role="status"></p><div id="thovid-multichannel-list"></div><div class="settings-group"><h3>Create an additional channel</h3><label for="thovid-multichannel-name">Channel name</label><input id="thovid-multichannel-name" maxlength="60" style="width:100%" placeholder="New channel name"><button id="thovid-multichannel-create" type="button">Create channel</button></div></div></section>
 <section id="settings-view">
     <button id="settings-back">Back</button>
     <h2>Settings</h2>
@@ -14779,17 +14779,18 @@ async function thovidLoadMultiChannels(){
   const main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];
   if(!main){list.textContent="Create your main channel before adding linked channels.";return;}
   const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);
-  status.textContent="Main channel: "+(main[1].name||"My Channel")+" · "+linked.length+" of 3 additional channels used.";
+  status.textContent="Main channel: "+(main[1].name||"My Channel")+" · "+(linked.length+1)+" of 3 total channels used.";
   list.replaceChildren();
   if(!linked.length)list.innerHTML='<p class="empty">You have not created any additional channels yet.</p>';
   linked.forEach(([id,c])=>{
    const row=document.createElement("div");row.className="channel";const title=document.createElement("strong");title.textContent=c.name||"Additional channel";
    const meta=document.createElement("p");meta.textContent="@"+(c.username||"no-username")+" · "+Number(c.likes||0)+" followers";
    const open=document.createElement("button");open.textContent="Open channel";open.onclick=()=>{thovidMultiView.style.display="none";openChannel(id);};
-   row.append(title,meta,open);list.appendChild(row);
+   const manage=document.createElement("button");manage.textContent="Manage in Studio";manage.onclick=async()=>{try{await update(ref(db,"users/"+currentUser.uid),{channelId:id,channelName:c.name||"My Channel"});currentChannelId=id;thovidMultiView.style.display="none";await openDashboard();}catch(e){showMessage("Could not switch Studio channel: "+e.message);}};
+   row.append(title,meta,open,manage);list.appendChild(row);
   });
   $("thovid-multichannel-create").disabled=linked.length>=3;
-  if(linked.length>=3)status.textContent+=" You have reached the limit.";
+  if(linked.length>=2)status.textContent+=" You have reached the limit.";
  }catch(e){console.error("Multi-Channel list:",e);list.textContent="Could not load linked channels: "+e.message;}
 }
 $("thovid-multichannel-create")?.addEventListener("click",async()=>{
@@ -14802,7 +14803,7 @@ $("thovid-multichannel-create")?.addEventListener("click",async()=>{
   const mine=await findMyChannels(),main=mine.find(([id,c])=>!c.parentChannelId)||mine[0];
   if(!main)throw new Error("Create your main channel first.");
   const linked=mine.filter(([id,c])=>c.parentChannelId===main[0]);
-  if(linked.length>=3)throw new Error("You can create up to three additional channels.");
+  if(linked.length>=2)throw new Error("You can have up to three channels total, including your main channel.");
   const newRef=push(ref(db,"channels"));
   await set(newRef,{name,ownerId:currentUser.uid,ownerEmail:currentUser.email||"",parentChannelId:main[0],mainChannelId:main[0],channelType:"multichannel",followDisabled:true,likes:0,description:"",createdAt:Date.now()});
   $("thovid-multichannel-name").value="";$("thovid-multichannel-status").textContent="Channel created successfully.";await thovidLoadMultiChannels();
