@@ -4922,7 +4922,7 @@ function updatePremiumPresentation(){
     const partyButton=$("party-watch-menu-btn");
     if(partyButton)partyButton.style.display=(currentUser&&premiumStatusKnown&&isPremium)?"block":"none";
     const multiButton=$("thovid-multichannel-menu");
-    if(multiButton)multiButton.style.display=(currentUser&&premiumStatusKnown&&isPremium)?"block":"none";
+    if(multiButton){multiButton.style.display=(currentUser&&premiumStatusKnown&&isPremium)?"block":"none";if(currentUser&&typeof thovidSyncMultiChannelMenu==="function")void thovidSyncMultiChannelMenu();}
     const themeEditors=["settings-channel-design-controls","premium-channel-design-controls"];
     themeEditors.forEach(id=>{const el=$(id);if(el)el.style.display=(premiumStatusKnown&&isPremium)?"grid":"none";});
     // Fail closed while a signed-in account's Premium status is still being checked.
