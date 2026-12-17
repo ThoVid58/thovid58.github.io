@@ -11247,10 +11247,13 @@ async function loadGames(){
 async function findPlayableGameHost(gameId){
     const path="/games/"+encodeURIComponent(gameId)+"/play";
     const checks=UPLOAD_SERVERS.map(async host=>{
-        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
         try{
-            const response=await fetch(host+path,{method:"HEAD",cache:"no-store",signal:controller.signal});
-            if(!response.ok)throw new Error("HTTP "+response.status);
+            // Use a real GET probe with a one-byte range. Some hosts/routes do
+            // not implement HEAD correctly even though their player GET works.
+            const response=await fetch(host+path,{method:"GET",headers:{Range:"bytes=0-0"},cache:"no-store",signal:controller.signal});
+            if(!response.ok&&response.status!==206)throw new Error("HTTP "+response.status);
+            try{await response.body?.cancel();}catch{}
             return host;
         }finally{clearTimeout(timer);}
     });
