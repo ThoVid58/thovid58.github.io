@@ -14751,6 +14751,8 @@ function thovidApplyChannelAppearance(channel){
  $("premium-channel-accent").value=validColor(a.accent)?a.accent:"#f5b301";
  $("premium-channel-font").value=a.font||"Arial, sans-serif";
  $("premium-channel-title-font").value=a.titleFont||a.font||"Arial, sans-serif";
+ $("premium-channel-text").value=/^#[0-9a-f]{6}$/i.test(a.text||"")?a.text:"#111111";
+ $("premium-channel-card").value=/^#[0-9a-f]{6}$/i.test(a.card||"")?a.card:"#ffffff";
 }
 async function thovidSaveChannelAppearance(){
  if(!currentUser||!currentChannelId)return showMessage("Open your channel first.");
@@ -14840,6 +14842,7 @@ $("channel-announcement-publish")?.addEventListener("click",()=>thovidPublishCha
 $("channel-announcement-clear")?.addEventListener("click",()=>thovidPublishChannelAnnouncement(true));
 const thovidEnhancementOriginalOpenChannel= openChannel;
 openChannel=async function(channelId){
+ $("channel-games-panel").style.display="none";
  const result=await thovidEnhancementOriginalOpenChannel(channelId);
  try{
   const snap=await get(ref(db,"channels/"+channelId)),c=snap.val()||{};
@@ -16287,7 +16290,8 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 #premium-channel-design-controls input,#premium-channel-design-controls select{width:100%;min-width:0}
 #studio-advanced-analytics{margin-top:16px}
 #dashboard-view .studio-inner{max-width:1400px;margin-left:205px;margin-right:12px}
-#dashboard-view .studio-tabs{position:fixed;left:12px;top:90px;bottom:12px;width:175px;display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden;border:1px solid #ddd;background:#fff;padding:7px;gap:4px}
+#studio-channel-identity{position:fixed;left:12px;top:10px;width:175px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere}
+#dashboard-view .studio-tabs{position:fixed;left:12px;top:150px;bottom:12px;width:175px;display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden;border:1px solid #ddd;background:#fff;padding:7px;gap:4px}
 #dashboard-view .studio-tab{text-align:left;width:100%;white-space:normal;margin:0}
 #dashboard-view .studio-header{min-height:70px}
 #studio-overview-videos .studio-video-item{align-items:center}
@@ -16300,7 +16304,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 #channel-view.thovid-channel-customized .channel-tabs,#channel-view.thovid-channel-customized .channel{border-color:var(--thovid-channel-accent,#ddd)}
 #channel-view.thovid-channel-customized .channel-tab.active{background:var(--thovid-channel-accent,#111);border-color:var(--thovid-channel-accent,#111);color:#fff}
 #channel-view.thovid-channel-customized #channel-announcement{border-color:var(--thovid-channel-accent,#d6b34b)}
-@media(max-width:760px){.thovid-premium-categories{grid-template-columns:1fr}#dashboard-view .studio-inner{margin:0;max-width:none}#dashboard-view .studio-tabs{position:static;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}#dashboard-view .studio-tab{width:100%;text-align:center}#channel-games-list{grid-template-columns:repeat(2,minmax(0,1fr))}#premium-channel-design-controls{grid-template-columns:1fr}}
+@media(max-width:760px){.thovid-premium-categories{grid-template-columns:1fr}#dashboard-view .studio-inner{margin:0;max-width:none}#studio-channel-identity{position:static;width:auto;flex-direction:row;align-items:center}#dashboard-view .studio-tabs{position:static;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}#dashboard-view .studio-tab{width:100%;text-align:center}#channel-games-list{grid-template-columns:repeat(2,minmax(0,1fr))}#premium-channel-design-controls{grid-template-columns:1fr}}
 </style>
 </body>
 </html>
