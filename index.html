@@ -14837,9 +14837,9 @@ async function thovidPublishChannelAnnouncement(remove=false){
 }
 $("channel-announcement-publish")?.addEventListener("click",()=>thovidPublishChannelAnnouncement(false));
 $("channel-announcement-clear")?.addEventListener("click",()=>thovidPublishChannelAnnouncement(true));
-const thovidOriginalOpenChannel= openChannel;
+const thovidEnhancementOriginalOpenChannel= openChannel;
 openChannel=async function(channelId){
- const result=await thovidOriginalOpenChannel(channelId);
+ const result=await thovidEnhancementOriginalOpenChannel(channelId);
  try{
   const snap=await get(ref(db,"channels/"+channelId)),c=snap.val()||{};
   thovidApplyChannelAppearance(c);
