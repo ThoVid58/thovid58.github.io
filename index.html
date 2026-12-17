@@ -14746,7 +14746,7 @@ function thovidApplyChannelAppearance(channel){
   view.style.setProperty("--thovid-channel-title-font",["Arial, sans-serif","Georgia, serif","Trebuchet MS, sans-serif","Verdana, sans-serif","Impact, sans-serif","monospace"].includes(a.titleFont)?a.titleFont:(a.font||"Arial, sans-serif"));
   view.style.setProperty("--thovid-channel-text",validColor(a.text)?a.text:"#111111");
   view.style.setProperty("--thovid-channel-card",validColor(a.card)?a.card:"#ffffff");
- }else{view.classList.remove("thovid-channel-customized");view.removeAttribute("style");}
+ }else{view.classList.remove("thovid-channel-customized");["--thovid-channel-bg","--thovid-channel-accent","--thovid-channel-font","--thovid-channel-title-font","--thovid-channel-text","--thovid-channel-card"].forEach(key=>view.style.removeProperty(key));}
  $("premium-channel-bg").value=validColor(a.background)?a.background:"#ffffff";
  $("premium-channel-accent").value=validColor(a.accent)?a.accent:"#f5b301";
  $("premium-channel-font").value=a.font||"Arial, sans-serif";
