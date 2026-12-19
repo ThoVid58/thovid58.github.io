@@ -2751,12 +2751,21 @@ function thovidPickUploadServer(candidates, uploadId, fileSize) {
             resolve({ picked, sawBusy });
         };
         const evaluate = () => {
-            for (let i = 0; i < results.length; i++) {
-                if (!results[i]) return false;                  // a higher-priority server is still answering
-                if (results[i].ok && results[i].usable) return finish() || true;
+            // Do not let a sleeping primary block a healthy backup for 65 seconds.
+            // As soon as any server reports capacity, give higher-priority hosts
+            // a short 1.8s head start, then select the highest-priority usable
+            // result received so far. This lets Server 7 (and other backups)
+            // accept uploads while a sleeping server wakes in the background.
+            const anyUsable = results.some(r => r && r.ok && r.usable);
+            if (anyUsable) {
+                if (!graceTimer) graceTimer = setTimeout(finish, 1800);
+                return true;
             }
-            finish();                                          // everyone answered, nobody usable
-            return true;
+            if (results.every(Boolean)) {
+                finish();                                      // all servers answered, none usable
+                return true;
+            }
+            return false;
         };
         candidates.forEach((server, index) => {
             probeThoVidUploadServer(server, uploadId, fileSize).then(result => {
