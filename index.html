@@ -1542,7 +1542,28 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 }
 .home-sidebar{overflow:visible!important;max-height:none!important}
 
-</style></head>
+</style><style id="thovid-blue-theme">
+body.blue-mode,html:has(body.blue-mode){background:#0755a5!important;color:#eef7ff!important;color-scheme:light}
+body.blue-mode #app,body.blue-mode #search-area,body.blue-mode #channel-view,body.blue-mode #video-view,body.blue-mode #mod-view,body.blue-mode #ban-view,body.blue-mode #playlist-view,body.blue-mode #settings-view,body.blue-mode #dashboard-view,body.blue-mode #premium-view,body.blue-mode #games-view,body.blue-mode #game-player-view,body.blue-mode #trendly-view,body.blue-mode #live-stream-view,body.blue-mode #thovid-multichannel-view{background:#0755a5!important;color:#eef7ff!important}
+body.blue-mode .video,body.blue-mode .channel,body.blue-mode .comment,body.blue-mode .community-post,body.blue-mode .video-channel-card,body.blue-mode .studio-card,body.blue-mode .studio-stat,body.blue-mode .dashboard-stat,body.blue-mode .dashboard-graph,body.blue-mode .studio-section,body.blue-mode .studio-video-item,body.blue-mode .studio-draft,body.blue-mode .settings-group,body.blue-mode .profile-menu,body.blue-mode .profile-menu button,body.blue-mode .home-sidebar-links,body.blue-mode #recommended-heading,body.blue-mode #recommendations .video,body.blue-mode #popular-month-section,body.blue-mode #popular-music-section,body.blue-mode #thovid-continue-watching,body.blue-mode #live-chat-panel,body.blue-mode #notifications-panel,body.blue-mode .live-stream-inner,body.blue-mode .site-box,body.blue-mode #thovid-party-panel .pw-shell,body.blue-mode #admin-panel{background:#1268b8!important;color:#f4faff!important;border-color:#69a9e8!important}
+body.blue-mode button,body.blue-mode input,body.blue-mode textarea,body.blue-mode select{background:#d9edff!important;color:#073b70!important;border-color:#6daee8!important}
+body.blue-mode button:hover,body.blue-mode .video:hover,body.blue-mode .channel:hover,body.blue-mode .profile-menu button:hover{background:#b8dcff!important;color:#052f5b!important}
+body.blue-mode p,body.blue-mode label,body.blue-mode small,body.blue-mode .empty,body.blue-mode .video-meta,body.blue-mode .comment-date,body.blue-mode .studio-email,body.blue-mode .dashboard-stat-title{color:#e2f2ff!important}
+body.blue-mode a,body.blue-mode .channel-link,body.blue-mode .video-channel-name,body.blue-mode .comment-user{color:#bfe3ff!important}
+body.blue-mode #main-navigation{background:#0755a5!important;border-color:#8fc5f4!important}
+body.blue-mode #main-navigation .main-tab,body.blue-mode #main-navigation .main-tab.active{background:#1268b8!important;color:#fff!important;border-color:#69a9e8!important}
+body.blue-mode #site-timer-banner{background:#003b78!important;color:#fff!important}
+body.blue-mode #auth,body.blue-mode #auth-card,body.blue-mode #admin-panel{background:#1268b8!important;color:#fff!important}
+body.blue-mode .reply,body.blue-mode #live-chat-messages,body.blue-mode .pw-chat{background:#0b4d91!important;color:#fff!important;border-color:#69a9e8!important}
+body.blue-mode .thovid-premium-categories>.settings-group{background:#1268b8!important}
+</style>
+<style id="thovid-snow-effects">
+.thovid-snow-layer{position:fixed;inset:0;z-index:59999;pointer-events:none;overflow:hidden}
+.thovid-snowflake{position:absolute;top:-30px;color:#fff;text-shadow:0 1px 4px #5686b8;animation:thovid-snow-fall linear forwards;user-select:none}
+@keyframes thovId-snow-fall{to{transform:translate3d(35px,110vh,0) rotate(360deg)}}
+.thovid-snowflake{animation-name:thovid-snow-fall}
+</style>
+</head>
 <body>
 
 <header>
@@ -1706,7 +1727,14 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
 <div id="site-message"></div>
 <div id="site-timer-banner" style="display:none;position:sticky;top:0;z-index:1000;text-align:center;background:#111;color:#fff;padding:10px;margin:5px 0"><span id="site-timer-count"></span><span id="site-timer-message" style="display:block"></span></div>
 <div id="admin-panel" style="display:none;position:fixed;right:12px;top:70px;z-index:50020;width:min(360px,calc(100vw - 24px));max-height:80vh;overflow:auto;background:#fff;color:#111;border:2px solid #333;padding:14px;box-shadow:0 5px 25px #0005">
-<h2>ThoVid Admin</h2><button id="admin-close-btn">Close</button><hr><h3>Balloon effect</h3><button id="balloons-btn" type="button">🎈 Launch balloons for everyone</button><hr>
+<h2>ThoVid Admin</h2><button id="admin-close-btn">Close</button><hr><h3>Site effects</h3><button id="balloons-btn" type="button">🎈 Launch balloons for everyone</button><button id="snow-btn" type="button">❄️ Make it snow for everyone</button><hr>
+<h3>ThoVid Premium deals</h3>
+<p>Set the normal weekly/monthly prices and an optional percentage discount. The discounted prices update on the Premium page.</p>
+<label>Weekly price (CAD) <input id="admin-premium-weekly" type="number" min="0" max="9999" step="0.01" value="1.25" style="width:100%"></label>
+<label>Monthly price (CAD) <input id="admin-premium-monthly" type="number" min="0" max="9999" step="0.01" value="5.00" style="width:100%"></label>
+<label>Deal discount (%) <input id="admin-premium-discount" type="number" min="0" max="90" step="1" value="0" style="width:100%"></label>
+<label>Deal label (optional) <input id="admin-premium-deal-label" maxlength="80" placeholder="Holiday deal" style="width:100%"></label>
+<button id="admin-save-premium-pricing" type="button">Save Premium pricing / deal</button><p id="admin-premium-pricing-status" role="status"></p><hr>
 <h3>Yellow sidebar box</h3><input id="admin-sidebar-label" placeholder="Box label" style="width:100%"><textarea id="admin-sidebar-content" placeholder="Box text" style="width:100%"></textarea><button id="admin-save-sidebar">Save box</button><hr>
 <h3>Admin access</h3><p style="font-size:13px;color:#666">Give trusted ThoVid accounts access to the Admin Panel.</p><input id="admin-admin-email" type="email" placeholder="User email to make admin" style="width:100%"><button id="admin-add-admin" type="button">Add Admin</button><div id="admin-admin-list" style="margin:8px 0"></div><hr>
 <h3>Announcements and user notifications</h3><input id="admin-announcement-title" maxlength="120" placeholder="Announcement title" style="width:100%"><textarea id="admin-announcement-message" maxlength="1000" rows="4" placeholder="Write an announcement for everyone..." style="width:100%"></textarea><button id="admin-send-announcement" type="button">Send to all users</button><hr>
@@ -1926,12 +1954,12 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
     <div class="settings-group">
       <h3>ThoVid Premium</h3>
       <p>Enjoy ThoVid without ads, get a custom profile ring, upload games to ThoVid Games, upload a GIF profile picture, host or join Premium Party Watch meetings with up to 6 people, and create up to three connected channels with ThoVid Multi-Channel. If Premium expires, your existing extra channels stay yours and remain usable; only creating additional channels is paused until you renew.</p>
-      <p><strong>$1.25 CAD per week | $5.00 CAD per month</strong></p>
+      <p id="premium-pricing-display"><strong>$1.25 CAD per week | $5.00 CAD per month</strong></p><p id="premium-deal-label" style="font-weight:bold;color:#b3261e"></p>
       <p id="premium-status" aria-live="polite">Checking your Premium status...</p>
       <button id="premium-remove-self" type="button" class="site-box-danger" style="display:none">Remove Premium</button>
       <p id="premium-remove-message" role="status" style="font-size:13px;color:#666"></p>
       <p><strong>How to pay</strong></p>
-      <p><strong>Mailing instructions have not been confirmed yet.</strong> Contact the ThoVid administrator for the verified payment address before sending money. Do not mail payment to an address unless ThoVid has confirmed it directly. Include the email address on your ThoVid account or your channel username and note which plan you are paying for: $1.25 CAD per week or $5.00 CAD per month.</p>
+      <p><strong>Mailing instructions have not been confirmed yet.</strong> Contact the ThoVid administrator for the verified payment address before sending money. Do not mail payment to an address unless ThoVid has confirmed it directly. Include the email address on your ThoVid account or your channel username and note which plan you are paying for, using the current prices shown above.</p>
       <p id="premium-message" role="status" style="font-size:13px;color:#666">Premium is activated by an administrator after payment is received and matched to your account.</p>
     </div>
     <div id="premium-admin-tools" class="settings-group" style="display:none">
@@ -2024,7 +2052,7 @@ body.dark-mode .thovid-sidebar-account,body.dark-mode .thovid-sidebar-categories
         <summary>Appearance</summary>
         <p>Choose how ThoVid looks on this device.</p>
         <label for="settings-theme">Theme</label><br>
-        <select id="settings-theme"><option value="light">White mode</option><option value="dark">Dark mode</option></select>
+        <select id="settings-theme"><option value="light">White mode</option><option value="dark">Dark mode</option><option value="blue">Blue mode</option></select>
         <button id="save-theme" type="button">Apply Theme</button>
     </details>
     <details class="settings-group" open>
@@ -3114,9 +3142,13 @@ onValue(ref(db,"siteContent/globalTimer"),snap=>applyGlobalTimer(snap.val()),err
     console.error("Could not load the live ThoVid timer. Check Firebase read rules for siteContent/globalTimer:",error);
 });
 function launchBalloons(){for(let i=0;i<45;i++){const b=document.createElement("div");b.className="balloon";b.style.left=Math.random()*100+"vw";b.style.backgroundColor=["#f44336","#2196f3","#ffeb3b","#4caf50","#9c27b0","#ff9800"][Math.floor(Math.random()*6)];b.style.animationDelay=Math.random()*1.3+"s";document.body.appendChild(b);setTimeout(()=>b.remove(),6500);}}
+function launchSnow(){const layer=document.createElement("div");layer.className="thovid-snow-layer";layer.setAttribute("aria-hidden","true");document.body.appendChild(layer);for(let i=0;i<85;i++){const flake=document.createElement("span");flake.className="thovid-snowflake";flake.textContent=Math.random()>.65?"❄":"•";flake.style.left=Math.random()*100+"vw";flake.style.fontSize=(8+Math.random()*15)+"px";flake.style.opacity=(.35+Math.random()*.65).toFixed(2);flake.style.animationDuration=(5+Math.random()*8)+"s";flake.style.animationDelay=(-Math.random()*10)+"s";layer.appendChild(flake);}setTimeout(()=>layer.remove(),16000);}
+
 // Realtime balloon broadcasts: all connected clients listen to this Firebase node.
 let balloonEventInitialized=false, lastBalloonEventId=null;
 onValue(ref(db,"siteContent/balloonEvent"),snap=>{const event=snap.val();if(!balloonEventInitialized){balloonEventInitialized=true;lastBalloonEventId=event&&event.id||null;return;}if(event&&event.id&&event.id!==lastBalloonEventId){lastBalloonEventId=event.id;launchBalloons();}},error=>console.error("Balloon broadcast listener error:",error));
+let snowEventInitialized=false,lastSnowEventId=null;
+onValue(ref(db,"siteContent/snowEvent"),snap=>{const event=snap.val();if(!snowEventInitialized){snowEventInitialized=true;lastSnowEventId=event&&event.id||null;return;}if(event&&event.id&&event.id!==lastSnowEventId){lastSnowEventId=event.id;launchSnow();}},error=>console.error("Snow broadcast listener error:",error));
 
 const $=id=>{
     const existing=document.getElementById(id);
@@ -4882,8 +4914,11 @@ restoreCurrentMainTab();
 
 
 function applySavedTheme(theme){
-    document.body.classList.toggle("dark-mode",theme==="dark");
-    document.documentElement.style.background=theme==="dark"?"#111":"#fafafa";
+    const selected=["light","dark","blue"].includes(theme)?theme:"light";
+    document.body.classList.toggle("dark-mode",selected==="dark");
+    document.body.classList.toggle("blue-mode",selected==="blue");
+    document.documentElement.style.background=selected==="dark"?"#111":selected==="blue"?"#0755a5":"#fafafa";
+    const selector=$("settings-theme");if(selector)selector.value=selected;
 }
 
 
@@ -5101,7 +5136,38 @@ async function closePremium(){
         restoreCurrentMainTab();
     }else showAuth();
 }
-// Payments are made outside ThoVid. Premium is offered monthly only.
+
+let thovIdPremiumPricing={weekly:1.25,monthly:5,discountPercent:0,dealLabel:""};
+function renderThoVidPremiumPricing(){
+ const p=thovIdPremiumPricing,discount=Math.min(90,Math.max(0,Number(p.discountPercent)||0));
+ const money=n=>"$"+(Math.round(Number(n)*100)/100).toFixed(2)+" CAD";
+ const weekly=Math.max(0,Number(p.weekly)||0),monthly=Math.max(0,Number(p.monthly)||0);
+ const finalWeekly=weekly*(1-discount/100),finalMonthly=monthly*(1-discount/100);
+ const display=$("premium-pricing-display"),label=$("premium-deal-label");
+ if(display)display.innerHTML=discount>0?'<strong><s>'+money(weekly)+'</s> '+money(finalWeekly)+' per week | <s>'+money(monthly)+'</s> '+money(finalMonthly)+' per month ('+discount+'% off)</strong>':'<strong>'+money(weekly)+' per week | '+money(monthly)+' per month</strong>';
+ if(label)label.textContent=discount>0?(String(p.dealLabel||"Special ThoVid deal")+" — "+discount+"% off"):"";
+ const weeklyOption=$("premium-admin-duration")?.querySelector('option[value="7"]');
+ const monthlyOption=$("premium-admin-duration")?.querySelector('option[value="30"]');
+ if(weeklyOption)weeklyOption.textContent="7 days — "+money(finalWeekly);
+ if(monthlyOption)monthlyOption.textContent="30 days — "+money(finalMonthly);
+}
+onValue(ref(db,"siteContent/premiumPricing"),snap=>{
+ const value=snap.val()||{};
+ thovIdPremiumPricing={weekly:Number.isFinite(Number(value.weekly))?Number(value.weekly):1.25,monthly:Number.isFinite(Number(value.monthly))?Number(value.monthly):5,discountPercent:Math.min(90,Math.max(0,Number(value.discountPercent)||0)),dealLabel:String(value.dealLabel||"")};
+ renderThoVidPremiumPricing();
+ const w=$("admin-premium-weekly"),m=$("admin-premium-monthly"),d=$("admin-premium-discount"),l=$("admin-premium-deal-label");
+ if(w)w.value=thovIdPremiumPricing.weekly.toFixed(2);if(m)m.value=thovIdPremiumPricing.monthly.toFixed(2);if(d)d.value=thovIdPremiumPricing.discountPercent;if(l)l.value=thovIdPremiumPricing.dealLabel;
+},error=>console.error("Premium pricing listener:",error));
+document.getElementById("admin-save-premium-pricing")?.addEventListener("click",async()=>{
+ if(!isAdminUser())return;
+ const weekly=Number($("admin-premium-weekly").value),monthly=Number($("admin-premium-monthly").value),discountPercent=Number($("admin-premium-discount").value);
+ if(!Number.isFinite(weekly)||weekly<0||weekly>9999||!Number.isFinite(monthly)||monthly<0||monthly>9999||!Number.isFinite(discountPercent)||discountPercent<0||discountPercent>90)return showMessage("Enter valid prices and a discount from 0 to 90 percent.");
+ const value={weekly:Math.round(weekly*100)/100,monthly:Math.round(monthly*100)/100,discountPercent,dealLabel:String($("admin-premium-deal-label").value||"").trim().slice(0,80),updatedAt:Date.now(),updatedBy:currentUser.uid};
+ try{await set(ref(db,"siteContent/premiumPricing"),value);$("admin-premium-pricing-status").textContent="Premium prices and deal saved.";showMessage("Premium pricing and special deal updated.");}
+ catch(error){console.error("Premium pricing save:",error);$("admin-premium-pricing-status").textContent="Could not save: "+error.message;}
+});
+
+// Payments are made outside ThoVid. Weekly and monthly Premium prices are configurable.
 
 async function loadPremiumAdminList(){
     const list=$("premium-admin-list"),selector=$("premium-admin-account-select");
@@ -5428,9 +5494,9 @@ if (saveChannelDescription) {
 
 $("save-theme")?.addEventListener("click",async()=>{
     if(!currentUser)return;
-    const theme=$("settings-theme").value==="dark"?"dark":"light";
+    const theme=["light","dark","blue"].includes($("settings-theme").value)?$("settings-theme").value:"light";
     applySavedTheme(theme);
-    try{await update(ref(db,"users/"+currentUser.uid),{theme});showMessage(theme==="dark"?"Dark mode enabled.":"White mode enabled.");}
+    try{await update(ref(db,"users/"+currentUser.uid),{theme});showMessage(theme==="dark"?"Dark mode enabled.":theme==="blue"?"Blue mode enabled across ThoVid.":"White mode enabled; colors reset.");}
     catch(e){showMessage("Theme changed on this device, but could not sync to your account: "+e.message);}
 });
 $("save-channel-username")?.addEventListener("click",async()=>{
@@ -6798,6 +6864,7 @@ document.getElementById("admin-clear-timer")?.addEventListener("click",async()=>
     }
 });
 document.getElementById("balloons-btn")?.addEventListener("click",async()=>{if(!isAdminUser())return;try{await set(ref(db,"siteContent/balloonEvent"),{id:Date.now()+"-"+Math.random().toString(36).slice(2),sentAt:Date.now()});showMessage("Balloons launched for connected viewers!");}catch(e){console.error("Balloon broadcast failed:",e);showMessage("Could not broadcast balloons. Check Firebase rules and connection.");}});
+document.getElementById("snow-btn")?.addEventListener("click",async()=>{if(!isAdminUser())return;try{await set(ref(db,"siteContent/snowEvent"),{id:Date.now()+"-"+Math.random().toString(36).slice(2),sentAt:Date.now()});showMessage("Snow started for connected viewers!");}catch(e){console.error("Snow broadcast failed:",e);showMessage("Could not broadcast snow. Check Firebase rules and connection.");}});
 
 $("moderation-btn").onclick=async()=>{
 cleanupDashboard();
