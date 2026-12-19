@@ -2645,8 +2645,8 @@ import{getDatabase,ref,set,push,onValue,update,get,remove,runTransaction,query,o
 
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
 
-// ThoVid media server failover: Render primary plus four Render backups.
-// All hosts are used for uploads, media failover, livestreams, games and Premium APIs.
+// ThoVid media server failover: one primary plus six backups.
+// The shared list feeds uploads, media, livestreams, games, Premium and other APIs.
 // Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
     "https://thovidserver4.onrender.com",    // Main server (Server 4)
@@ -2654,7 +2654,8 @@ const UPLOAD_SERVERS=[
     "https://thoserver-2.onrender.com",      // Backup (Server 2)
     "https://thovidserver-3.onrender.com",   // Backup (Server 3)
     "https://thovidserver5.onrender.com",    // Backup (Server 5)
-    "https://thovidserver6.onrender.com"     // Backup (Server 6)
+    "https://thovidserver6.onrender.com",    // Backup (Server 6)
+    "https://thovidsevrer7.onrender.com"     // Backup (Server 7)
 ].map(url=>url.replace(/\/+$/, ""));
 
 
