@@ -16460,32 +16460,41 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 </style>
 
 <style id="thovid-centered-classic-home-layout">
-/* Slightly larger centered ThoVid layout. Header, search bar and homepage share one width. */
+/* One shared centered width for the top bars and the homepage below. */
 @media (min-width: 901px) {
   html, body { width:100%; max-width:100%; }
   body {
     box-sizing:border-box;
     width:100%;
-    max-width:1220px;
+    max-width:1240px; /* only a tiny bit wider */
     margin:0 auto;
     padding:10px 15px;
   }
-  header, #masthead-bar-contents, #app, #app > .home-page-layout {
-    width:100%;
-    max-width:100%;
+  body > header,
+  body > #masthead-bar-contents,
+  body > hr,
+  body > #app {
+    box-sizing:border-box;
+    width:100% !important;
+    max-width:100% !important;
     margin-left:auto;
     margin-right:auto;
-    box-sizing:border-box;
   }
+  body > header { min-height:42px; }
+  body > #masthead-bar-contents { min-width:0; }
   #app > .home-page-layout {
+    box-sizing:border-box;
+    width:100%;
+    max-width:100%;
+    margin:0 auto;
     display:grid !important;
-    grid-template-columns:170px minmax(0,1fr) 170px !important;
+    grid-template-columns:175px minmax(0,1fr) 175px !important;
     gap:12px !important;
     align-items:start;
   }
   #app > .home-page-layout > #thovid-left-sidebar {
     grid-column:1; grid-row:1;
-    width:170px; min-width:0; max-width:170px;
+    width:175px; min-width:0; max-width:175px;
     position:sticky; top:10px; align-self:start;
   }
   #app > .home-page-layout > .home-main-column {
@@ -16494,7 +16503,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   }
   #app > .home-page-layout > .home-sidebar {
     grid-column:3; grid-row:1;
-    width:170px; min-width:0; max-width:170px;
+    width:175px; min-width:0; max-width:175px;
   }
   #recommendations {
     grid-template-columns:repeat(3,minmax(0,1fr));
@@ -16503,7 +16512,9 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 }
 @media (min-width: 761px) and (max-width: 900px) {
   body { box-sizing:border-box; width:100%; max-width:100%; margin:0 auto; }
-  header, #masthead-bar-contents, #app { width:100%; max-width:100%; box-sizing:border-box; }
+  body > header, body > #masthead-bar-contents, body > hr, body > #app {
+    box-sizing:border-box; width:100% !important; max-width:100% !important;
+  }
   #app > .home-page-layout {
     grid-template-columns:165px minmax(0,1fr) !important;
     max-width:100%; margin:0 auto; gap:12px !important;
