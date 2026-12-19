@@ -16460,76 +16460,77 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 </style>
 
 <style id="thovid-centered-classic-home-layout">
-/* One shared centered width for the top bars and the homepage below. */
-@media (min-width: 901px) {
-  html, body { width:100%; max-width:100%; }
+/* Hard-set one centered page column so the header and homepage cannot stretch full-screen. */
+@media (min-width: 761px) {
+  html {
+    width:100% !important;
+    min-width:0 !important;
+    overflow-x:hidden !important;
+  }
   body {
-    box-sizing:border-box;
-    width:100%;
-    max-width:900px; /* match the proportions in the reference screenshot */
-    margin:0 auto;
-    padding:10px 15px;
+    display:block !important;
+    box-sizing:border-box !important;
+    width: min(84vw, 900px) !important;
+    min-width:0 !important;
+    max-width:900px !important;
+    margin-left:auto !important;
+    margin-right:auto !important;
+    padding:10px 12px !important;
+    overflow-x:visible !important;
   }
   body > header,
-  body > #masthead-bar-contents,
   body > hr,
+  body > #masthead-bar-contents,
   body > #app {
-    box-sizing:border-box;
+    display:block;
+    box-sizing:border-box !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    margin-left:auto !important;
+    margin-right:auto !important;
+  }
+  body > header {
+    display:flex !important;
+    justify-content:space-between !important;
+    align-items:center !important;
+    flex-wrap:nowrap;
+  }
+  body > #masthead-bar-contents {
+    display:grid !important;
+    grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto !important;
+    grid-template-areas:"navigation search upload" !important;
+    gap:7px !important;
+  }
+  #app > .home-page-layout {
+    display:grid !important;
     width:100% !important;
     max-width:100% !important;
-    margin-left:auto;
-    margin-right:auto;
-  }
-  body > header { min-height:42px; }
-  body > #masthead-bar-contents { min-width:0; }
-  #app > .home-page-layout {
-    box-sizing:border-box;
-    width:100%;
-    max-width:100%;
-    margin:0 auto;
-    display:grid !important;
+    min-width:0 !important;
+    margin:0 auto !important;
     grid-template-columns:145px minmax(0,1fr) 145px !important;
-    gap:12px !important;
-    align-items:start;
-  }
-  #app > .home-page-layout > #thovid-left-sidebar {
-    grid-column:1; grid-row:1;
-    width:145px; min-width:0; max-width:145px;
-    position:sticky; top:10px; align-self:start;
-  }
-  #app > .home-page-layout > .home-main-column {
-    grid-column:2; grid-row:1;
-    width:100%; min-width:0; max-width:100%;
-  }
-  #app > .home-page-layout > .home-sidebar {
-    grid-column:3; grid-row:1;
-    width:145px; min-width:0; max-width:145px;
-  }
-  #recommendations {
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:10px;
-  }
-}
-@media (min-width: 761px) and (max-width: 900px) {
-  body { box-sizing:border-box; width:100%; max-width:100%; margin:0 auto; }
-  body > header, body > #masthead-bar-contents, body > hr, body > #app {
-    box-sizing:border-box; width:100% !important; max-width:100% !important;
-  }
-  #app > .home-page-layout {
-    grid-template-columns:165px minmax(0,1fr) !important;
-    max-width:100%; margin:0 auto; gap:12px !important;
+    gap:9px !important;
+    align-items:start !important;
   }
   #app > .home-page-layout > #thovid-left-sidebar {
     grid-column:1 !important; grid-row:1 !important;
-    width:165px !important; min-width:165px !important; max-width:165px !important;
+    width:145px !important; min-width:0 !important; max-width:145px !important;
   }
   #app > .home-page-layout > .home-main-column {
     grid-column:2 !important; grid-row:1 !important;
+    width:100% !important; min-width:0 !important; max-width:100% !important;
   }
   #app > .home-page-layout > .home-sidebar {
-    grid-column:2 !important; grid-row:2 !important;
-    display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    grid-column:3 !important; grid-row:1 !important;
+    width:145px !important; min-width:0 !important; max-width:145px !important;
   }
+  #recommendations {
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    gap:8px !important;
+  }
+}
+@media (max-width: 760px) {
+  body { width:100% !important; max-width:100% !important; margin:0 !important; }
 }
 </style>
 
