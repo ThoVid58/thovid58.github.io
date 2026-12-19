@@ -16460,7 +16460,7 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 </style>
 
 <style id="thovid-centered-classic-home-layout">
-/* Hard-set one centered page column so the header and homepage cannot stretch full-screen. */
+/* Centered classic layout with enough room for every top tab and its full label. */
 @media (min-width: 761px) {
   html {
     width:100% !important;
@@ -16470,11 +16470,10 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
   body {
     display:block !important;
     box-sizing:border-box !important;
-    width: min(84vw, 900px) !important;
+    width:min(88vw, 940px) !important;
     min-width:0 !important;
-    max-width:900px !important;
-    margin-left:auto !important;
-    margin-right:auto !important;
+    max-width:940px !important;
+    margin:0 auto !important;
     padding:10px 12px !important;
     overflow-x:visible !important;
   }
@@ -16494,13 +16493,60 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
     display:flex !important;
     justify-content:space-between !important;
     align-items:center !important;
-    flex-wrap:nowrap;
+    flex-wrap:wrap !important;
   }
   body > #masthead-bar-contents {
     display:grid !important;
-    grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto !important;
-    grid-template-areas:"navigation search upload" !important;
-    gap:7px !important;
+    grid-template-columns:minmax(0,1fr) auto !important;
+    grid-template-areas:"navigation navigation" "search upload" !important;
+    gap:8px 10px !important;
+    align-items:center !important;
+  }
+  body > #masthead-bar-contents #main-navigation {
+    grid-area:navigation !important;
+    display:flex !important;
+    flex-flow:row wrap !important;
+    align-items:center !important;
+    justify-content:flex-start !important;
+    gap:4px !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    overflow:visible !important;
+    padding:0 0 6px !important;
+    border-bottom:1px solid #aaa !important;
+  }
+  body > #masthead-bar-contents #main-navigation .thovid-top-tab-group {
+    display:flex !important;
+    flex-flow:row wrap !important;
+    align-items:center !important;
+    gap:2px !important;
+    min-width:0 !important;
+    max-width:100% !important;
+  }
+  body > #masthead-bar-contents #main-navigation .thovid-top-tab-label {
+    font-size:9px !important;
+    letter-spacing:0 !important;
+    padding:0 2px !important;
+    white-space:nowrap !important;
+  }
+  body > #masthead-bar-contents #main-navigation .main-tab {
+    flex:0 0 auto !important;
+    min-width:max-content !important;
+    padding:6px 7px !important;
+    font-size:11px !important;
+    line-height:1.2 !important;
+    white-space:nowrap !important;
+  }
+  body > #masthead-bar-contents #masthead-search-form {
+    grid-area:search !important;
+    display:flex !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+  }
+  body > #masthead-bar-contents .masthead-upload-wrap {
+    grid-area:upload !important;
   }
   #app > .home-page-layout {
     display:grid !important;
