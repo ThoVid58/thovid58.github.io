@@ -16458,5 +16458,89 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 #channel-view.thovid-channel-customized #channel-announcement{border-color:var(--thovid-channel-accent,#d6b34b)}
 @media(max-width:760px){.thovid-premium-categories{grid-template-columns:1fr}#dashboard-view .studio-inner{margin:0;max-width:none}#studio-channel-identity{position:static;width:auto;flex-direction:row;align-items:center}#dashboard-view .studio-tabs{position:static;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}#dashboard-view .studio-tab{width:100%;text-align:center}#channel-games-list{grid-template-columns:repeat(2,minmax(0,1fr))}#premium-channel-design-controls{grid-template-columns:1fr}}
 </style>
+
+<style id="thovid-centered-classic-home-layout">
+/* Classic centered ThoVid layout: fixed-width page with the navigation on the left. */
+@media (min-width: 901px) {
+  html, body {
+    width: 100%;
+    max-width: 100%;
+  }
+  body {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 10px 14px;
+  }
+  #app {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  #app > .home-page-layout {
+    width: 100%;
+    max-width: 1110px;
+    margin: 0 auto;
+    display: grid !important;
+    grid-template-columns: 155px minmax(0, 1fr) 155px !important;
+    gap: 10px !important;
+    align-items: start;
+  }
+  #app > .home-page-layout > #thovid-left-sidebar {
+    grid-column: 1;
+    grid-row: 1;
+    width: 155px;
+    min-width: 0;
+    max-width: 155px;
+    position: sticky;
+    top: 10px;
+    align-self: start;
+  }
+  #app > .home-page-layout > .home-main-column {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #app > .home-page-layout > .home-sidebar {
+    grid-column: 3;
+    grid-row: 1;
+    width: 155px;
+    min-width: 0;
+    max-width: 155px;
+  }
+  #recommendations {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  body { max-width: 100%; margin: 0 auto; }
+  #app > .home-page-layout {
+    grid-template-columns: 155px minmax(0, 1fr) !important;
+    max-width: 850px;
+    margin: 0 auto;
+    gap: 10px !important;
+  }
+  #app > .home-page-layout > #thovid-left-sidebar {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 155px !important;
+    min-width: 155px !important;
+    max-width: 155px !important;
+  }
+  #app > .home-page-layout > .home-main-column {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+  }
+  #app > .home-page-layout > .home-sidebar {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+</style>
+
 </body>
 </html>
