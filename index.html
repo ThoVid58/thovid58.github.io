@@ -16578,5 +16578,41 @@ header{width:100%;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;g
 }
 </style>
 
+
+<script id="thovid-search-recommendations-visibility">
+/* Hide homepage recommendations during an active search; restore them when search is cleared. */
+(function(){
+  const box=document.getElementById("search-box");
+  const heading=document.getElementById("recommended-heading");
+  const recommendations=document.getElementById("recommendations");
+  const searchButton=document.getElementById("search-btn");
+  if(!box||!heading||!recommendations)return;
+
+  function syncRecommendationVisibility(){
+    const searching=box.value.trim().length>0 ||
+      searchButton?.dataset.searchActive==="true";
+    if(searching){
+      heading.style.display="none";
+      recommendations.style.display="none";
+    }else if(searchButton?.dataset.searchActive!=="true"){
+      heading.style.display="block";
+      recommendations.style.display="grid";
+    }
+  }
+
+  box.addEventListener("input",syncRecommendationVisibility);
+  box.addEventListener("search",syncRecommendationVisibility);
+  searchButton?.addEventListener("click",()=>{
+    requestAnimationFrame(syncRecommendationVisibility);
+  });
+  document.getElementById("search-back-btn")?.addEventListener("click",()=>{
+    requestAnimationFrame(()=>{
+      heading.style.display="block";
+      recommendations.style.display="grid";
+    });
+  });
+  syncRecommendationVisibility();
+})();
+</script>
 </body>
 </html>
