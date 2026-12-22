@@ -2,28 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening ThoVid…</title>
 <meta name="robots" content="noindex">
-<title>ThoVid – Temporarily Offline</title>
-<style>
-  html, body { margin: 0; width: 100%; height: 100%; background: #000; }
-  body { display: grid; place-items: center; overflow: hidden; }
-  img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  p { color: #fff; font: 18px Arial, sans-serif; text-align: center; margin: 24px; }
-  [hidden] { display: none !important; }
-</style>
-</head>
-<body>
-<img id="maintenance" src="https://i.postimg.cc/2ypdz6b4/Screenshot-2026-12-22-091020.png" alt="ThoVid is temporarily offline.">
-<p id="fallback" hidden>ThoVid is temporarily offline. Please check back later.</p>
 <script>
-  const image = document.getElementById("maintenance");
-  function showFallback() {
-    image.hidden = true;
-    document.getElementById("fallback").hidden = false;
+(function(){
+  var path=location.pathname||"/";
+  // Preserve the requested deep-link path when GitHub Pages serves this 404.
+  // index.html resolves the route, then replaces this temporary URL with the
+  // canonical /video=ID, /channel=ID, or other supported custom route.
+  if(path!=="/" && path!=="/index.html"){
+    // Keep the path, query string, and hash as separate URL components.
+    // Appending a second "?" to the route parameter breaks deep links with queries.
+    var query=(location.search||"").replace(/^\?/,"");
+    var target="/?route="+encodeURIComponent(path)+(query?"&"+query:"")+location.hash;
+    location.replace(target);
+    return;
   }
-  image.addEventListener("error", showFallback);
-  if (image.complete && !image.naturalWidth) showFallback();
+  location.replace("/"+location.search+location.hash);
+})();
 </script>
-</body>
+</head>
+<body><p>Opening ThoVid…</p></body>
 </html>
