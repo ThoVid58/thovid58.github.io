@@ -4948,7 +4948,7 @@ async function applyChannelPremiumRing(element,channel){
     element.classList.remove("thovid-premium-ring");
     element.style.removeProperty("--thovid-premium-ring-color");
     let lastError=null;
-    for(const server of UPLOAD_SERVERS.filter((_,index)=>index!==4)){
+    for(const server of UPLOAD_SERVERS){
         try{
             const response=await fetch(server+"/premium/profile/"+encodeURIComponent(channel.ownerId),{cache:"no-store"});
             if(!response.ok){
