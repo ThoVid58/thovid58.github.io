@@ -37,6 +37,8 @@ main{width:100%;margin:0}.intro{display:flex;align-items:center;justify-content:
 @media(max-width:620px){body{padding:6px}.brand strong{font-size:21px}.brand span{display:none}.home-link{font-size:12px}.intro h1{font-size:20px}.status{font-size:12px}.stats{grid-template-columns:1fr 1fr}.stat{padding:9px}.stat:nth-child(2){border-right:0}.stat.gifts{grid-column:1/-1;border-top:1px solid #ddd}.stat strong{font-size:19px}.side{grid-template-columns:1fr}.map-wrap{height:390px}.map-legend{gap:8px}}
 #findCity{width:100%;margin:0 0 5px;padding:7px;border:1px solid #bbb;font:13px Arial}
 [hidden]{display:none!important}#earthTools{padding:6px 9px;font-size:12px}#earthError{font-size:12px;color:#942000}.actions{align-items:center}
+#country{margin-bottom:5px}.pager{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:6px 0}.pager button{padding:3px 10px}button:disabled{opacity:.5;cursor:default}#locate{width:100%;background:#065fd4;color:white;border-color:#065fd4}#earthTools button{margin:2px}#zoomValue{display:inline-block;min-width:42px;text-align:center}.side section:last-child{order:-1}.side{display:flex;flex-direction:column}.map-card{align-self:start}#mapWrap{height:clamp(390px,70vh,840px)}
+@media(max-width:850px){.side{display:grid}#mapWrap{height:440px}}@media(max-width:620px){#mapWrap{height:380px}}
 </style>
 </head>
 <body>
@@ -50,16 +52,16 @@ main{width:100%;margin:0}.intro{display:flex;align-items:center;justify-content:
 <div class="stat gifts"><label>Presents Delivered</label><strong id="giftCount">0</strong></div>
 </section>
 <div class="layout">
-<section class="map-card" aria-label="Santa's map"><div class="toolbar"><strong>Santa’s flight map</strong><div class="actions"><button class="btn" id="follow" aria-pressed="true">Follow Santa</button><button class="btn" id="showRoute" aria-pressed="true">Show route</button><button class="btn" id="worldView">World view</button><button class="btn" id="globeView" aria-pressed="false">3D satellite</button><span id="earthError" role="status"></span></div></div><div class="map-wrap" id="mapWrap"><canvas id="fallbackMap" aria-label="Illustrated map of Santa's journey"></canvas><div id="map" hidden></div><div class="fallback-notice" id="mapNotice">Illustrated world map</div></div><div id="earthTools" hidden><button id="earthPlus" class="btn" aria-label="Zoom globe in">+</button> <button id="earthMinus" class="btn" aria-label="Zoom globe out">−</button> Drag to rotate · Solid line shows recent stops · Dashed line shows upcoming stops · Blue Marble satellite mosaic (not live)</div><div class="map-legend" id="legend"><span><i class="dot"></i> Santa’s position</span><span><i class="line"></i> Travelled route</span><span><i class="dash"></i> Upcoming route</span></div></section>
+<section class="map-card" aria-label="Santa's map"><div class="toolbar"><strong>Santa’s flight map</strong><div class="actions"><button class="btn" id="follow" aria-pressed="true">Follow Santa</button><button class="btn" id="showRoute" aria-pressed="true">Show route</button><button class="btn" id="worldView">World view</button><button class="btn" id="globeView" aria-pressed="false">3D satellite</button><span id="earthError" role="status"></span></div></div><div class="map-wrap" id="mapWrap"><canvas id="fallbackMap" aria-label="Illustrated map of Santa's journey"></canvas><div id="map" hidden></div><div class="fallback-notice" id="mapNotice">Illustrated world map</div></div><div id="earthTools" hidden><button id="earthPlus" class="btn" aria-label="Zoom globe in">+</button> <button id="earthMinus" class="btn" aria-label="Zoom globe out">−</button> <strong id="zoomValue">1×</strong> <button class="btn" id="names" aria-pressed="true">Labels</button> <button class="btn" id="street">Street map here</button> Drag to rotate · Scroll or pinch to zoom · Blue Marble imagery</div><div class="map-legend" id="legend"><span><i class="dot"></i> Santa’s position</span><span><i class="line"></i> Travelled route</span><span><i class="dash"></i> Upcoming route</span></div></section>
 <aside class="side">
 <section class="panel"><h2>Flight report</h2><div class="mission-row"><span>Stops visited</span><strong id="stops">0</strong></div><div class="mission-row"><span>Distance travelled</span><strong id="distance">0 km</strong></div><div class="mission-row"><span>Journey progress</span><strong id="progressText">0%</strong></div><div class="progress" role="progressbar" aria-label="Journey progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressBar"></div></div></section>
 <section class="panel"><h2>Santa’s recent stops</h2><ul class="timeline" id="history"><li>No stops yet.</li></ul></section>
-<section class="panel"><h2>When will Santa arrive?</h2><input type="search" id="findCity" placeholder="Search city or country" aria-label="Search city or country" autocomplete="off"><select id="city" aria-label="Choose a city"><option value="">Choose a destination</option></select><p id="cityEta">Select a city to see its scheduled arrival.</p></section>
+<section class="panel"><h2>Find a stop</h2><select id="country" aria-label="Filter by country"><option value="">All countries and territories</option></select><input type="search" id="findCity" placeholder="Search city or country" aria-label="Search city or country" autocomplete="off"><select id="city" aria-label="Choose a city"><option value="">Choose a destination</option></select><div class="pager"><button class="btn" id="prevCities" aria-label="Previous cities">‹</button><span id="matches"></span><button class="btn" id="nextCities" aria-label="Next cities">›</button></div><button id="locate" class="btn">Show on map</button><p id="cityEta">Select a city to see its scheduled arrival.</p></section>
 </aside>
 </div>
 <div class="footer"><span>Simulated Christmas route and gifts · Places from <a href="https://www.naturalearthdata.com/">Natural Earth</a> · <a href="https://github.com/vasturiano/three-globe/blob/master/example/img/earth-blue-marble.jpg">Blue Marble imagery</a></span><button class="btn" id="preview">Preview route</button></div>
 </main>
-<script src="/Santa/stops.js"></script>
+<script src="/Santa/stops.js?v=7279"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -103,28 +105,71 @@ function season(now){let y=new Date(now).getUTCFullYear(),start=Date.UTC(y,11,24
 const monrovia=route.findIndex(p=>p.name==="Monrovia");
 const demo=new URLSearchParams(location.search).get("demo")==="1";
 const demoEpoch=Date.now(),demoOffset=route[monrovia+1].h*HOUR-21000;
-function state(now){const start=season(now),elapsed=demo?demoOffset+(now-demoEpoch):now-start, e=Math.max(0,Math.min(duration,elapsed));let i=0;while(i<route.length-1&&route[i+1].h*HOUR<=e)i++;const last=route[i],next=route[Math.min(i+1,route.length-1)];const f=i===route.length-1?1:(e-last.h*HOUR)/((next.h-last.h)*HOUR);const pos=interpolate(last,next,f);return {start,elapsed,e,i,last,next,f,pos,gifts:Math.floor(TOTAL_GIFTS*Math.min(1,e/(25.5*HOUR))),distance:distances[i]+(i<route.length-1?km(last,next)*f:0),mode:elapsed<0?"waiting":elapsed>=duration?"complete":"flight"}}
+function state(now){const start=season(now),elapsed=demo?demoOffset+(now-demoEpoch):now-start, e=Math.max(0,Math.min(duration,elapsed));let i=0,hi=route.length;while(i+1<hi){const mid=(i+hi)>>1;if(route[mid].h*HOUR<=e)i=mid;else hi=mid}const last=route[i],next=route[Math.min(i+1,route.length-1)];const f=i===route.length-1?1:(e-last.h*HOUR)/((next.h-last.h)*HOUR);const pos=interpolate(last,next,f);return {start,elapsed,e,i,last,next,f,pos,gifts:Math.floor(TOTAL_GIFTS*Math.min(1,e/(25.5*HOUR))),distance:distances[i]+(i<route.length-1?km(last,next)*f:0),mode:elapsed<0?"waiting":elapsed>=duration?"complete":"flight"}}
 function timeLeft(ms){let s=Math.max(0,Math.ceil(ms/1000-1e-8));if(s<60)return s+" second"+(s===1?"":"s");const m=Math.floor(s/60),h=Math.floor(m/60),d=Math.floor(h/24);return [d?d+"d":"",h%24?h%24+"h":"",m%60?m%60+"m":"",!d?s%60+"s":""].filter(Boolean).join(" ")}
 let current=state(Date.now()), follow=true, showRoute=true, map=null, marker=null, travelled=null, planned=null, stopLayer=null, lastMapIndex=-1,lastHistoryIndex=-1, mapFailed=false, programmatic=false;
-const choices=route.slice(1,-1).map((p,i)=>({p,index:i+1})).sort((a,b)=>title(a.p).localeCompare(title(b.p)));function fillCities(){
- const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
- const query=norm($("findCity").value.trim()),items=choices.filter(({p})=>norm(title(p)).includes(query));
+const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+const choices=route.slice(1,-1).map((p,i)=>({p,index:i+1,key:norm(title(p)),name:norm(p.name)})).sort((a,b)=>a.name.localeCompare(b.name));
+const countries=new Map();
+for(const p of route.slice(1,-1)){
+ if(!countries.has(p.country))countries.set(p.country,[]);
+ countries.get(p.country).push(p);
+}
+const labels=[...countries].map(([name,places])=>{
+ let x=0,y=0,z=0;
+ for(const p of places){const a=radians(p.lat),b=radians(p.lon);x+=Math.cos(a)*Math.cos(b);y+=Math.cos(a)*Math.sin(b);z+=Math.sin(a)}
+ return {name,lat:Math.atan2(z,Math.hypot(x,y))*180/Math.PI,lon:Math.atan2(y,x)*180/Math.PI,weight:places.length}
+}).sort((a,b)=>b.weight-a.weight);
+for(const country of [...countries.keys()].sort((a,b)=>a.localeCompare(b))){
+ const o=document.createElement("option");o.value=country;o.textContent=country+" ("+countries.get(country).length+")";$("country").append(o);
+}
+let target=null,focusMarker=null,results=[],page=0,showNames=true;
+function fillCities(reset=true){
+ if(reset===true)page=0;
+ const q=norm($("findCity").value),country=$("country").value;
+ const tokens=q.split(" ");
+ results=choices.filter(c=>(!country||country===c.p.country)&&tokens.every(t=>c.key.includes(t)));
+ if(q)results.sort((a,b)=>Number(b.name===q)-Number(a.name===q)||Number(b.name.startsWith(q))-Number(a.name.startsWith(q)));
  const city=$("city");city.replaceChildren();
- const first=document.createElement("option");first.value="";first.textContent=items.length?"Choose a destination":"No matching destination";city.append(first);
- items.forEach(({p,index})=>{const o=document.createElement("option");o.value=index;o.textContent=title(p);$("city").append(o)});
- if(query&&items.length)city.value=items[0].index;
+ const first=document.createElement("option");first.value="";first.textContent=results.length?"Choose a destination":"No matching destination";city.append(first);
+ for(const {p,index} of results.slice(page*100,page*100+100)){
+ const o=document.createElement("option");o.value=index;o.textContent=title(p);city.append(o);
+ }
+ if((q||country)&&results.length)city.value=results[page*100].index;
+ else city.value="";
+ $("prevCities").disabled=page===0;$("nextCities").disabled=(page+1)*100>=results.length;
+ setText("matches",results.length?(page*100+1)+"–"+Math.min(results.length,(page+1)*100)+" of "+fmt.format(results.length):"No matches");
+ $("locate").disabled=!city.value;
  updateCity(current);
 }
-$("findCity").addEventListener("input",fillCities);fillCities();
+function locate(){
+ const p=route[Number($("city").value)];
+ if(!$("city").value||!p)return;
+ target=p;follow=false;syncButtons();viewLat=p.lat;viewLon=p.lon;globeZoom=14;
+ if(map&&!mapFailed){
+ if(focusMarker)focusMarker.remove();
+ focusMarker=L.circleMarker(clipped(p),{radius:7,color:"#092452",fillColor:"#ffdd62",fillOpacity:1}).bindTooltip(title(p),{permanent:true,direction:"top"}).addTo(map);
+ if(!globe)map.setView(clipped(p),8,{animate:false});
+ }
+ if(globe)requestGlobe();
+}
+$("country").addEventListener("change",()=>{$("findCity").value="";fillCities()});
+$("findCity").addEventListener("input",()=>fillCities());
+$("findCity").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();locate()}});
+$("prevCities").onclick=()=>{if(page){page--;fillCities(false)}};
+$("nextCities").onclick=()=>{if((page+1)*100<results.length){page++;fillCities(false)}};
+$("locate").onclick=locate;
+$("city").addEventListener("change",()=>{$("locate").disabled=!$("city").value;updateCity(current);locate()});
+fillCities();
 function setText(id,value){$(id).textContent=value}
-function updateCity(s){const val=$("city").value;if(!val){setText("cityEta","Select a city to see its scheduled arrival.");return}const p=route[Number(val)],left=p.h*HOUR-s.elapsed;setText("cityEta",left<=0?"Santa has already visited "+p.name+".":"Arrives in "+timeLeft(left)+" • "+new Date(s.start+p.h*HOUR).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}))}
+function updateCity(s){const val=$("city").value;if(!val){setText("cityEta","Select a city to see its scheduled arrival.");return}const p=route[Number(val)],left=p.h*HOUR-s.elapsed;setText("cityEta",left<=0?"Santa has already visited "+p.name+".":"Arrives in "+timeLeft(left)+" • "+new Date(s.start+p.h*HOUR).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"}))}
 function render(s){current=s;setText("statusText",demo?"Preview mode":s.mode==="waiting"?"Preparing for Christmas":s.mode==="complete"?"Home at the North Pole":s.i===stopCount?"Returning to the North Pole":"Santa is in flight");
 setText("lastSeen",title(s.last));setText("lastDetail",s.mode==="waiting"?"Getting ready for takeoff":s.mode==="complete"?"Safely back home":"Most recent scheduled stop");
 setText("headingFor",s.mode==="complete"?"North Pole":title(s.next));setText("arrival",s.mode==="waiting"?"Takeoff in "+timeLeft(-s.elapsed):s.mode==="complete"?"All presents delivered":"in "+timeLeft(s.next.h*HOUR-s.elapsed));
 setText("giftCount",fmt.format(s.gifts));setText("stops",Math.min(s.i,stopCount)+" / "+stopCount);setText("distance",fmt.format(Math.round(s.distance))+" km");const pct=Math.min(100,Math.floor(s.e/duration*100));setText("progressText",pct+"%");$("progressBar").style.width=pct+"%";$("progressBar").parentNode.setAttribute("aria-valuenow",pct);
 if(lastHistoryIndex!==s.i){lastHistoryIndex=s.i;const list=$("history");list.replaceChildren();if(s.i===0){const li=document.createElement("li");li.textContent="Santa is at the North Pole.";list.append(li)}else{for(let i=s.i;i>=1&&i>s.i-4;i--){const p=route[i],li=document.createElement("li"),icon=document.createElement("span"),place=document.createElement("span"),sub=document.createElement("small");icon.className="pin";icon.textContent="✓";place.className="place";place.textContent=title(p);sub.textContent=new Date(s.start+p.h*HOUR).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});place.append(sub);li.append(icon,place);list.append(li)}}}
 updateCity(s);if(!map||mapFailed)drawFallback(s);updateMap(s);}
-$("city").addEventListener("change",()=>updateCity(current));
+
 $("demoNote").hidden=!demo;$("exitDemo").onclick=()=>{location.href=location.pathname};$("preview").onclick=()=>{location.href=location.pathname+"?demo=1"};
 // Self-contained illustrated map if the interactive map cannot load.
 const continents=[
@@ -172,17 +217,23 @@ function drawGlobe(s){
  const cx=w/2,cy=h/2,R=Math.min(w,h)*.445*globeZoom;
  if(follow){viewLat=s.pos.lat;viewLon=s.pos.lon}
  const rad=Math.PI/180,lat=viewLat*rad,lon=viewLon*rad,ca=Math.cos(lat),sa=Math.sin(lat);
- const size=Math.min(drag?340:850,Math.ceil(2*R*scale)),key=[size,lat,lon].join();
+ setText("zoomValue",Number(globeZoom.toFixed(1))+"×");
+ const density=Math.min(scale,(drag?400:1050)/Math.max(w,h));
+ const sw=Math.max(1,Math.round(w*density)),sh=Math.max(1,Math.round(h*density));
+ const key=[sw,sh,lat,lon,R].join();
  if(key!==lastSurface){
- sphere.width=sphere.height=size;
- const img=surface.createImageData(size,size),dst=img.data,src=texture.data,W=texture.width,H=texture.height;
- for(let y=0;y<size;y++){
- const b=1-(2*y+1)/size,span=Math.sqrt(1-b*b);
- for(let x=Math.ceil((1-span)*size/2-.5);x<(1+span)*size/2-.5;x++){
- const a=(2*x+1)/size-1,z=Math.sqrt(Math.max(0,1-a*a-b*b));
+ sphere.width=sw;sphere.height=sh;
+ const img=surface.createImageData(sw,sh),dst=img.data,src=texture.data,W=texture.width,H=texture.height;
+ for(let y=0;y<sh;y++){
+ const b=(cy-(y+.5)*h/sh)/R;
+ if(Math.abs(b)>=1)continue;
+ const span=R*Math.sqrt(1-b*b);
+ const left=Math.max(0,Math.ceil((cx-span)*sw/w-.5)),right=Math.min(sw,(cx+span)*sw/w-.5);
+ for(let x=left;x<right;x++){
+ const a=((x+.5)*w/sw-cx)/R,z=Math.sqrt(Math.max(0,1-a*a-b*b));
  const u=(.5+(lon+Math.atan2(a,z*ca-b*sa))/(2*Math.PI)+2)%1;
  const v=.5-Math.asin(Math.min(1,Math.max(-1,b*ca+z*sa)))/Math.PI;
- const k=4*(Math.min(H-1,Math.floor(v*H))*W+Math.floor(u*W)),i=4*(y*size+x);
+ const k=4*(Math.min(H-1,Math.floor(v*H))*W+Math.floor(u*W)),i=4*(y*sw+x);
  const light=.75+.38*z+.13*b-.08*a,rim=75*(1-z)**4;
  dst[i]=src[k]*light+rim*.4;dst[i+1]=src[k+1]*light+rim;dst[i+2]=src[k+2]*light+rim*1.8;dst[i+3]=255;
  }}
@@ -190,7 +241,7 @@ function drawGlobe(s){
  }
  ctx.fillStyle="#050f20";ctx.fillRect(0,0,w,h);
  for(let j=1;j<210;j++){ctx.fillStyle=j%3?"#8191ac":"#fff";ctx.fillRect((j*137.61)%w,(j*j*83.11)%h,1.2,1.2)}
- ctx.save();ctx.shadowBlur=22;ctx.shadowColor="#4fbcff";ctx.drawImage(sphere,cx-R,cy-R,R*2,R*2);ctx.restore();
+ ctx.save();ctx.shadowBlur=22;ctx.shadowColor="#4fbcff";ctx.drawImage(sphere,0,0,w,h);ctx.restore();
  function project(p){
  const a=p.lat*rad,d=p.lon*rad-lon,c=Math.cos(a),b=Math.sin(a),q=c*Math.cos(d);
  return [cx+R*c*Math.sin(d),cy-R*(ca*b-sa*q),sa*b+ca*q];
@@ -212,14 +263,48 @@ function drawGlobe(s){
  line(before,"#61ffb8",false);line(after.concat(route.slice(s.i+2,end+1)),"#fff",true);
  }
  const pin=project(s.pos),dest=project(s.next);
+ if(showNames){
+ ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";
+ const boxes=[[0,0,w,33]];
+ if(pin[2]>0)boxes.push([pin[0]-24,pin[1]-24,pin[0]+24,pin[1]+24]);
+ function place(p,kind){
+ const [x,y,z]=project(p);
+ if(z<.14||x<0||x>w||y<0||y>h)return;
+ const country=kind==="country",highlight=kind==="focus";
+ ctx.font=country?"bold 13px Arial":highlight?"bold 14px Arial":"12px Arial";
+ const text=country?p.name.toUpperCase():highlight?title(p):p.name;
+ const half=ctx.measureText(text).width/2+5;
+ if(half*2>w-8)return;
+ const tx=Math.min(w-half-3,Math.max(half+3,x));
+ for(const offset of country?[0,-19,19]:[-14,16,-36,36]){
+ const ty=y+offset;
+ if(ty<35||ty>h-12||boxes.some(([l,t,r,b])=>tx+half>l&&tx-half<r&&ty+10>t&&ty-10<b))continue;
+ boxes.push([tx-half,ty-10,tx+half,ty+10]);
+ if(!country){
+ ctx.fillStyle=highlight?"#ffda58":"white";ctx.strokeStyle="#172436";ctx.lineWidth=1.5;
+ ctx.beginPath();ctx.arc(x,y,highlight?4:2.4,0,2*Math.PI);ctx.fill();ctx.stroke();
+ }
+ ctx.lineWidth=3.6;ctx.strokeStyle="#071529e6";ctx.strokeText(text,tx,ty);
+ ctx.fillStyle=country?"#ffe7a6":highlight?"#ffde63":"#fff";ctx.fillText(text,tx,ty);return;
+ }
+ }
+ if(target&&!follow)place(target,"focus");
+ if(s.mode==="flight")place(s.next,"focus");
+ for(const p of labels)place(p,"country");
+ for(const p of anchors)place(p,"city");
+ if(globeZoom>1.35)for(const p of route.slice(1,-1))place(p,"city");
+ ctx.restore();
+ }
+
  if(dest[2]>0&&s.mode==="flight"){ctx.fillStyle="#ffdd62";ctx.beginPath();ctx.arc(dest[0],dest[1],5,0,Math.PI*2);ctx.fill()}
  if(pin[2]>0){
  const [x,y]=pin;ctx.fillStyle="#fff";ctx.strokeStyle="#c00";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,20,0,Math.PI*2);ctx.fill();ctx.stroke();
  ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="26px Arial";ctx.fillText("🎅",x,y);
  }
- ctx.fillStyle="#fff";ctx.textAlign="left";ctx.textBaseline="top";ctx.font="bold 13px Arial";ctx.fillText(s.mode==="complete"?"Home at the North Pole":s.mode==="waiting"?"North Pole":"Next · "+s.next.name,12,12);
+ ctx.fillStyle="#061225bb";ctx.fillRect(0,0,w,32);ctx.fillStyle="#fff";ctx.textAlign="left";ctx.textBaseline="top";ctx.font="bold 13px Arial";ctx.fillText(!follow&&target?"Selected · "+title(target):s.mode==="complete"?"Home at the North Pole":s.mode==="waiting"?"North Pole":"Next · "+title(s.next),12,12);
 }
 function switchView(on){
+ if(on&&!follow&&map&&!mapFailed){const c=map.getCenter();viewLat=c.lat;viewLon=c.wrap().lng;globeZoom=Math.min(128,Math.max(1,2**(map.getZoom()-4)))}
  globe=on;
  $("globeView").setAttribute("aria-pressed",on);
  $("globeView").textContent=on?"2D map":"3D satellite";
@@ -228,7 +313,7 @@ function switchView(on){
  canvas.style.touchAction=on?"none":"auto";
  canvas.style.cursor=on?"grab":"default";
  if(on){$("map").hidden=true;$("mapNotice").hidden=true;requestGlobe()}
- else updateMapVisibility();
+ else {updateMapVisibility();if(!follow&&map&&!mapFailed)map.setView([Math.max(-85,Math.min(85,viewLat)),viewLon],Math.max(2,Math.round(Math.log2(globeZoom))+4),{animate:false})}
 }
 function loadEarth(){
  if(texture){switchView(!globe);return}
@@ -244,21 +329,46 @@ function loadEarth(){
  try{
  const tmp=document.createElement("canvas");tmp.width=photo.naturalWidth;tmp.height=photo.naturalHeight;
  const g=tmp.getContext("2d");g.drawImage(photo,0,0);texture=g.getImageData(0,0,tmp.width,tmp.height);
- button.disabled=false;setText("earthError","");follow=true;syncButtons();switchView(true);
+ button.disabled=false;setText("earthError","");syncButtons();switchView(true);
  }catch{attempt()}
  };photo.src=urls.shift();
  }
  attempt();
 }
 $("globeView").onclick=loadEarth;
-function zoomEarth(k){globeZoom=Math.max(.7,Math.min(4,globeZoom*k));requestGlobe()}
-$("earthPlus").onclick=()=>zoomEarth(1.3);
-$("earthMinus").onclick=()=>zoomEarth(1/1.3);
-canvas.addEventListener("wheel",e=>{if(globe){e.preventDefault();zoomEarth(e.deltaY<0?1.15:1/1.15)}},{passive:false});
-canvas.addEventListener("pointerdown",e=>{if(!globe)return;drag=[e.clientX,e.clientY,viewLat,viewLon];follow=false;syncButtons();canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener("pointermove",e=>{if(!drag||!globe)return;const k=135/Math.min(canvas.clientWidth,canvas.clientHeight)/globeZoom;viewLon=((drag[3]+(drag[0]-e.clientX)*k+540)%360+360)%360-180;viewLat=Math.max(-90,Math.min(90,drag[2]+(e.clientY-drag[1])*k));requestGlobe()});
-for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{drag=null;if(globe)requestGlobe()});
-
+function zoomEarth(k){
+ globeZoom=Math.max(.65,Math.min(128,globeZoom*k));requestGlobe()
+}
+$("earthPlus").onclick=()=>zoomEarth(1.45);
+$("earthMinus").onclick=()=>zoomEarth(1/1.45);
+$("names").onclick=()=>{showNames=!showNames;$("names").setAttribute("aria-pressed",showNames);requestGlobe()};
+$("street").onclick=()=>{
+ const center=[Math.max(-85,Math.min(85,viewLat)),viewLon];
+ follow=false;syncButtons();switchView(false);
+ if(map&&!mapFailed)map.setView(center,Math.max(6,Math.round(Math.log2(globeZoom))+5),{animate:false})
+};
+canvas.addEventListener("wheel",e=>{
+ if(!globe||!e.deltaY)return;
+ if((globeZoom>=128&&e.deltaY<0)||(globeZoom<=.65&&e.deltaY>0))return;
+ e.preventDefault();zoomEarth(Math.exp(-Math.max(-.38,Math.min(.38,e.deltaY*(e.deltaMode ? .05 : .0025)))));
+},{passive:false});
+const pointers=new Map();
+function resetDrag(){
+ const pts=[...pointers.values()];if(!pts.length){drag=null;requestGlobe();return}
+ const [a,b]=pts;drag=[a.x,a.y,viewLat,viewLon,b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):0,globeZoom];
+}
+canvas.addEventListener("pointerdown",e=>{
+ if(!globe)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});follow=false;syncButtons();canvas.setPointerCapture(e.pointerId);resetDrag();
+});
+canvas.addEventListener("pointermove",e=>{
+ if(!globe||!drag||!pointers.has(e.pointerId))return;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size>1){const [a,b]=[...pointers.values()];zoomEarth(drag[5]*Math.hypot(a.x-b.x,a.y-b.y)/drag[4]/globeZoom);return}
+ const k=129/Math.min(canvas.clientWidth,canvas.clientHeight)/globeZoom;
+ viewLon=((drag[3]+(drag[0]-e.clientX)*k/Math.max(.15,Math.cos(radians(drag[2])))+540)%360+360)%360-180;
+ viewLat=Math.max(-90,Math.min(90,drag[2]+(e.clientY-drag[1])*k));requestGlobe();
+});
+for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(pointers.delete(e.pointerId))resetDrag()});
 if("ResizeObserver" in window)new ResizeObserver(()=>{drawFallback(current);if(map&&!mapFailed)map.invalidateSize({pan:false})}).observe($("mapWrap"));
 function syncButtons(){$("follow").setAttribute("aria-pressed",follow);$("showRoute").setAttribute("aria-pressed",showRoute)}
 // Mercator maps stop at 85 degrees. The globe tracks the true pole.
@@ -281,7 +391,7 @@ function paths(points){
 function updateMap(s){if(globe){requestGlobe();return}if(!map||mapFailed)return;const pos=clipped(s.pos.lat===90?s.last:s.pos);marker.setLatLng(pos);if(lastMapIndex!==s.i){lastMapIndex=s.i;stopLayer.clearLayers();for(let i=Math.max(1,s.i-35);i<Math.min(route.length-1,s.i+36);i++){const p=route[i];L.circleMarker(clipped(p),{radius:3,color:i<=s.i?"#287954":"#66818e",fillOpacity:.85,weight:1}).bindTooltip(title(p)).addTo(stopLayer)}planned.setLatLngs(paths(route.slice(s.i+1)))}travelled.setLatLngs(paths([...route.slice(0,s.i+1),s.pos]));if(showRoute){planned.setLatLngs(paths([s.pos,...route.slice(s.i+1)]));if(!map.hasLayer(travelled))travelled.addTo(map);if(!map.hasLayer(planned))planned.addTo(map)}else{map.removeLayer(travelled);map.removeLayer(planned)}if(follow){programmatic=true;map.panTo(pos,{animate:false});programmatic=false}}
 function updateMapVisibility(){if(globe){$("map").hidden=true;return}const show=map&&!mapFailed;$("map").hidden=!show;$("mapNotice").hidden=!!show;$("mapNotice").textContent="Illustrated world map • detailed map unavailable";if(show){map.invalidateSize({pan:false});updateMap(current)}drawFallback(current)}
 function setupMap(){if(!window.L)return;try{$("map").hidden=false;map=L.map("map",{worldCopyJump:true,zoomControl:true,minZoom:2}).setView(clipped(current.pos),4);let errors=0,loaded=0;const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"});tiles.on("tileload",()=>loaded++);tiles.on("tileerror",()=>{if(++errors>=5&&loaded===0){mapFailed=true;updateMapVisibility()}});tiles.addTo(map);marker=L.marker(clipped(current.pos),{icon:L.divIcon({className:"santa-marker",html:'<div class="santa-pin" aria-label="Santa">🎅</div>',iconSize:[46,46],iconAnchor:[23,23]}),zIndexOffset:1000}).addTo(map).bindTooltip("Santa",{direction:"top",offset:[0,-25]});travelled=L.polyline([],{color:"#287954",weight:3}).addTo(map);planned=L.polyline([],{color:"#526d81",weight:2,dashArray:"5 7",opacity:.8}).addTo(map);stopLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{if(!programmatic){follow=false;syncButtons()}});map.on("zoomstart",()=>{if(!programmatic){follow=false;syncButtons()}});updateMapVisibility()}catch(e){mapFailed=true;updateMapVisibility()}}
-$("follow").onclick=()=>{follow=!follow;syncButtons();updateMap(current);drawFallback(current)};
+$("follow").onclick=()=>{follow=!follow;if(follow){target=null;if(focusMarker)focusMarker.remove()}syncButtons();updateMap(current);drawFallback(current)};
 $("showRoute").onclick=()=>{showRoute=!showRoute;syncButtons();updateMap(current);drawFallback(current)};
 $("worldView").onclick=()=>{follow=false;syncButtons();if(globe){globeZoom=1;viewLat=15;viewLon=current.pos.lon;requestGlobe();return}updateMapVisibility();if(map&&!mapFailed){programmatic=true;map.setView([20,0],2,{animate:false});programmatic=false}};
 render(current);setInterval(()=>render(state(Date.now())),1000);
@@ -289,4 +399,5 @@ const lib=document.createElement("script");lib.src="https://cdn.jsdelivr.net/npm
 </script>
 </body>
 </html>
+
 
