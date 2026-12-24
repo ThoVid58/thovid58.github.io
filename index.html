@@ -16427,7 +16427,12 @@ back.textContent="← Back to Home";
 back.addEventListener("click",()=>$("thovid-sidebar-home").click());
 $("category-view-controls").prepend(back);
 $("recommended-heading").before(panels);
-const panelIds=pages.filter(id=>!["live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
+const panelIds=pages.filter(id=>!["dashboard-view","live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
+const studio=$("dashboard-view");
+if(studio)document.body.append(studio);
+const studioVisible=()=>studio&&studio.style.display==="block";
+function syncStudio(){const active=studioVisible();document.body.classList.toggle("thovid-studio-active",!!active);if(active){closePanels();$("app").style.display="none";}}
+if(studio)new MutationObserver(syncStudio).observe(studio,{attributes:true,attributeFilter:["style"]});
 const views=panelIds.map($).filter(Boolean);
 const visible=node=>!!node.style.display&&node.style.display!=="none";
 function closePanels(){
@@ -16440,6 +16445,7 @@ window.thovidClosePanels=closePanels;
 const panelObserver=new MutationObserver(records=>{
 const next=records.map(r=>r.target).reverse().find(visible);
 if(next){
+if(studioVisible()){next.style.display="none";return;}
 window.scrollTo?.(0,0);next.scrollTo?.(0,0);
 $("app").style.display="block";
 for(const node of views)if(node!==next&&visible(node))node.style.display="none";
@@ -17359,6 +17365,9 @@ position:static!important;inset:auto!important;width:100%!important;max-width:10
 height:auto!important;max-height:none!important;overflow:visible!important;box-sizing:border-box;padding:10px!important;margin:0!important
 }
 
+body.thovid-studio-active #app,body.thovid-studio-active > header,body.thovid-studio-active #search-area,body.thovid-studio-active #user-area,body.thovid-studio-active #masthead-bar-contents{display:none!important}
+body.thovid-studio-active #dashboard-view{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;max-width:none!important;margin:0!important;display:block!important;overflow:auto!important;z-index:49000!important;background:#fafafa}
+body.dark-mode.thovid-studio-active #dashboard-view{background:#181818;color:#eee}
 body.feed-panel-open #user-area{display:flex!important}
 body.feed-panel-open #masthead-bar-contents{display:flex!important}
 body.feed-panel-open .home-main-column>:not(#feed-panels),
