@@ -9392,6 +9392,7 @@ return player;
 }
 
 async function openVideo(video,key,skipContentWarning=false){
+window.thovidClosePanels?.();
 if(!video||!key)return;
 
 // Capture the search context only when entering a video from another page.
@@ -11227,6 +11228,9 @@ function setMainTab(activeId){
 document.querySelectorAll("#main-navigation .main-tab").forEach(el=>el.classList.toggle("active",el.id===activeId));
 }
 function showHomeTab(){
+document.querySelectorAll(".thovid-category-link.active").forEach(link=>link.classList.remove("active"));
+window.thovidClosePanels?.();
+document.body.classList.remove("feed-search");
 document.body.classList.remove("channels-tab-active","category-page-active");
 searchRequestToken++;
 if(searchButton){searchButton.dataset.searchActive="false";searchButton.textContent="Search";searchButton.setAttribute("aria-label","Search");}
@@ -11623,7 +11627,7 @@ searchSite();
 }
 
 $("search-box").addEventListener("keydown",e=>{
-if(e.key==="Enter")searchSite()
+if(e.key==="Enter"){e.preventDefault();searchSite()}
 });
 
 let activeVideoCategory = null;
@@ -11649,6 +11653,8 @@ loadVideos();
 }
 
 async function showCategoryVideos(category){
+window.thovidClosePanels?.();
+document.body.classList.remove("feed-search");
 cleanupVideos();
 activeVideoCategory = category;
 const categoryRequest = ++categoryRequestToken;
@@ -11716,14 +11722,18 @@ const raw=$("search-box").value.trim();
 const q=raw.toLocaleLowerCase();
 const results=$("search-results");
 const mode=$("search-mode")?.value||"videos";
-if(!q){
-results.classList.toggle("video-results-grid", mode !== "channels");
-results.classList.toggle("channel-results-grid", mode === "channels");
-results.innerHTML='<p class="empty">Type something to search.</p>';
-$("search-area").style.display="block";
-$("app").style.display="block";
-return;
-}
+if(!q){showHomeTab();return;}
+window.thovidClosePanels?.();
+categoryRequestToken++;
+activeVideoCategory=null;
+document.body.classList.remove("category-page-active","channels-tab-active");
+document.body.classList.add("feed-search");
+
+
+
+
+
+
 $("search-area").style.display="block";
 $("app").style.display="block";
 $("search-back-btn").style.display="inline-block";
@@ -11851,18 +11861,9 @@ showCategoryVideos(button.dataset.videoCategory || "all");
 });
 });
 $("search-back-btn")?.addEventListener("click",()=>{
-searchRequestToken++;
-if(searchButton){searchButton.dataset.searchActive="false";searchButton.textContent="Search";searchButton.setAttribute("aria-label","Search");}
-$("search-results").innerHTML="";
-$("search-box").value="";
-$("search-back-btn").style.display="none";
-$("search-mode").value="videos";
-$("categories-panel").style.display="none";
-$("channel-directory-view").style.display="none";
-$("popular-month-section").style.display="block";
-$("recommendations").style.display="grid";
-$("recommended-heading").style.display="block";
-showRecommendedVideos();
+showHomeTab();
+thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
+
 });
 
 $("search-sort")?.addEventListener("change",()=>{if($("search-box").value.trim())searchSite()});
@@ -12298,6 +12299,8 @@ try{history.replaceState({thovidRoute:false},"","/");}catch(e){}
 });
 window.addEventListener("popstate",async()=>{
 thovidIncomingRouteHandled=false;
+if(location.pathname==="/"&&!location.search)return;
+if(window.thovidNavigationReadRoute?.())return;
 const route=thovidReadIncomingRoute();
 if(route){await thovidOpenIncomingRoute();return;}
 cleanupVideo();
@@ -12472,6 +12475,7 @@ box.placeholder=mode.value==="channels"?"Search channel names or usernames":"Sea
 showApp();
 showHomeTab();
 box.value=route.term||"";
+mode.value=route.mode==="channels"?"channels":"videos";
 return thovidOriginalSearchSite();
 }
 
@@ -15067,6 +15071,28 @@ void thovidOpenIncomingRoute();
 
 /* Public bridge for standalone page scripts outside this Firebase module. */
 window.thovidPageData={
+category:showCategoriesTab,
+resetFeedSearch(){
+if(document.body.classList.contains("category-page-active")||document.body.classList.contains("feed-search")){
+$("category-view-controls").style.display="none";
+$("recommended-heading").style.display="block";
+$("recommendations").style.display="grid";
+$("recommendations").replaceChildren();
+document.body.classList.remove("category-page-active");
+loadVideos();
+}
+searchRequestToken++;
+categoryRequestToken++;
+activeVideoCategory=null;
+document.body.classList.remove("feed-search","category-page-active","channels-tab-active");
+$("search-box").value="";
+$("search-results").replaceChildren();
+$("search-back-btn").style.display="none";
+$("search-btn").dataset.searchActive="false";
+$("search-btn").textContent="Search";
+$("search-btn").setAttribute("aria-label","Search");
+$("search-btn").title="Search";
+},
 get:async path=>get(ref(db,path)),
 set:async(path,value)=>set(ref(db,path),value),
 currentUser:()=>currentUser,
@@ -15939,21 +15965,63 @@ document.querySelectorAll(".thovid-standalone-page").forEach(n=>n.style.display=
 }
 function setUrl(path,replace=false){try{history[replace?"replaceState":"pushState"]({thovidRoute:true,type:"navigation",path},"",path)}catch(e){console.warn("ThoVid navigation URL:",e)}}
 function active(id){document.querySelectorAll("#thovid-left-sidebar .thovid-sidebar-link").forEach(b=>{b.removeAttribute("aria-current")});$(id)?.setAttribute("aria-current","page")}
-function mountSidebar(page){
-const inner=page?.querySelector(".thovid-navigation-inner");if(!inner||inner.querySelector(".thovid-navigation-layout"))return;
-const source=$("thovid-left-sidebar");if(!source)return;
-const layout=document.createElement("div");layout.className="thovid-navigation-layout";
-const slot=document.createElement("div"),content=document.createElement("div");slot.className="thovid-navigation-sidebar-slot";content.className="thovid-navigation-content";
-const clone=source.cloneNode(true);clone.removeAttribute("id");clone.classList.add("thovid-navigation-sidebar");
-clone.querySelectorAll("[id]").forEach(node=>{node.dataset.thovidTarget=node.id;node.removeAttribute("id")});
-clone.querySelectorAll("button[data-thovid-target]").forEach(button=>button.addEventListener("click",()=>{
-const target=button.dataset.thovidTarget;
-if(target==="thovid-sidebar-menu-toggle"){const collapsed=clone.classList.toggle("sidebar-collapsed");button.setAttribute("aria-expanded",String(!collapsed));return}
-$(target)?.click();
-}));
-slot.append(clone);while(inner.firstChild)content.append(inner.firstChild);layout.append(slot,content);inner.append(layout);
+// Keep one sidebar and reuse the existing views and their event handlers.
+const panels=document.createElement("div");
+panels.id="feed-panels";
+const back=document.createElement("button");
+back.type="button";
+back.textContent="← Back to Home";
+back.addEventListener("click",()=>$("thovid-sidebar-home").click());
+$("category-view-controls").prepend(back);
+$("recommended-heading").before(panels);
+const panelIds=pages.filter(id=>!["live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
+const views=panelIds.map($).filter(Boolean);
+const visible=node=>!!node.style.display&&node.style.display!=="none";
+function closePanels(){
+restoreLive();
+restoreNotifications();
+for(const node of views)if(visible(node))node.style.display="none";
+document.body.classList.remove("feed-panel-open");
 }
-function showPage(id,path,buttonId,replace=false){hideAll();const n=$(id);if(n){n.style.display="block";mountSidebar(n)}setUrl(path,replace);active(buttonId);return n}
+window.thovidClosePanels=closePanels;
+const panelObserver=new MutationObserver(records=>{
+const next=records.map(r=>r.target).reverse().find(visible);
+if(next){
+$("app").style.display="block";
+for(const node of views)if(node!==next&&visible(node))node.style.display="none";
+window.thovidPageData?.resetFeedSearch();
+if(next.id!=="thovid-live-page")restoreLive();
+if(next.id!=="thovid-notifications-page")restoreNotifications();
+}
+document.body.classList.toggle("feed-panel-open",views.some(visible));
+});
+for(const node of views){
+panels.append(node);
+panelObserver.observe(node,{attributes:true,attributeFilter:["style"]});
+}
+const box=$("search-box");
+box.addEventListener("input",()=>{
+document.body.classList.toggle("feed-search",!!box.value.trim()||$("search-btn").dataset.searchActive==="true");
+});
+$("search-back-btn").textContent="← Back to Home";
+$("thovid-left-sidebar").addEventListener("click",event=>{
+const link=event.target.closest(".thovid-category-link");
+if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+event.preventDefault();
+closePanels();
+window.thovidPageData?.resetFeedSearch();
+setUrl(link.pathname);
+window.thovidPageData?.category(link.dataset.videoCategory);
+});
+window.addEventListener("popstate",()=>{
+closePanels();
+if(location.pathname==="/"&&!location.search){
+active("thovid-sidebar-home");
+window.thovidPageData?.goHome();
+}
+},{capture:true});
+
+function showPage(id,path,buttonId,replace=false){hideAll();const n=$(id);if(n){n.style.display="block"}setUrl(path,replace);active(buttonId);return n}
 function restoreLive(){if(liveNode&&liveHomeParent){liveHomeParent.insertBefore(liveNode,liveHomeNext);liveHomeParent=null;liveHomeNext=null}}
 function restoreNotifications(){if(notificationsNode&&notificationsParent){notificationsParent.insertBefore(notificationsNode,notificationsNext);notificationsNode.style.display="none";notificationsParent=null;notificationsNext=null}}
 function openLive(push=true){
@@ -15998,7 +16066,7 @@ rows.forEach(([id,v])=>{const row=document.createElement("div");row.className="t
 }
 function openLiked(push=true){restoreLive();restoreNotifications();showPage("thovid-liked-page","/likedvideos","thovid-sidebar-liked",!push);void renderVideoList("thovid-liked-list","liked")}
 function openWatchLater(push=true){restoreLive();restoreNotifications();showPage("thovid-watchlater-page","/watchlater","thovid-sidebar-watchlater",!push);void renderVideoList("thovid-watchlater-list","later")}
-function openTrending(push=true){restoreLive();restoreNotifications();mountSidebar($("trendly-view"));if(push)setUrl("/trending");active("thovid-sidebar-trending");$("trendly-open")?.click();if(!push)setUrl("/trending",true)}
+function openTrending(push=true){restoreLive();restoreNotifications();if(push)setUrl("/trending");active("thovid-sidebar-trending");$("trendly-open")?.click();if(!push)setUrl("/trending",true)}
 function openExisting(type,push=true){
 restoreLive();restoreNotifications();
 const actions={subscriptions:()=>window.thovidOpenSubscriptions?.(false),watchhistory:()=>window.thovidOpenHistory?.(false),explore:()=>window.thovidOpenExplore?.("all"),forums:()=>$("nav-forums")?.click(),premium:()=>$("premium-link")?.click(),games:()=>$("games-link")?.click(),settings:()=>$("settings-shortcut")?.click(),playlists:()=>$("playlist-menu-btn")?.click(),whatsnew:()=>$("nav-whats-new")?.click()};
@@ -16028,7 +16096,7 @@ window.thovidReadIncomingRoute=function(){return readRoute()||baseRead.apply(thi
 const baseOpen=window.thovidOpenIncomingRoute;
 if(typeof baseOpen==="function")window.thovidOpenIncomingRoute=async function(){const r=readRoute();if(r){openRoute(r,true);return}return baseOpen.apply(this,arguments)};
 }
-window.addEventListener("popstate",()=>{const r=readRoute();if(r)openRoute(r,true);else{restoreLive();restoreNotifications();}});
+window.addEventListener("popstate",()=>{const r=readRoute();if(r)openRoute(r,true)});
 // Replace legacy sidebar controls before binding the new route actions, so an old click handler cannot open a second page.
 ["thovid-sidebar-home","thovid-sidebar-explore","thovid-sidebar-subscriptions","thovid-sidebar-history","thovid-sidebar-community","thovid-sidebar-games","thovid-sidebar-my-channel","thovid-sidebar-studio","thovid-sidebar-premium","thovid-sidebar-playlists","thovid-sidebar-settings"].forEach(id=>{const old=$(id);if(old){const fresh=old.cloneNode(true);old.replaceWith(fresh)}});
 $("thovid-sidebar-my-channel")?.addEventListener("click",()=> $("my-channel-btn")?.click());
@@ -16044,7 +16112,7 @@ $("thovid-sidebar-notifications")?.addEventListener("click",()=>openNotification
 $("thovid-sidebar-liked")?.addEventListener("click",()=>openLiked(true));
 $("thovid-sidebar-watchlater")?.addEventListener("click",()=>openWatchLater(true));
 $("thovid-sidebar-trending")?.addEventListener("click",()=>openTrending(true));
-$("thovid-sidebar-home")?.addEventListener("click",()=>{restoreLive();restoreNotifications();setUrl("/",false);document.querySelectorAll(".thovid-navigation-page,.thovid-standalone-page").forEach(n=>n.style.display="none");if(window.thovidPageData?.goHome)window.thovidPageData.goHome();else $("nav-home")?.click();active("thovid-sidebar-home")});
+$("thovid-sidebar-home")?.addEventListener("click",()=>{closePanels();setUrl("/",false);document.querySelectorAll(".thovid-navigation-page,.thovid-standalone-page").forEach(n=>n.style.display="none");if(window.thovidPageData?.goHome)window.thovidPageData.goHome();else $("nav-home")?.click();active("thovid-sidebar-home")});
 $("thovid-sidebar-explore")?.addEventListener("click",()=>openExisting("explore",true));
 $("thovid-sidebar-subscriptions")?.addEventListener("click",()=>openExisting("subscriptions",true));
 $("thovid-sidebar-history")?.addEventListener("click",()=>openExisting("watchhistory",true));
@@ -16817,41 +16885,22 @@ body { width:100% !important; max-width:100% !important; margin:0 !important; }
 </style>
 
 
-<script id="thovid-search-recommendations-visibility">
-/* Hide homepage recommendations during an active search; restore them when search is cleared. */
-(function(){
-const box=document.getElementById("search-box");
-const heading=document.getElementById("recommended-heading");
-const recommendations=document.getElementById("recommendations");
-const searchButton=document.getElementById("search-btn");
-if(!box||!heading||!recommendations)return;
-
-function syncRecommendationVisibility(){
-if(document.body.classList.contains("category-page-active"))return;
-const searching=box.value.trim().length>0 ||
-searchButton?.dataset.searchActive==="true";
-if(searching){
-heading.style.display="none";
-recommendations.style.display="none";
-}else if(searchButton?.dataset.searchActive!=="true"){
-heading.style.display="block";
-recommendations.style.display="grid";
-}
+<style>
+#feed-panels:empty{display:none}
+#app #feed-panels>section,#app #feed-panels>div{
+position:static!important;inset:auto!important;width:100%!important;max-width:100%!important;
+height:auto!important;max-height:none!important;overflow:visible!important;box-sizing:border-box;padding:10px!important;margin:0!important
 }
 
-box.addEventListener("input",syncRecommendationVisibility);
-box.addEventListener("search",syncRecommendationVisibility);
-searchButton?.addEventListener("click",()=>{
-requestAnimationFrame(syncRecommendationVisibility);
-});
-document.getElementById("search-back-btn")?.addEventListener("click",()=>{
-requestAnimationFrame(()=>{
-heading.style.display="block";
-recommendations.style.display="grid";
-});
-});
-syncRecommendationVisibility();
-})();
-</script>
+body.feed-panel-open #user-area{display:flex!important}
+body.feed-panel-open #masthead-bar-contents{display:flex!important}
+body.feed-panel-open .home-main-column>:not(#feed-panels),
+body.feed-search #recommended-heading,body.feed-search #recommendations,
+body.feed-search #popular-music-section,body.feed-search #thovid-continue-watching,
+body.category-page-active #recommended-heading,
+body.category-page-active #popular-music-section,body.category-page-active #thovid-continue-watching{display:none!important}
+body.feed-search #search-back-btn{display:inline-block!important;margin-bottom:10px}
+</style>
+
 </body>
 </html>
