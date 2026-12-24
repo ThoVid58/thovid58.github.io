@@ -103,7 +103,7 @@ allowfullscreen
 
 
 </template><script src="/layout.js"></script>
-<script type="module" src="/thovid.js"></script>
+<script type="module" src="/thovid.js?v=161"></script>
 
 <footer id="site-footer"><hr style="margin:8px 0 5px 0">
 <p><a href="https://sites.google.com/view/thovid/volunteers" style="text-decoration:none;color:blue">ThoVid Volunteer application program</a></p>
@@ -345,7 +345,7 @@ back.textContent="← Back to Home";
 back.addEventListener("click",()=>$("thovid-sidebar-home").click());
 $("category-view-controls").prepend(back);
 $("recommended-heading").before(panels);
-const panelIds=pages.filter(id=>!["dashboard-view","channel-view","settings-view","live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
+const panelIds=pages.filter(id=>!["dashboard-view","channel-view","settings-view","live-stream-view","video-view","mod-view","ban-view","game-player-view","games-view"].includes(id));
 const studio=$("dashboard-view");
 if(studio)document.body.append(studio);
 const channelPage=$("channel-view");if(channelPage)document.body.insertBefore(channelPage,studio||null);

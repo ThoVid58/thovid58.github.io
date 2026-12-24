@@ -787,7 +787,7 @@ if(currentUser&&currentUser.uid===tvCommentOwner)buttons.append(tvButton(c.creat
 function tvChannelTools(id,c,keys,videos,host){
 document.getElementById("tv-channel-tools")?.remove();
 const pane=tvNode("section");pane.id="tv-channel-tools";
-$("channel-block-btn")?.remove();
+document.getElementById("channel-block-btn")?.remove();
 if(keys.length){
 const search=tvNode("input");search.type="search";search.placeholder="Search this channel";
 search.setAttribute("aria-label","Search videos on this channel");
@@ -1093,7 +1093,7 @@ return false;
 }
 }
 
-async function thovidSafeChannelLabel(value, fallback = "ThoVid channel") {
+function thovidSafeChannelLabel(value, fallback = "ThoVid channel") {
 const label = String(value || "").trim();
 return label && !label.includes("@") ? label : fallback;
 }
@@ -1635,8 +1635,8 @@ currentCommentsUnsubscribe=null
 }
 
 function cleanupChannel(){
-$("tv-channel-tools")?.remove();
-$("channel-block-btn")?.remove();
+document.getElementById("tv-channel-tools")?.remove();
+document.getElementById("channel-block-btn")?.remove();
 if(communityPostsUnsubscribe){
 communityPostsUnsubscribe();
 communityPostsUnsubscribe=null;
