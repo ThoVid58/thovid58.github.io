@@ -689,7 +689,7 @@ if(form.tvResume){
 const prior=tvRead(form.tvResume,null)
 if(prior?.server===server&&prior.id===id){
 const check=await fetch(server+"/upload/offset?id="+encodeURIComponent(id)+"&size="+file.size,{headers:{Authorization:"Bearer "+await currentUser.getIdToken()},signal:AbortSignal.timeout(12000)})
-if(check.ok)offset=(await check.json()).offset
+if(check.ok&&check.headers.get("content-type")?.includes("application/json"))offset=(await check.json()).offset
 }
 tvSave(form.tvResume,{id,server})
 }
@@ -6787,7 +6787,16 @@ if((!premium||tickets[new URL(server).origin])&&(await tvProbe(server))?.live240
 throw Error("Unavailable");
 })).catch(()=>null),thovidSleep(2200).then(()=>null)]);
 }
-function createPlayer(video,premiumStreamTickets={},lowHost=null) {
+async function tvPlaybackHost(video,tickets){
+ if(!video.driveFileId)return null
+ const ready=UPLOAD_SERVERS.filter(host=>!video.premiumOnly||tickets[host]).map(async host=>{
+ const health=await tvProbe(host)
+ if(!health||health.googleDriveConfigured===false)throw Error("Unavailable")
+ return host
+ })
+ return Promise.race([Promise.any(ready).catch(()=>null),thovidSleep(1800).then(()=>null)])
+}
+function createPlayer(video,premiumStreamTickets={},lowHost=null,readyHost=null) {
 const fileId = String(video?.driveFileId || "").trim();
 
 const player = document.createElement("video");
@@ -6829,6 +6838,7 @@ if(lowHost){
 addCandidate("Data Saver",lowHost+"/stream-low/"+encodeURIComponent(fileId));
 player.preload="none";
 }
+if(readyHost)addCandidate("Available server",readyHost+"/stream/"+encodeURIComponent(fileId));
 if(video.premiumOnly===true){
 // Premium playback tries every configured host, but each host receives
 // its own signed ticket. Never send one server's ticket to another host.
@@ -7356,7 +7366,9 @@ try{resume=JSON.parse(localStorage.getItem("thovid_continue_"+(currentUser?.uid|
 if(!resume)lowHost=await findLowHost(premiumStreamTickets,video.premiumOnly);
 if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return;
 }
-const player=createPlayer(video,premiumStreamTickets,lowHost);
+const readyHost=await tvPlaybackHost(video,premiumStreamTickets)
+if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return
+const player=createPlayer(video,premiumStreamTickets,lowHost,readyHost);
 let videoAdsAllowed=!currentUser&& !isPremium;
 if(currentUser){
 // Never delay ordinary video playback for a sleeping Premium API host.
@@ -13463,7 +13475,7 @@ async function tvDiscovery(rows,channels,host,gen,shelf){
  const a=tvNode("a",b.name)
  a.href="/channel="+encodeURIComponent(b.id)
  a.className="creator-link"
- a.append(tvNode("small",b.fans+" followers · "+b.views+" views"))
+ a.append(tvNode("small",b.fans+(b.fans===1?" follower · ":" followers · ")+b.views+" views"))
  grid.append(a)
  }
  section.append(tvNode("h2",label),grid);host.append(section)
