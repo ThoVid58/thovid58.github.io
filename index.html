@@ -10096,11 +10096,7 @@ playerWrap.appendChild(player);
 $("video-content").appendChild(playerWrap);
 $("video-content").append(loadError);
 loadError.append(tvButton("Retry playback",()=>openVideo(video,key,true)));
-if(player.tvLow){
-const quality=tvButton("",()=>player.tvLow()?player.tvOriginal():player.tvStartLow());
-const label=()=>quality.textContent=player.tvLow()?"240p · Switch to original":"Original · Try 240p from start";
-label();player.addEventListener("qualitychange",label);playerWrap.after(quality);
-}
+
 tvEndScreen(player,video,key);tvCommentOwner=video.ownerId||"";
 
 // Use the browser's built-in video controls. These provide the native
