@@ -9619,19 +9619,26 @@ tryNextServer();
 }, 10000);
 }
 
+let lastRetryIndex=-1,lastRetryTime=0;
 function tryNextServer(restart=false) {
 if (switching || failed) return;
 
 clearTimers();
 
-if (currentServerIndex >= serverOrder.length - 1) {
+const oldTime=restart?0:player.currentTime||player.tvPosition||0;
+// Retry the working range source once. This also handles a single healthy host.
+const retry=!restart&&hasDecodedFrame&&oldTime>0&&!player.tvLow()&&
+(currentServerIndex!==lastRetryIndex||oldTime>=lastRetryTime+60);
+if(retry){
+lastRetryIndex=currentServerIndex;
+lastRetryTime=oldTime;
+}else if(currentServerIndex>=serverOrder.length-1){
 showFailure();
 return;
 }
-const oldTime=restart?0:player.currentTime||player.tvPosition||0;
 const wasPlaying=restart||!player.paused||player.tvPlaying===true;player.tvPlaying=wasPlaying;player.tvPosition=oldTime;
 
-const nextServerIndex = currentServerIndex + 1;
+const nextServerIndex = retry ? currentServerIndex : currentServerIndex + 1;
 const nextServer = serverOrder[nextServerIndex];
 
 switching = true;
@@ -9645,7 +9652,7 @@ player.preload="metadata";
 player.dispatchEvent(new Event("qualitychange"));
 
 console.warn(
-"ThoVid: trying backup server:",
+retry?"ThoVid: reconnecting to stream":"ThoVid: trying backup server",
 nextServer.name,
 );
 
@@ -9680,8 +9687,8 @@ error
 }
 
 switching = false;
-
-checkVideoFrames();
+lastMove=Date.now();
+if(wasPlaying)checkVideoFrames();
 
 if (wasPlaying) {
 player.play().catch(error => {
@@ -9811,7 +9818,7 @@ player.addEventListener("play",()=>{lastMove=Date.now();player.tvPlaying=true});
 player.src=makeUrl(serverOrder[0]);
 player.addEventListener("timeupdate",()=>{if(!switching&&player.currentTime>0)player.tvPosition=player.currentTime});
 player.addEventListener("playing",()=>player.tvPlaying=true);
-player.addEventListener("pause",()=>{if(!switching&&!player.error)player.tvPlaying=false});
+player.addEventListener("pause",()=>{if(!switching&&!player.error){player.tvPlaying=false;clearTimers()}});
 player.tvDispose=()=>{failed=true;switchVersion++;clearTimers();clearInterval(watchdog)};
 
 return player;
@@ -10076,7 +10083,7 @@ $("video-content").append(loadError);
 loadError.append(tvButton("Retry playback",()=>openVideo(video,key,true)));
 if(player.tvLow){
 const quality=tvButton("",()=>player.tvLow()?player.tvOriginal():player.tvStartLow());
-const label=()=>quality.textContent=player.tvLow()?"240p · Switch to original":"Original · Restart in 240p";
+const label=()=>quality.textContent=player.tvLow()?"240p · Switch to original":"Original · Try 240p from start";
 label();player.addEventListener("qualitychange",label);playerWrap.after(quality);
 }
 tvEndScreen(player,video,key);tvCommentOwner=video.ownerId||"";
