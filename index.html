@@ -10621,7 +10621,14 @@ btn.click()
 });
 
 const file=tvNode("input");file.type="file";file.id="tv-file";file.accept="image/jpeg,image/webp,image/png,image/gif";file.title="Attach an image or GIF (up to 3 MB, first 8 seconds)";
-input.placeholder="Comment or mention @username";area.append(input,file,btn);
+input.placeholder="Comment or mention @username";
+const attachmentRow=tvNode("div");attachmentRow.className="tv-comment-attachment";
+const choose=tvNode("button","Upload image or GIF");choose.type="button";choose.onclick=()=>file.click();
+const filename=tvNode("span","No file chosen");filename.setAttribute("aria-live","polite");
+file.className="tv-comment-file-native";file.tabIndex=-1;file.setAttribute("aria-label","Choose comment attachment");
+file.addEventListener("change",()=>{filename.textContent=file.files?.[0]?.name||"No file chosen";});
+const clear=tvNode("button","Remove");clear.type="button";clear.onclick=()=>{file.value="";filename.textContent="No file chosen";};
+attachmentRow.append(file,choose,filename,clear);area.append(input,attachmentRow,btn);
 }
 
 function loadComments(videoId,limit=30){
@@ -11066,7 +11073,7 @@ uid: currentUser.uid,
 email: currentUser.email || "",
 createdAt: Date.now()
 });
-if(attachmentInput)attachmentInput.value="";tvMentions(text,{videoId}).catch(console.warn);
+if(attachmentInput)(attachmentInput.value="",attachmentInput.dispatchEvent(new Event("change")));tvMentions(text,{videoId}).catch(console.warn);
 
 // Notify the owner of the video that received the comment.
 try {
@@ -17393,7 +17400,10 @@ body:is(.feed-search,.category-page-active,.channels-tab-active) #tv-shelves{dis
 .tv-attachment{display:block;max-width:min(100%,320px);max-height:260px;margin:7px 0}
 #comment-input-area,.studio-video-item{flex-wrap:wrap}
 #comment-input{flex-basis:65%}
-#tv-file{max-width:210px}
+#tv-file.tv-comment-file-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.tv-comment-attachment{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;min-width:0;flex:1 1 100%}
+.tv-comment-attachment span{min-width:0;overflow-wrap:anywhere;flex:1 1 120px}
+.tv-comment-attachment button{white-space:normal;max-width:100%;flex-shrink:0}
 .tv-poll button{display:block;text-align:left;width:96%}
 #feed-panels :is(input,textarea,select),.studio-video-info select{max-width:100%}
 #thovid-left-sidebar [aria-current="page"]{border-left:3px solid #2365ae!important;font-weight:bold}
