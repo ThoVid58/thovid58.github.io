@@ -1578,6 +1578,13 @@ body.blue-mode .thovid-premium-categories>.settings-group{background:#1268b8!imp
 #studio-video-list .studio-video-info,#studio-overview-videos .studio-video-info{min-width:0}
 #studio-video-list button,#studio-overview-videos button{margin:4px 6px 0 0}
 </style>
+<style>
+#dashboard-view .studio-page[style*="display:none"],#dashboard-view .studio-page[style*="display: none"],#dashboard-view [hidden]{display:none!important}
+#dashboard-view .studio-inner{min-width:0;box-sizing:border-box}
+#clip-range .studio-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));align-items:center}
+#clip-range label{display:flex;flex-direction:column;gap:5px;min-width:0}
+#clip-range input,#clip-range select{max-width:100%;box-sizing:border-box}
+</style>
 </head>
 <body>
 
@@ -2439,13 +2446,20 @@ Warnings do not ban or remove a video.
 <input type="file" id="clip-file" accept="video/*" aria-label="Choose video">
 <video id="clip-player" playsinline controls hidden></video>
 <fieldset id="clip-range" disabled>
-<legend>Trim in seconds</legend>
+<legend>Editing tools</legend>
 <div class="studio-controls">
 <label>Start <input id="clip-start" type="number" min="0" step="0.01" value="0"></label>
 <button id="clip-in" type="button">Set start here</button>
 <label>End <input id="clip-end" type="number" min="0" step="0.01" value="0"></label>
 <button id="clip-out" type="button">Set end here</button>
-<label><input id="clip-silent" type="checkbox"> Remove audio</label>
+<label><input id="clip-silent" type="checkbox"> Remove original audio</label>
+<label>Background music <input id="clip-music" type="file" accept="audio/*"></label>
+<label>Original volume <input id="clip-volume" type="range" min="0" max="1" step=".05" value="1"></label>
+<label>Music volume <input id="clip-mix" type="range" min="0" max="1" step=".05" value=".35"></label>
+<label>Speed <select id="clip-speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+<label>Brightness <input id="clip-bright" type="range" min=".4" max="1.6" step=".05" value="1"></label>
+<label>Contrast <input id="clip-contrast" type="range" min=".5" max="1.5" step=".05" value="1"></label>
+<label>Color <input id="clip-color" type="range" min="0" max="2" step=".05" value="1"></label>
 <button type="button" id="clip-frame">Save frame as thumbnail</button>
 <button id="clip-reset" type="button">Reset</button>
 </div>
@@ -13613,10 +13627,18 @@ document.getElementById("thovid-ad-admin-search")?.addEventListener("input",()=>
 function setupClipEditor(){
 const el=name=>$("clip-"+name);
 const player=el("player"),file=el("file"),start=el("start"),end=el("end"),download=el("download");
-const capture=player.captureStream||player.mozCaptureStream;
+const capture=HTMLCanvasElement.prototype.captureStream;
 const format=window.MediaRecorder?.isTypeSupported&&capture&&["video/webm;codecs=vp8,opus","video/webm","video/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
 el("save").textContent=format?.startsWith("video/mp4")?"Export MP4":"Export WebM";
-let source="",result="",job=null;
+let source="",result="",job=null,musicUrl="",audioContext,originalGain,musicGain,mixDestination;
+const music=new Audio();music.loop=true;
+const filter=()=> "brightness("+el("bright").value+") contrast("+el("contrast").value+") saturate("+el("color").value+")";
+function applyEffects(){player.style.filter=filter();player.playbackRate=Number(el("speed").value);if(originalGain)originalGain.gain.value=el("silent").checked?0:Number(el("volume").value);if(musicGain)musicGain.gain.value=Number(el("mix").value);}
+async function prepareAudio(){
+if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();mixDestination=audioContext.createMediaStreamDestination();originalGain=audioContext.createGain();musicGain=audioContext.createGain();audioContext.createMediaElementSource(player).connect(originalGain);audioContext.createMediaElementSource(music).connect(musicGain);for(const gain of [originalGain,musicGain]){gain.connect(mixDestination);gain.connect(audioContext.destination);}}
+await audioContext.resume();applyEffects();
+}
+el("music").onchange=()=>{music.pause();if(musicUrl)URL.revokeObjectURL(musicUrl);musicUrl="";music.removeAttribute("src");const selected=el("music").files[0];if(selected)music.src=musicUrl=URL.createObjectURL(selected);validate();};
 const report=text=>el("status").textContent=text;
 function clearResult(){
 if(result)URL.revokeObjectURL(result);
@@ -13635,7 +13657,7 @@ return valid;
 function reset(){
 start.value=0;
 end.value=player.duration;
-el("silent").checked=player.muted=false;
+el("silent").checked=player.muted=false;for(const id of ["volume","speed","bright","contrast","color"])el(id).value=1;el("mix").value=.35;applyEffects();
 player.currentTime=0;
 validate();
 }
@@ -13643,6 +13665,7 @@ function finish(task,message){
 if(job!==task)return;
 job=null;
 clearInterval(task.timer);
+cancelAnimationFrame(task.frame);music.pause();
 player.pause();
 player.controls=true;
 file.disabled=el("range").disabled=false;
@@ -13663,7 +13686,7 @@ if(source)URL.revokeObjectURL(source);
 source="";
 player.removeAttribute("src");
 player.load();
-if(clearInput)file.value="";
+if(clearInput){file.value="";music.pause();music.removeAttribute("src");if(musicUrl)URL.revokeObjectURL(musicUrl);musicUrl="";el("music").value="";}
 player.hidden=el("range").disabled=el("preview").disabled=el("save").disabled=true;
 report("Choose a video to begin.");
 }
@@ -13688,7 +13711,7 @@ report("Could not play this video. Choose a different file.");
 };
 el("in").onclick=()=>{start.value=player.currentTime.toFixed(2);validate()};
 el("out").onclick=()=>{end.value=Math.min(player.duration,Number(player.currentTime.toFixed(2)));validate()};
-el("range").oninput=()=>{player.muted=el("silent").checked;validate()};
+el("range").oninput=()=>{applyEffects();validate()};
 el("reset").onclick=reset;
 el("stop").onclick=cancel;
 async function run(exporting){
@@ -13698,10 +13721,11 @@ const task=job={};
 file.disabled=el("range").disabled=el("preview").disabled=el("save").disabled=true;
 el("stop").hidden=false;
 player.controls=false;
-player.playbackRate=1;
-player.muted=el("silent").checked;
+player.muted=false;
+applyEffects();
 report(exporting?"Exporting…":"Previewing…");
 try{
+await prepareAudio();if(job!==task)return;
 player.currentTime=+start.value;
 if(player.seeking)await new Promise((resolve,reject)=>{
 const done=()=>{clearTimeout(timer);resolve()};
@@ -13710,8 +13734,11 @@ player.addEventListener("seeked",done,{once:true});
 });
 if(job!==task)return;
 if(exporting){
-const stream=task.stream=capture.call(player);
-if(player.muted)stream.getAudioTracks().forEach(track=>{stream.removeTrack(track);track.stop()});
+const canvas=document.createElement("canvas");canvas.width=player.videoWidth;canvas.height=player.videoHeight;
+const ctx=canvas.getContext("2d");
+const draw=()=>{if(job!==task)return;ctx.filter=filter();ctx.drawImage(player,0,0,canvas.width,canvas.height);task.frame=requestAnimationFrame(draw);};draw();
+const stream=task.stream=capture.call(canvas,30);
+for(const track of mixDestination.stream.getAudioTracks())stream.addTrack(track.clone());
 if(!stream.getVideoTracks().length)throw Error("No video track available.");
 const recorder=task.recorder=new MediaRecorder(stream,{mimeType:format});
 const chunks=[];
@@ -13727,6 +13754,7 @@ download.hidden=false;
 };
 recorder.start(1000);
 }
+if(musicUrl){music.currentTime=0;await music.play();}if(job!==task){music.pause();return;}
 await player.play();
 if(job!==task)return;
 task.timer=setInterval(()=>{
