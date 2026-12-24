@@ -2006,7 +2006,7 @@ Close
 <section id="settings-view">
 <button id="settings-back">Back</button>
 <section class="settings-group"><h3>Playback and privacy</h3>
-<label><input id="tv-saver" type="checkbox"> Data Saver · smaller images and lower bitrate when available</label><br>
+<label><input id="tv-saver" type="checkbox"> Data Saver · smaller images and on-demand 240p for new plays when available. Resuming or seeking uses original quality.</label><br>
 <label><input id="tv-pause" type="checkbox"> Pause watch history and resume points on this device</label><br>
 <label><input id="tv-mentions" type="checkbox"> Show mention notifications</label><br>
 <label>Automatically clear history after <select id="tv-expiry"><option value="0">Never</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label></section>
@@ -2128,6 +2128,7 @@ style="display:none;margin:6px 0 0 0"
 </div>
 </div>
 <button id="like-channel" style="display:none">Like Channel</button>
+<button id="report-channel-btn">Report channel</button>
 
 <div class="channel-tabs" style="display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid #ddd;margin:14px 0 10px;padding-bottom:8px">
 <button type="button" class="channel-tab active" data-channel-tab="videos">Videos</button>
@@ -2165,6 +2166,16 @@ style="display:none;margin:6px 0 0 0"
 
 <section id="mod-view">
 <h2>Moderation</h2>
+<button id="back-moderation">← Back to ThoVid</button>
+<div id="report-preview" hidden></div>
+<div id="moderation-grid">
+<section class="mod-reports"><h3>Reports</h3>
+<p>Choose a list, filter by category or status, then open an item to review it. Dismissing a report leaves the content in place.</p>
+<div id="report-tabs"></div>
+<label>Category <select id="report-category"><option value="">All categories</option></select></label>
+<label>Status <select id="report-status"><option value="">All statuses</option><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="dismissed">Dismissed</option></select></label>
+<button id="refresh-reports">Refresh</button>
+<div id="video-reports" aria-live="polite"></div></section>
 <div id="admin-moderator-area" style="display:none">
 <h3>Add Moderator</h3>
 <input id="moderator-email" type="email" placeholder="User email" style="width:70%">
@@ -2173,7 +2184,7 @@ style="display:none;margin:6px 0 0 0"
 <div id="moderator-list"></div><hr>
 </div>
 
-<h3>Ban Content</h3>
+<section><h3>Ban Content</h3><p>Restrict a video or choose a channel suspension period.</p>
 <select id="ban-type">
 <option value="video">Video</option>
 <option value="channel">Channel</option>
@@ -2194,6 +2205,7 @@ style="display:none;margin:6px 0 0 0"
 </div>
 
 <button id="ban-content-btn" class="site-box-danger">Ban</button><hr>
+</section>
 
 <section id="terminated-accounts-section" style="border:1px solid #ddd;padding:12px;margin:12px 0;background:#fff">
 <h3>Terminated Accounts</h3>
@@ -2204,12 +2216,13 @@ style="display:none;margin:6px 0 0 0"
 <p style="font-size:12px;color:#777">This removes ThoVid Realtime Database records. Firebase Authentication users cannot be deleted by browser code; delete those separately in Firebase Console or through a secured Admin SDK backend.</p>
 </section><hr>
 
-<h3>Unban Channel</h3>
+<section><h3>Unban Channel</h3><p>Restore access for a suspended channel.</p>
 <select id="unban-target" style="width:100%">
 <option value="">Select banned content</option>
 </select><br>
 <button id="unban-content-btn">Unban Channel</button><hr>
-<h3>Content Warnings</h3>
+</section>
+<section><h3>Content Warnings</h3><p>Choose warnings to show before playback.</p>
 
 <select id="warning-target" style="width:100%">
 <option value="">Select video</option>
@@ -2235,11 +2248,13 @@ Warnings do not ban or remove a video.
 </div>
 
 <hr>
+</section>
 
-<h3>Search Moderation</h3>
+<section><h3>Search Moderation</h3><p>Find a video or channel to review.</p>
 <input id="moderation-search" placeholder="Search videos or channels" style="width:100%">
 <button id="moderation-search-btn">Search</button>
 <div id="moderation-search-results"></div><hr>
+</section>
 
 <section id="ai-moderation-monitor" class="ai-moderation-panel" aria-label="Automatic AI moderation status">
 <h3>Automatic AI Moderation</h3>
@@ -2260,13 +2275,8 @@ Warnings do not ban or remove a video.
 <h4>Flagged Videos Only</h4>
 <div id="ai-moderation-progress">Loading flags…</div>
 </section>
-<h3>Video Reports</h3>
-
-<div id="video-reports">
-<p class="empty">Loading reports...</p>
 </div>
 
-<button id="back-moderation">Back</button>
 </section>
 
 <section id="ban-view">
@@ -2822,7 +2832,7 @@ return { server, ok: false, reason: error.name === "AbortError" ? "timed out" : 
 // Probes all candidates at once but still respects priority order: the highest
 // priority usable server wins, and lower ones are only taken if the better ones
 // have not answered within a few seconds of the first usable reply.
-function thovidPickUploadServer(candidates, uploadId, fileSize, wants240=false) {
+function thovidPickUploadServer(candidates, uploadId, fileSize) {
 return new Promise(resolve => {
 if (!candidates.length) return resolve({ picked: null, sawBusy: false });
 const results = new Array(candidates.length).fill(null);
@@ -2832,7 +2842,7 @@ const finish = () => {
 if (decided) return;
 decided = true;
 clearTimeout(graceTimer);
-const picked = results.find(r=>r?.usable&&r.capacity?.resume)||results.find(r=>r?.usable&&r.capacity?.chunkSize&&(wants240||fileSize>4194304))||results.find(r => r && r.ok && r.usable) || null;
+const picked = results.find(r=>r?.usable&&r.capacity?.resume)||results.find(r=>r?.usable&&r.capacity?.chunkSize&&(fileSize>4194304))||results.find(r => r && r.ok && r.usable) || null;
 const sawBusy = results.some(r => r && r.ok && !r.usable);
 resolve({ picked, sawBusy });
 };
@@ -2844,10 +2854,10 @@ const evaluate = () => {
 // accept uploads while a sleeping server wakes in the background.
 const anyUsable = results.some(r => r && r.ok && r.usable);
 if(results.every(Boolean)){finish();return true}
-if(wants240&&anyUsable&&!results.some(r=>r?.usable&&r.capacity?.chunkSize)){
-if(!graceTimer)graceTimer=setTimeout(finish,6000);
-return true;
-}
+
+
+
+
 if (anyUsable) {
 if (!graceTimer) graceTimer = setTimeout(finish, 1800);
 return true;
@@ -3012,7 +3022,7 @@ if (!candidates.length) break;
 
 if (onProgress) onProgress(0, candidates[0], "connecting");
 console.log("ThoVid: checking which upload server can take the video now:", candidates);
-const { picked, sawBusy } = await thovidPickUploadServer(candidates, uploadId, fileSize, form.get("dataSaver")==="1");
+const { picked, sawBusy } = await thovidPickUploadServer(candidates, uploadId, fileSize);
 
 if (!picked) {
 // Nothing reachable, or everything is full. The video has NOT been sent anywhere.
@@ -3308,6 +3318,10 @@ $("settings-birth-date").max=birthDateMax;
 const ADMIN_EMAIL="thomaxthan4@gmail.com";
 
 let currentUser=null;
+function tvTop(id){
+const reset=()=>{window.scrollTo?.(0,0);document.getElementById(id)?.scrollTo?.(0,0)};
+reset();requestAnimationFrame(reset);
+}
 
 const tvNode=(tag,label="")=>Object.assign(document.createElement(tag),{textContent:label});
 function tvButton(label,action){
@@ -3358,7 +3372,7 @@ const gif=route==="/comment-gif";
 const playerAd=route.startsWith("/thovid-ads/");
 const servers=[...new Set(UPLOAD_SERVERS)];
 const headers={Authorization:"Bearer "+token};
-if(!gif)headers["Content-Type"]="application/json";
+headers["Content-Type"]=gif?"image/gif":"application/json";
 if(route==="/thovid-ads/request")data={...data,operationId:crypto.randomUUID()};
 const body=gif?data:JSON.stringify(data);
 // Probe in parallel so an offline host cannot hold up every backup.
@@ -3380,6 +3394,7 @@ response=await fetch(servers[i]+route,{method:"POST",headers,body,signal:AbortSi
 result=await response.json().catch(()=>null);
 }catch{continue}
 if(response.ok&&(gif?result?.image:result?.success))return result;
+if(gif&&response.status===413)throw Error("GIF is too large after compression. Try a shorter animation.");
 if(result?.error)last=result.error;
 if(result&&[400,401,403,409,413,422].includes(response.status))throw Error(last||"Request declined.");
 }
@@ -3419,6 +3434,7 @@ async function tvAttachment(file){
 if(!file)return "";
 if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)||file.size>3145728)throw Error("Choose a GIF, JPEG, PNG or WebP up to 3 MB.");
 if(file.type==="image/gif"){
+if(file.size<10)throw Error("Choose a valid GIF.");
 if(file.size<=175000){
 const data=new DataView(await file.slice(0,10).arrayBuffer());
 if(data.getUint32(0)!==0x47494638||data.getUint16(6,true)>1200||data.getUint16(8,true)>1200)throw Error("Choose a smaller GIF.");
@@ -3426,7 +3442,8 @@ return new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>o
 }
 return (await tvRequest("/comment-gif",file)).image;
 }
-const image=await tvImage(file,480);
+let image=await tvImage(file,480);
+if(image.length>240000)image=await tvImage(file,320);
 if(image.length>240000)throw Error("Choose a smaller image.");
 return image;
 }
@@ -3465,7 +3482,7 @@ group.append(btn);
 });
 group.append(tvNode("small",votes.length+" votes"));host.append(group);
 }
-window.tvPost=(host,id,key,p,body)=>{tvRich(body,p.text);tvPoll(host,id,key,p)};
+window.tvPost=(host,id,key,p,body)=>{tvRich(body,p.text);tvPoll(host,id,key,p);host.append(tvButton("Report post",()=>openReport("post",{channelId:id,postId:key})))};
 let tvCommentOwner="";
 function tvComment(c,id,videoId,div,text,buttons){
 if(tvBlocked(c.uid)){div.hidden=true;div.style.display="none";return}
@@ -3475,6 +3492,7 @@ const img=tvNode("img");img.alt="Comment attachment";img.className="tv-attachmen
 if(tvRead("saver",false)&&c.attachment.startsWith("data:image/gif"))text.append(tvButton("Show GIF",b=>{img.src=c.attachment;b.replaceWith(img)}));
 else{img.src=c.attachment;text.append(img)}
 }
+buttons.append(tvButton("Report",()=>openReport("comment",{videoId,commentId:id})));
 if(c.creatorHeart===true)buttons.append(tvNode("strong","♥ Creator "));
 if(currentUser&&currentUser.uid===tvCommentOwner)buttons.append(tvButton(c.creatorHeart?"Remove heart":"♡ Heart",()=>tvAction("heart",videoId,id,!c.creatorHeart)));
 }
@@ -4635,6 +4653,7 @@ $("ban-view").style.display="none";
 $("settings-view").style.display="none";
 $("playlist-view").style.display="none";
 $("dashboard-view").style.display="block";
+tvTop("dashboard-view");
 
 await loadStudio();
 openStudioPage("overview");
@@ -4976,180 +4995,158 @@ ctx.fill()
 })
 }
 
+const reportReasons=[
+"Sexual content","Violent or repulsive content","Hateful or abusive content","Harassment or bullying",
+"Harmful or dangerous acts","Suicide, self-harm, or eating disorders","Misinformation","Child abuse",
+"Promotes terrorism","Spam or misleading","Legal issue","Impersonation","Other"
+];
+const reportTypes={video:"Video",channel:"Channel",comment:"Comment",post:"Community post"};
+function reportKind(record){
+return Object.hasOwn(reportTypes,record.reportType)?record.reportType:"video";
+}
+function reportCategory(record){
+const raw=String(record.reason||"Other");
+const legacy={spam:9,harassment:3,dangerous:4,copyright:10,misinformation:6,impersonation:11,other:12};
+return reportReasons[legacy[raw]]||raw;
+}
+function reportVideo(videoId){openReport("video",{videoId})}
+function openReport(kind,target){
+if(!currentUser)return showMessage("Sign in to report content.");
+const uid=currentUser.uid;
+showSiteBox("Report "+reportTypes[kind].toLowerCase(),"Choose the category that best describes the problem.",[]);
+const box=$("site-box-container").querySelector(".site-box");
+box.classList.add("tv-report-dialog");
+const form=tvNode("form"),category=tvNode("select"),details=tvNode("textarea"),error=tvNode("p");
+category.setAttribute("aria-label","Report category");category.required=true;
+category.add(new Option("Select a category",""));
+reportReasons.forEach(label=>category.add(new Option(label,label)));
+details.placeholder="Optional details or video timestamp";details.maxLength=1000;details.rows=4;
+details.setAttribute("aria-label","Report details");error.setAttribute("role","alert");
+const submit=tvNode("button","Submit report");submit.type="submit";submit.className="site-box-primary";
+const cancel=tvButton("Cancel",closeSiteBox);
+form.append(category,details,error,cancel,submit);box.append(form);category.focus();
+const record=push(ref(db,"videoReports"));
+form.onsubmit=async event=>{
+event.preventDefault();
+if(submit.disabled||!reportReasons.includes(category.value)||currentUser?.uid!==uid)return;
+submit.disabled=cancel.disabled=true;error.textContent="Sending…";
+try{
+await set(record,{...target,reportType:kind,
+reason:category.value,details:details.value.trim(),reportedBy:uid,reportedEmail:currentUser.email||"",createdAt:Date.now(),status:"pending"});
+if(box.isConnected)closeSiteBox();
+showMessage("Report submitted. Thank you.");
+}catch(e){error.textContent="Report could not be saved. "+e.message;submit.disabled=cancel.disabled=false}
+};
+}
+let reportRows=[],reportSelection="video",reportPreviewToken=0,reportScroll=0;
+function closeReportPreview(){
+reportPreviewToken++;
+const panel=$("report-preview"),p=panel.querySelector("video");
+if(p){p.tvDispose?.();p.pause();p.removeAttribute("src");p.load()}
+panel.replaceChildren();panel.hidden=true;$("moderation-grid").hidden=false;
+$("mod-view").scrollTop=reportScroll;
+}
+function reportPath(r){
+const kind=reportKind(r);
+const parts=kind==="channel"?["channels",r.channelId]:
+kind==="post"?["communityPosts",r.channelId,r.postId]:
+kind==="comment"?(r.gameId?["gameComments",r.gameId,r.commentId]:["videoComments",r.videoId,r.commentId,...(r.replyId?["replies",r.replyId]:[])]):
+["videos",r.videoId];
+if(!parts.every(p=>typeof p==="string"&&/^[-\w]{1,160}$/.test(p)))throw Error("Missing or invalid content ID.");
+return parts.join("/");
+}
+async function viewReport(key,r){
+if(!isModerator||!currentUser)return;
+const ticket=++reportPreviewToken,kind=reportKind(r),pane=$("report-preview");
+reportScroll=$("mod-view").scrollTop;
+$("moderation-grid").hidden=true;pane.hidden=false;
+const back=tvButton("← Back to reports",closeReportPreview),target=tvNode("article","Loading reported content…");
+pane.replaceChildren(back,tvNode("h2",reportTypes[kind]+" report"),tvNode("strong",reportCategory(r)),tvNode("p",r.details||"No additional details."),target);
+$("mod-view").scrollTop=0;back.focus();
+try{
+const path=reportPath(r);
+const entry=kind==="comment"&&r.gameId?(await gameApi("/games/"+encodeURIComponent(r.gameId)+"/comments",{method:"GET"})).data.comments?.[r.commentId]:(await get(ref(db,path))).val();
+if(ticket!==reportPreviewToken||!isModerator)return;
+if(!entry)throw Error("This content has been removed or is unavailable.");
+target.replaceChildren(tvNode("h3",entry.title||entry.name||entry.channelName||reportTypes[kind]),tvNode("small",path));
+if(kind==="video"){
+if(entry.premiumOnly)target.append(tvNode("p","Premium access is required to play this video."));
+else{
+const p=createPlayer(entry);p.removeAttribute("id");p.className="review-player";target.append(p);
+}
+}
+if(kind==="channel"){
+target.append(tvNode("p","@"+(entry.username||"Unknown")),tvNode("p",entry.linksText||""));
+const artwork=channelArtworkImageUrl(entry,"profile");
+if(artwork){const img=tvNode("img");img.width=90;img.alt="Channel profile";img.src=artwork;target.append(img)}
+}
+target.append(tvNode("p",entry.text||entry.description||""));
+if(kind==="post"&&Array.isArray(entry.choices))entry.choices.forEach(x=>target.append(tvNode("li",x)));
+if(kind==="comment"&&/^data:image\/(gif|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(entry.attachment||"")){
+target.append(tvButton("View reported attachment",b=>{const img=tvNode("img");img.className="tv-attachment";img.src=entry.attachment;b.replaceWith(img)}));
+}
+if(kind==="video"||kind==="channel"){
+const link=tvNode("a","Open "+kind+" in a new tab");link.href="/"+kind+"="+encodeURIComponent(kind==="video"?r.videoId:r.channelId);link.target="_blank";link.rel="noopener";target.append(link);
+}
+if(kind==="comment"&&typeof entry.uid==="string"){
+const c=await getUserChannel(entry.uid).catch(()=>null);
+if(ticket===reportPreviewToken)target.append(tvNode("p","Author · "+(c?.name||entry.author||entry.uid)));
+}
+}catch(e){if(ticket===reportPreviewToken)target.textContent=e.message}
+}
+function drawReports(){
+const list=$("video-reports"),tabs=$("report-tabs");
+tabs.replaceChildren();list.replaceChildren();
+for(const [kind,label] of Object.entries(reportTypes)){
+const count=reportRows.filter(([,r])=>reportKind(r)===kind&&(!r.status||r.status==="pending")).length;
+const btn=tvButton(label+" reports · "+count+" pending",()=>{reportSelection=kind;drawReports()});
+btn.setAttribute("aria-pressed",String(kind===reportSelection));tabs.append(btn);
+}
+const reason=$("report-category").value,status=$("report-status").value;
+const rows=reportRows.filter(([,r])=>reportKind(r)===reportSelection&&(!reason||reportCategory(r)===reason)&&(!status||(r.status||"pending")===status));
+if(!rows.length)list.append(tvNode("p","No matching "+reportTypes[reportSelection].toLowerCase()+" reports."));
+for(const [key,r] of rows){
+const card=tvNode("article");card.className="report-card";
+const stamp=new Date(Number(r.createdAt));
+card.append(tvNode("strong",reportCategory(r)),tvNode("div",(r.status||"pending")+" · "+(isNaN(stamp)?"Unknown date":stamp.toLocaleString())),
+tvNode("div",reportTypes[reportSelection]+" · "+(r.replyId||r.commentId||r.postId||r.channelId||r.videoId||"Unknown")),tvNode("small","Reported by "+(r.reportedEmail||r.reportedBy||"Unknown")),tvNode("p",r.details||""));
+const action=async status=>{
+if(!isModerator||!currentUser)return;
+const record=ref(db,"videoReports/"+key);
+if(status==="delete"){
+if(!confirm("Delete this report only?"))return;
+await remove(record);
+}else await update(record,{status,reviewedBy:currentUser.uid,[status==="dismissed"?"dismissedAt":"reviewedAt"]:Date.now()});
+await loadVideoReports();
+};
+card.append(tvButton("View "+reportTypes[reportSelection].toLowerCase(),()=>viewReport(key,r)),tvButton("Mark reviewed",()=>action("reviewed")),tvButton("Dismiss",()=>action("dismissed")),tvButton("Delete report",()=>action("delete")));
+list.append(card);
+}
+}
+let reportLoad=0;
 async function loadVideoReports(){
-
+if(!currentUser||!isModerator)return;
+const token=++reportLoad,uid=currentUser.uid;
 const list=$("video-reports");
-
-if(!list)return;
-
-list.innerHTML=
-'<p class="empty">Loading reports...</p>';
-
+list.textContent="Loading reports…";
 try{
-
-const snap=await get(ref(db,"videoReports"));
-
-const reports=snap.val()||{};
-
-const keys=Object.keys(reports)
-.filter(k=>reports[k])
-.sort((a,b)=>
-Number(reports[b].createdAt||0)-
-Number(reports[a].createdAt||0)
-);
-
-list.innerHTML="";
-
-if(!keys.length){
-
-list.innerHTML=
-'<p class="empty">No reports.</p>';
-
-return
+const data=(await get(ref(db,"videoReports"))).val()||{};
+if(token!==reportLoad||currentUser?.uid!==uid||!isModerator)return;
+reportRows=Object.entries(data).filter(([,r])=>r&&typeof r==="object").sort((a,b)=>Number(b[1].createdAt)-Number(a[1].createdAt));
+drawReports();
+}catch(e){list.textContent="Could not load reports. "+e.message}
 }
-
-for(const key of keys){
-
-const report=reports[key];
-
-const box=document.createElement("div");
-box.className="game-card";
-
-box.style.border="1px solid #ddd";
-box.style.background="#fff";
-box.style.padding="10px";
-box.style.marginBottom="10px";
-
-const title=document.createElement("strong");
-
-title.textContent=
-"Reason: "+
-((report.reporterType==="ai"||report.reportedBy==="AI")?"Flagged for moderator review":(report.reason||"Other"));
-
-const video=document.createElement("div");
-
-video.textContent=
-"Video ID: "+
-(report.videoId||"Unknown");
-
-const reporter=document.createElement("div");
-
-reporter.textContent=
-"Reported by: "+
-((report.reporterType==="ai"||report.reportedBy==="AI" ? "AI" : report.reportedEmail||"Unknown"));
-
-const details=document.createElement("div");
-details.textContent=(report.reporterType==="ai"||report.reportedBy==="AI")?"":(report.details?"Details: "+report.details:"");
-
-const status=document.createElement("div");
-
-status.textContent=
-"Status: "+
-(report.status||"pending");
-
-const review=document.createElement("button");
-review.textContent=report.status==="reviewed"?"Reviewed":"Mark Reviewed";
-review.disabled=report.status==="reviewed";
-review.onclick=async()=>{
-try{
-await update(ref(db,"videoReports/"+key),{status:"reviewed",reviewedAt:Date.now(),reviewedBy:currentUser.uid});
-await loadVideoReports();
-showMessage("Report marked as reviewed.");
-}catch(e){showMessage("Could not update report: "+e.message);}
-};
-const dismiss=document.createElement("button");
-dismiss.textContent="Dismiss";
-dismiss.onclick=async()=>{
-try{
-await update(ref(db,"videoReports/"+key),{status:"dismissed",dismissedAt:Date.now(),reviewedBy:currentUser.uid});
-await loadVideoReports();
-showMessage("Report dismissed.");
-}catch(e){showMessage("Could not dismiss report: "+e.message);}
-};
-
-const date=document.createElement("div");
-
-date.style.fontSize="13px";
-date.style.color="#666";
-
-date.textContent=
-report.createdAt
-?new Date(report.createdAt).toLocaleString()
-:"Unknown date";
-
-const deleteBtn=document.createElement("button");
-deleteBtn.textContent="Delete";
-deleteBtn.style.marginTop="8px";
-
-deleteBtn.onclick=()=>{
-showSiteBox(
-"Delete Report",
-"Are you sure you want to delete this report?",
-[
-{
-text:"Cancel",
-action:closeSiteBox
-},
-{
-text:"Delete",
-className:"site-box-danger",
-action:async()=>{
-deleteBtn.disabled=true;
-
-try{
-await set(
-ref(db,"videoReports/"+key),
-null
-);
-
-closeSiteBox();
-showMessage("Report deleted.");
-
-await loadVideoReports();
-}catch(e){
-deleteBtn.disabled=false;
-
-showMessage(
-"Could not delete report: "+e.message
-);
+function setupReportTools(){
+const select=$("report-category");reportReasons.forEach(x=>select.add(new Option(x,x)));
+select.onchange=$("report-status").onchange=drawReports;
+$("refresh-reports").onclick=loadVideoReports;
+new MutationObserver(()=>{
+if($("mod-view").style.display==="none"){
+closeReportPreview();reportRows=[];reportLoad++;$("video-reports").replaceChildren();
 }
+}).observe($("mod-view"),{attributes:true,attributeFilter:["style"]});
 }
-}
-]
-);
-};
-
-box.append(
-title,
-video,
-reporter,
-details,
-status,
-date,
-review,
-dismiss,
-deleteBtn
-);
-
-list.appendChild(box);
-
-}
-
-}catch(e){
-
-console.error("VIDEO REPORTS:",e);
-
-list.innerHTML=
-'<p class="empty">Could not load reports.</p>';
-
-showMessage(
-"Could not load reports: "+
-e.message
-);
-
-}
-
-}
+setupReportTools();
 
 async function openPlaylist(){
 if(!currentUser){
@@ -5177,6 +5174,7 @@ $("games-view").style.display="none";
 $("game-player-view").style.display="none";
 
 $("playlist-view").style.display="block";
+tvTop("playlist-view");
 
 await loadFavoritePlaylist();
 }
@@ -5534,6 +5532,7 @@ cleanupDashboard();cleanupVideo();cleanupChannel();cleanupVideos();
 ["auth","app","user-area","channel-view","video-view","mod-view","ban-view","dashboard-view","playlist-view","settings-view","games-view","game-player-view","trendly-view","live-stream-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
 $("search-area").style.display="none";
 $("premium-view").style.display="block";
+tvTop("premium-view");
 setMainTab("premium-link");
 $("premium-status").textContent="Checking your subscription...";
 $("premium-admin-tools").style.display=isAdminUser()?"block":"none";
@@ -5787,6 +5786,7 @@ $("ban-view").style.display="none";
 $("dashboard-view").style.display="none";
 $("playlist-view").style.display="none";
 $("settings-view").style.display="block";
+tvTop("settings-view");
 thovidSetSimpleUrl("/settings",true,{thovidRoute:true,type:"settings"});
 
 
@@ -7320,6 +7320,7 @@ document.getElementById("snow-btn")?.addEventListener("click",async()=>{if(!isAd
 
 $("moderation-btn").onclick=async()=>{
 cleanupDashboard();
+window.thovidClosePanels?.();
 cleanupVideo();
 cleanupChannel();
 
@@ -7337,6 +7338,7 @@ $("video-view").style.display="none";
 $("dashboard-view").style.display="none";
 
 $("mod-view").style.display="block";
+tvTop("mod-view");
 
 await loadVideoReports();
 await loadModerationTargets();
@@ -8393,9 +8395,9 @@ const videoAccess=document.createElement("select");
 videoAccess.style.display="block";
 videoAccess.style.width="100%";
 videoAccess.innerHTML='<option value="everyone">Everyone</option><option value="premium">Premium users only</option>';
-const tvSmall=tvNode("input");tvSmall.type="checkbox";
-const tvSmallLabel=tvNode("label");tvSmallLabel.append(tvSmall," Add a 240p Data Saver copy when available (public uploads only, takes longer)");
-videoAccess.onchange=()=>tvSmall.disabled=videoAccess.value!=="everyone";
+
+
+
 const accessHelp=document.createElement("small");
 accessHelp.textContent="Premium-only videos remain visible to everyone, but only active Premium members can play them.";
 accessHelp.style.display="block";
@@ -8578,7 +8580,7 @@ progressText.textContent="Starting upload...";
 try{
 
 const form=new FormData();
-if(tvSmall.checked&&videoAccess.value==="everyone")form.set("dataSaver","1");
+
 
 form.append(
 "video",
@@ -8765,7 +8767,7 @@ thumbnailFileId:thumbnailFileId,
 videoUrl:playableUrl,
 serverBase:serverBase,
 driveFileId:driveFileId,
-lowBitrateFileId:data.lowQualityFileId||null,
+
 driveUrl:driveUrl,
 previewUrl:previewUrl,
 description:d,
@@ -8855,7 +8857,7 @@ closeSiteBox();
 showMessage(
 (collaborationDeliveryFailed
 ? "Video published, but the collaboration notification could not be confirmed. The invitation is saved and will be recovered when the invited channel owner signs in."
-: (scheduledAt?"Video uploaded and scheduled.":"Video uploaded and published."))+(form.get("dataSaver")==="1"&&!data.lowQualityFileId?" The original was saved without a 240p copy.":"")
+: (scheduledAt?"Video uploaded and scheduled.":"Video uploaded and published."))
 );
 
 
@@ -8899,7 +8901,7 @@ fileLabel,
 desc,
 accessLabel,
 videoAccess,
-tvSmallLabel,
+
 accessHelp,
 playlistLabel,
 playlistHelp,
@@ -9462,7 +9464,13 @@ player.setAttribute("controls","");
 }
 }
 
-function createPlayer(video,premiumStreamTickets={}) {
+async function findLowHost(tickets,premium){
+return Promise.race([Promise.any(UPLOAD_SERVERS.map(async server=>{
+if((!premium||tickets[new URL(server).origin])&&(await tvProbe(server))?.live240p)return server;
+throw Error("Unavailable");
+})).catch(()=>null),thovidSleep(2200).then(()=>null)]);
+}
+function createPlayer(video,premiumStreamTickets={},lowHost=null) {
 const fileId = String(video?.driveFileId || "").trim();
 
 const player = document.createElement("video");
@@ -9499,6 +9507,11 @@ seenStreamUrls.add(finalUrl);
 serverCandidates.push({ name, url:finalUrl });
 };
 
+
+if(lowHost){
+addCandidate("Data Saver",lowHost+"/stream-low/"+encodeURIComponent(fileId));
+player.preload="none";
+}
 if(video.premiumOnly===true){
 // Premium playback tries every configured host, but each host receives
 // its own signed ticket. Never send one server's ticket to another host.
@@ -9506,7 +9519,7 @@ availableServers.forEach((server,index)=>{
 addCandidate("Premium stream server "+(index+1),server+"/stream/"+encodeURIComponent(fileId));
 });
 }else{
-if(tvRead("saver",false)&&/^[-\w]+$/.test(video.lowBitrateFileId||""))availableServers.forEach((server,index)=>addCandidate("Data Saver "+(index+1),server+"/stream/"+encodeURIComponent(video.lowBitrateFileId)));
+
 addCandidate("saved video URL", originalVideoUrl);
 if (originalServer) {
 addCandidate("original upload server", originalServer + "/stream/" + encodeURIComponent(fileId));
@@ -9546,18 +9559,10 @@ function showFailure() {
 if (failed) return;
 
 failed = true;
+clearInterval(watchdog);
 clearTimers();
 
-console.error(
-"ThoVid: all streaming servers failed.",
-{
-fileId,
-attempted: serverOrder.map(candidate => ({
-name: candidate.name,
-url: candidate.url
-}))
-}
-);
+console.warn("All playback sources failed.");
 
 player.dispatchEvent(
 new CustomEvent("thovid-stream-failed")
@@ -9603,7 +9608,7 @@ console.warn(
 "ThoVid: video has not produced a decoded frame.",
 {
 server: serverOrder[currentServerIndex]?.name,
-url: serverOrder[currentServerIndex]?.url,
+
 width: player.videoWidth,
 height: player.videoHeight,
 readyState: player.readyState
@@ -9614,7 +9619,7 @@ tryNextServer();
 }, 10000);
 }
 
-function tryNextServer() {
+function tryNextServer(restart=false) {
 if (switching || failed) return;
 
 clearTimers();
@@ -9623,12 +9628,8 @@ if (currentServerIndex >= serverOrder.length - 1) {
 showFailure();
 return;
 }
-
-const oldTime=player.currentTime||player.tvPosition||0;
-const wasPlaying=!player.paused||player.tvPlaying===true;
-
-
-
+const oldTime=restart?0:player.currentTime||player.tvPosition||0;
+const wasPlaying=restart||!player.paused||player.tvPlaying===true;player.tvPlaying=wasPlaying;player.tvPosition=oldTime;
 
 const nextServerIndex = currentServerIndex + 1;
 const nextServer = serverOrder[nextServerIndex];
@@ -9639,11 +9640,13 @@ hasDecodedFrame = false;
 const thisSwitch = ++switchVersion;
 
 currentServerIndex = nextServerIndex;
+lastMove=Date.now();
+player.preload="metadata";
+player.dispatchEvent(new Event("qualitychange"));
 
 console.warn(
 "ThoVid: trying backup server:",
 nextServer.name,
-nextServer.url
 );
 
 const cleanup = () => {
@@ -9699,11 +9702,11 @@ switching = false;
 console.warn(
 "ThoVid: backup server failed:",
 nextServer.name,
-nextServer.url,
+
 {
 mediaErrorCode: player.error?.code || null,
 mediaErrorMessage: player.error?.message || "",
-currentSrc: player.currentSrc || player.src || "",
+
 networkState: player.networkState,
 readyState: player.readyState
 }
@@ -9724,11 +9727,11 @@ switching = false;
 console.warn(
 "ThoVid: backup server timed out:",
 nextServer.name,
-nextServer.url
+
 );
 
 tryNextServer();
-}, 20000);
+}, 12000);
 
 player.src = makeUrl(nextServer);
 player.load();
@@ -9743,7 +9746,7 @@ console.error(
 error: player.error,
 code: player.error?.code,
 message: player.error?.message || "",
-currentSrc: player.currentSrc || player.src,
+
 networkState: player.networkState,
 readyState: player.readyState
 }
@@ -9779,15 +9782,37 @@ clearTimers();
 }
 });
 
-player.addEventListener("stalled", () => {
-console.warn("ThoVid: video stream stalled.");
-});
-
-player.src = makeUrl(serverOrder[0]);
+let lastMove=Date.now(),lastTime=0;
+const watchdog=setInterval(()=>{
+if(!player.isConnected){player.tvDispose();return}
+if(switching||player.paused||player.ended||document.hidden||navigator.onLine===false||player.currentTime!==lastTime){
+lastTime=player.currentTime;lastMove=Date.now();return;
+}
+if(Date.now()-lastMove>=12000){lastMove=Date.now();tryNextServer()}
+},2000);
+player.tvLow=()=>serverOrder[currentServerIndex]?.name==="Data Saver";
+player.tvOriginal=()=>{if(player.tvLow())tryNextServer()};
+player.tvStartLow=async()=>{
+if(failed||switching)return;
+const host=await findLowHost(premiumStreamTickets,video.premiumOnly);
+if(failed||switching||!player.isConnected)return;
+if(!host)return showMessage("No server is available for 240p right now. Original quality is still available.");
+const url=host+"/stream-low/"+encodeURIComponent(fileId);
+const originals=serverOrder.filter(c=>c.name!=="Data Saver");
+seenStreamUrls.clear();
+serverOrder.length=0;
+addCandidate("Data Saver",url);
+serverOrder.push(...originals);
+currentServerIndex=-1;
+tryNextServer(true);
+};
+player.addEventListener("seeking",()=>{lastMove=Date.now();if(player.tvLow()&&player.currentTime>0&&!switching)tryNextServer()});
+player.addEventListener("play",()=>{lastMove=Date.now();player.tvPlaying=true});
+player.src=makeUrl(serverOrder[0]);
 player.addEventListener("timeupdate",()=>{if(!switching&&player.currentTime>0)player.tvPosition=player.currentTime});
 player.addEventListener("playing",()=>player.tvPlaying=true);
 player.addEventListener("pause",()=>{if(!switching&&!player.error)player.tvPlaying=false});
-player.tvDispose=()=>{failed=true;switchVersion++;clearTimers()};
+player.tvDispose=()=>{failed=true;switchVersion++;clearTimers();clearInterval(watchdog)};
 
 return player;
 }
@@ -9981,6 +10006,7 @@ if(explorePage)explorePage.style.display="none";
 $("app").style.display="none";
 $("channel-view").style.display="none";
 $("video-view").style.display="block";
+tvTop("video-view");
 
 $("video-content").innerHTML="";
 
@@ -9997,7 +10023,14 @@ kidsInfo.textContent="This video is made for kids.";
 $("video-content").appendChild(kidsInfo);
 }
 
-const player = createPlayer(video,premiumStreamTickets);
+let lowHost=null;
+if(video.driveFileId&&tvRead("saver",false)){
+let resume=false;
+try{resume=JSON.parse(localStorage.getItem("thovid_continue_"+(currentUser?.uid||"guest"))||"{}")[key]?.time>5}catch{}
+if(!resume)lowHost=await findLowHost(premiumStreamTickets,video.premiumOnly);
+if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return;
+}
+const player=createPlayer(video,premiumStreamTickets,lowHost);
 let videoAdsAllowed=!currentUser&& !isPremium;
 if(currentUser){
 // Never delay ordinary video playback for a sleeping Premium API host.
@@ -10034,11 +10067,18 @@ player.pause();
 const playerWrap = document.createElement("div");
 playerWrap.className = "thovid-ad-player-wrap";
 playerWrap.appendChild(player);
-playerWrap.appendChild(loadError);
+
 
 // Critical: attach the player wrapper to the video page. Without this,
 // the video element exists in memory but is never rendered in the document.
 $("video-content").appendChild(playerWrap);
+$("video-content").append(loadError);
+loadError.append(tvButton("Retry playback",()=>openVideo(video,key,true)));
+if(player.tvLow){
+const quality=tvButton("",()=>player.tvLow()?player.tvOriginal():player.tvStartLow());
+const label=()=>quality.textContent=player.tvLow()?"240p · Switch to original":"Original · Restart in 240p";
+label();player.addEventListener("qualitychange",label);playerWrap.after(quality);
+}
 tvEndScreen(player,video,key);tvCommentOwner=video.ownerId||"";
 
 // Use the browser's built-in video controls. These provide the native
@@ -10400,80 +10440,6 @@ return v
 showMessage("Could not update favorite: "+e.message)
 }
 }
-
-async function reportVideo(key){
-if(!currentUser){
-return showMessage("Log in to report videos.")
-}
-
-showSiteBox(
-"Report Video",
-"Why are you reporting this video?",
-[
-{
-text:"Cancel",
-action:closeSiteBox
-},
-{
-text:"Spam",
-action:async()=>{
-await submitVideoReport(key,"spam")
-}
-},
-{
-text:"Harassment",
-action:async()=>{
-await submitVideoReport(key,"harassment")
-}
-},
-{
-text:"Dangerous content",
-action:async()=>{
-await submitVideoReport(key,"dangerous")
-}
-},
-{
-text:"Copyright",
-action:async()=>{
-await submitVideoReport(key,"copyright")
-}
-},
-{
-text:"Other",
-action:async()=>{
-await submitVideoReport(key,"other")
-}
-}
-]
-)
-}
-
-async function submitVideoReport(key,reason,details=""){
-if(!currentUser)return;
-
-try{
-const reportRef=push(
-ref(db,"videoReports")
-);
-
-await set(reportRef,{
-videoId:key,
-reportedBy:currentUser.uid,
-reportedEmail:currentUser.email||"",
-reason:reason,
-details:String(details||"").slice(0,1000),
-createdAt:Date.now(),
-status:"pending"
-});
-
-closeSiteBox();
-
-showMessage("Report submitted. Thank you.")
-}catch(e){
-showMessage("Could not submit report: "+e.message)
-}
-}
-
 
 async function likeVideo(key) {
 if (!currentUser) {
@@ -10970,6 +10936,7 @@ tx.textContent=r.text||"";
 tvRich(tx,r.text);if(tvBlocked(r.uid))rd.style.display="none";
 
 rd.append(rh,tx);
+rd.append(tvButton("Report reply",()=>openReport("comment",{videoId,commentId:id,replyId:rid})));
 
 getUserChannel(r.uid)
 .then(channel=>{
@@ -11054,7 +11021,7 @@ return showMessage("Comment box is unavailable.");
 }
 
 const text = input.value.trim();
-const file=$("tv-file").files?.[0];if (!text&&!file) {
+const attachmentInput=$("tv-file");const file=attachmentInput?.files?.[0];if (!text&&!file) {
 return showMessage("Write a comment.");
 }
 
@@ -11077,7 +11044,7 @@ uid: currentUser.uid,
 email: currentUser.email || "",
 createdAt: Date.now()
 });
-$("tv-file").value="";tvMentions(text,{videoId}).catch(console.warn);
+if(attachmentInput)attachmentInput.value="";tvMentions(text,{videoId}).catch(console.warn);
 
 // Notify the owner of the video that received the comment.
 try {
@@ -11295,6 +11262,7 @@ closeProfileMenu();
 $("app").style.display="none";
 $("video-view").style.display="none";
 $("channel-view").style.display="block";
+tvTop("channel-view");
 
 cleanupChannel();
 
@@ -11302,6 +11270,7 @@ const pic=$("channel-profile-pic");
 const name=$("channel-name");
 const likes=$("channel-likes");
 const likeBtn=$("like-channel");
+$("report-channel-btn").onclick=()=>openReport("channel",{channelId});
 const videosDiv=$("channel-videos");
 
 videosDiv.innerHTML=
@@ -11645,6 +11614,7 @@ function setMainTab(activeId){
 document.querySelectorAll("#main-navigation .main-tab").forEach(el=>el.classList.toggle("active",el.id===activeId));
 }
 function showHomeTab(){
+tvTop("app");
 document.querySelectorAll(".thovid-category-link.active").forEach(link=>link.classList.remove("active"));
 window.thovidClosePanels?.();
 document.body.classList.remove("feed-search");
@@ -11687,6 +11657,7 @@ $("popular-music-section").style.display="none";
 $("category-view-controls").style.display="none";
 $("categories-panel").style.display="none";
 $("channel-directory-view").style.display="block";
+tvTop("channel-directory-view");
 if(!$("channel-directory-results").querySelector(".channel"))searchChannelDirectory();
 }
 function showCategoriesTab(category){
@@ -11842,6 +11813,7 @@ setMainTab("games-link");
 cleanupDashboard();cleanupVideo();cleanupChannel();cleanupVideos();
 ["auth","app","user-area","channel-view","video-view","mod-view","ban-view","dashboard-view","settings-view","game-player-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
 $("games-view").style.display="block";
+tvTop("games-view");
 $("game-upload-box").style.display=(premiumStatusKnown&&isPremium)?"block":"none";
 // Premium lookup must never block the public Games directory or make it
 // appear unavailable when the subscription API is asleep or offline.
@@ -11908,6 +11880,7 @@ async function openGame(id,game){
 if(!id||!game)return;
 currentThoVidGameId=id;
 $("games-view").style.display="none";$("game-player-view").style.display="block";
+tvTop("game-player-view");
 $("game-player-title").textContent=game.title||game.name||"ThoVid Game";
 $("game-player-description").textContent=game.description||"";
 $("game-player-stats").textContent=(Number(game.views)||0)+" views · "+(Number(game.likes)||0)+" likes · "+(Number(game.dislikes)||0)+" dislikes";
@@ -11953,7 +11926,7 @@ try{
 const result=await gameApi("/games/"+encodeURIComponent(id)+"/comments",{method:"GET"}), comments=result.data.comments||{};list.replaceChildren();
 const rows=Object.entries(comments).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
 if(!rows.length){list.innerHTML='<p class="empty">No comments yet.</p>';return;}
-for(const [,comment] of rows){
+for(const [commentId,comment] of rows){
 const item=document.createElement("div");item.className="game-comment";
 const header=document.createElement("div");header.className="game-comment-header";
 const img=document.createElement("img");img.className="game-comment-profile";img.alt="Channel profile picture";img.src=comment.profilePic||NO_PROFILE;
@@ -11985,6 +11958,7 @@ const date=document.createElement("span");date.className="game-comment-date";dat
 const authorWrap=document.createElement("div");authorWrap.append(author,date);header.append(img,authorWrap);
 const body=document.createElement("p");body.className="game-comment-text";body.textContent=comment.text||"";
 item.append(header,body);list.appendChild(item);
+item.append(tvButton("Report comment",()=>openReport("comment",{gameId:id,commentId})));
 }
 }catch(e){list.textContent="Could not load comments: "+e.message;}
 }
@@ -12071,6 +12045,7 @@ loadVideos();
 }
 
 async function showCategoryVideos(category){
+tvTop("app");
 window.thovidClosePanels?.();
 document.body.classList.remove("feed-search");
 cleanupVideos();
@@ -12135,6 +12110,7 @@ $("recommendations").innerHTML =
 
 
 async function searchSite(){
+tvTop("app");
 tvBusy();const requestToken = ++searchRequestToken;
 const raw=$("search-box").value.trim();
 const q=raw.toLocaleLowerCase();
@@ -12146,11 +12122,6 @@ categoryRequestToken++;
 activeVideoCategory=null;
 document.body.classList.remove("category-page-active","channels-tab-active");
 document.body.classList.add("feed-search");
-
-
-
-
-
 
 $("search-area").style.display="block";
 $("app").style.display="block";
@@ -12768,6 +12739,7 @@ thovidForumCountsUnsubs.forEach(unsub=>unsub());thovidForumCountsUnsubs=[];
 if(!group){Object.keys(thovidForumGroups).forEach(key=>{const unsub=onValue(ref(db,"forums/groups/"+key+"/posts"),snap=>{const posts=snap.val()||{};const count=Object.keys(posts).filter(id=>posts[id]&&typeof posts[id]==="object").length;const el=document.querySelector('[data-forum-count="'+key+'"]');if(el)el.textContent=count+" "+(count===1?"post":"posts");},err=>console.warn("Forum post count unavailable for "+key+":",err));thovidForumCountsUnsubs.push(unsub);});}
 ["auth","app","user-area","channel-view","video-view","premium-view","games-view","game-player-view","playlist-view","settings-view","dashboard-view","trendly-view","live-stream-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
 $("forums-view").style.display="block";
+tvTop("forums-view");
 $("forums-groups").style.display=group?"none":"block";
 $("forums-group-page").style.display=group?"block":"none";
 thovidForumGroup=group;
@@ -13634,7 +13606,9 @@ document.getElementById("thovid-ad-admin-search")?.addEventListener("input",()=>
 function setupClipEditor(){
 const el=name=>$("clip-"+name);
 const player=el("player"),file=el("file"),start=el("start"),end=el("end"),download=el("download");
-const format=window.MediaRecorder&&player.captureStream&&MediaRecorder.isTypeSupported("video/webm");
+const capture=player.captureStream||player.mozCaptureStream;
+const format=window.MediaRecorder?.isTypeSupported&&capture&&["video/webm;codecs=vp8,opus","video/webm","video/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
+el("save").textContent=format?.startsWith("video/mp4")?"Export MP4":"Export WebM";
 let source="",result="",job=null;
 const report=text=>el("status").textContent=text;
 function clearResult(){
@@ -13690,7 +13664,7 @@ file.onchange=()=>{
 const input=file.files[0];
 if(!input)return;
 close(false);
-file.nameForClip=input.name.replace(/\.[^.]+$/,"")+"-clip.webm";
+file.nameForClip=input.name.replace(/\.[^.]+$/,"")+"-clip."+(format?.startsWith("video/mp4")?"mp4":"webm");
 player.src=source=URL.createObjectURL(input);
 report("Loading video…");
 };
@@ -13722,13 +13696,17 @@ player.muted=el("silent").checked;
 report(exporting?"Exporting…":"Previewing…");
 try{
 player.currentTime=+start.value;
-if(player.seeking)await new Promise(resolve=>player.addEventListener("seeked",resolve,{once:true}));
+if(player.seeking)await new Promise((resolve,reject)=>{
+const done=()=>{clearTimeout(timer);resolve()};
+const timer=setTimeout(()=>{player.removeEventListener("seeked",done);reject(Error("Seeking timed out. Try a different start time."))},12000);
+player.addEventListener("seeked",done,{once:true});
+});
 if(job!==task)return;
 if(exporting){
-const stream=task.stream=player.captureStream();
+const stream=task.stream=capture.call(player);
 if(player.muted)stream.getAudioTracks().forEach(track=>{stream.removeTrack(track);track.stop()});
 if(!stream.getVideoTracks().length)throw Error("No video track available.");
-const recorder=task.recorder=new MediaRecorder(stream,{mimeType:"video/webm"});
+const recorder=task.recorder=new MediaRecorder(stream,{mimeType:format});
 const chunks=[];
 recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
 recorder.onerror=()=>finish(task,"Export failed. Try another file.");
@@ -13736,7 +13714,7 @@ recorder.onstop=()=>{
 if(job!==task)return;
 if(!chunks.length||(!player.ended&&player.currentTime<+end.value-0.05))return finish(task,"Export stopped early. Try again.");
 finish(task,"Clip ready. Download it before leaving Studio.");
-download.href=result=URL.createObjectURL(new Blob(chunks,{type:"video/webm"}));
+download.href=result=URL.createObjectURL(new Blob(chunks,{type:format}));
 download.download=file.nameForClip;
 download.hidden=false;
 };
@@ -14456,6 +14434,7 @@ head.append(author,date);
 const body=document.createElement("p");body.className="community-post-body";body.textContent=String(p.text||"");
 card.append(head,body);
 tvRich(body,p.text);tvPoll(card,channelId,id,p);
+card.append(tvButton("Report post",()=>openReport("post",{channelId,postId:id})));
 if(isOwner){
 const del=document.createElement("button");del.textContent="Delete post";del.onclick=async()=>{try{await remove(ref(db,"communityPosts/"+channelId+"/"+id));showMessage("Post deleted.")}catch(e){showMessage("Could not delete post. Check Firebase Database Rules: "+e.message)}};card.append(del);
 }
@@ -15161,20 +15140,13 @@ const watchKey=()=>"thovid_continue_"+(currentUser?.uid||"guest");
 function addContinueSection(){const host=E("thovid-continue-watching")||document.createElement("section");host.id="thovid-continue-watching";host.hidden=true;const main=document.querySelector(".home-main-column");const anchor=E("recommended-heading")||E("recommendations");if(main&&anchor&&anchor.parentNode===main){if(host.parentNode!==main||host.nextElementSibling!==anchor)main.insertBefore(host,anchor)}else if(main&&!host.parentNode)main.prepend(host)}
 function paintContinue(){const host=E("thovid-continue-watching");if(!host)return;const rows=Object.entries(store.get(watchKey())).filter(([,v])=>v&&(!Number(tvRead("expiry",0))||v.updatedAt>Date.now()-Number(tvRead("expiry",0))*86400000)&&v.time>5&&v.duration>0&&v.time<v.duration-15).sort((a,b)=>b[1].updatedAt-a[1].updatedAt).slice(0,8);host.replaceChildren();host.hidden=!rows.length;if(!rows.length)return;const h=document.createElement("h2");h.textContent="Continue Watching";host.append(h);const grid=document.createElement("div");grid.className="thovid-continue-grid";rows.forEach(([id,v])=>{const b=document.createElement("button");b.className="thovid-continue-card";const img=document.createElement("img");img.src=v.thumbnail||"";img.alt="";const title=document.createElement("strong");title.textContent=v.title||"Continue video";const track=document.createElement("div");track.className="thovid-continue-track";const fill=document.createElement("span");fill.style.width=Math.min(100,v.time/v.duration*100)+"%";track.append(fill);b.append(img,title,track);b.onclick=async()=>{const snap=await get(ref(db,"videos/"+id));if(snap.exists())openVideo(snap.val(),id,true)};grid.append(b)});host.append(grid)}
 const oldHome=showHomeTab;showHomeTab=function(...a){const r=oldHome.apply(this,a);addContinueSection();paintContinue();return r};
-const oldOpen=openVideo;openVideo=async function(v,id,...a){const r=await oldOpen.call(this,v,id,...a);const p=E("video-player");if(p&&id&&!p.dataset.thovidContinue){p.dataset.thovidContinue="1";let last=0;const save=()=>{if(Date.now()-last<3500||tvRead("paused",false))return;if(!Number.isFinite(p.duration)||p.duration<=0||Date.now()-last<3500)return;last=Date.now();const d=store.get(watchKey());d[id]={time:p.currentTime,duration:p.duration,title:v?.title||"Video",thumbnail:v?.thumbnail||"",updatedAt:Date.now()};store.set(watchKey(),d)};p.addEventListener("timeupdate",save);p.addEventListener("pause",save);p.addEventListener("ended",()=>{const d=store.get(watchKey());delete d[id];store.set(watchKey(),d);paintContinue()});const saved=store.get(watchKey())[id];if(saved&&saved.time>5){const resume=()=>{if(p.currentTime<1)p.currentTime=Math.min(saved.time,p.duration-2)};if(p.readyState>=1)resume();else p.addEventListener("loadedmetadata",resume,{once:true})}}return r};
+const oldOpen=openVideo;openVideo=async function(v,id,...a){const r=await oldOpen.call(this,v,id,...a);const p=E("video-player");if(p&&id&&!p.dataset.thovidContinue){p.dataset.thovidContinue="1";let last=0;const save=()=>{if(Date.now()-last<3500||tvRead("paused",false))return;const duration=Number.isFinite(p.duration)?p.duration:Number(v?.duration||0);if((!p.tvLow?.()&&!(duration>0))||Date.now()-last<3500)return;last=Date.now();const d=store.get(watchKey());d[id]={time:p.currentTime,duration,title:v?.title||"Video",thumbnail:v?.thumbnail||"",updatedAt:Date.now()};store.set(watchKey(),d)};p.addEventListener("timeupdate",save);p.addEventListener("pause",save);p.addEventListener("ended",()=>{const d=store.get(watchKey());delete d[id];store.set(watchKey(),d);paintContinue()});const saved=store.get(watchKey())[id];if(saved&&saved.time>5){const resume=()=>{if(!p.tvLow?.()&&Number.isFinite(p.duration)&&p.currentTime<1)p.currentTime=Math.min(saved.time,p.duration-2)};if(p.readyState>=1)resume();else p.addEventListener("loadedmetadata",resume,{once:true})}}return r};
 function searchSuggest(){const input=E("search-box");if(!input||input.dataset.thovidSuggest)return;input.dataset.thovidSuggest="1";const dl=document.createElement("datalist");dl.id="thovid-suggestions";input.setAttribute("list",dl.id);input.parentNode.append(dl);let timer;input.addEventListener("input",()=>{clearTimeout(timer);const q=input.value.trim().toLowerCase();if(q.length<2){dl.replaceChildren();return}timer=setTimeout(async()=>{try{const mode=E("search-mode")?.value||"videos";const values=Object.values(mode==="channels"?(await tvChannels()).val()||{}:tvCards).filter(Boolean).map(x=>String(mode==="channels"?(x.name||x.username||""):(x.title||""))).filter(x=>x.toLowerCase().includes(q)).slice(0,8);dl.replaceChildren();values.forEach(v=>{const o=document.createElement("option");o.value=v;dl.append(o)})}catch(e){console.warn("Suggestions:",e)}},250)})}
 searchSuggest();
 /* Collapse replies and add per-comment like/dislike controls. */
 const oldComment=createComment;createComment=function(c,id,videoId){const node=oldComment(c,id,videoId),replies=node.querySelector(".reply-list");if(replies&&replies.children.length){const n=replies.children.length,b=document.createElement("button");b.textContent="Show "+n+" repl"+(n===1?"y":"ies");replies.hidden=true;b.onclick=()=>{replies.hidden=!replies.hidden;b.textContent=(replies.hidden?"Show ":"Hide ")+n+" repl"+(n===1?"y":"ies")};node.querySelector(".comment-buttons")?.prepend(b)}
 const bar=document.createElement("div");bar.className="thovid-comment-reactions";for(const kind of ["likes","dislikes"]){const b=document.createElement("button");b.textContent=(kind==="likes"?"Like ":"Dislike ")+Number(c[kind]||0);b.onclick=async()=>{if(!currentUser)return showMessage("Log in to react.");try{await runTransaction(ref(db,"videoComments/"+videoId+"/"+id),v=>{if(!v)return v;v.likesBy=v.likesBy||{};v.dislikesBy=v.dislikesBy||{};v.likes=Number(v.likes||0);v.dislikes=Number(v.dislikes||0);const other=kind==="likes"?"dislikes":"likes",uid=currentUser.uid;if(v[kind+"By"][uid]){delete v[kind+"By"][uid];v[kind]=Math.max(0,v[kind]-1)}else{if(v[other+"By"][uid]){delete v[other+"By"][uid];v[other]=Math.max(0,v[other]-1)}v[kind+"By"][uid]=true;v[kind]++}return v})}catch(e){showMessage("Could not react: "+e.message)}};bar.append(b)}node.querySelector(".comment-buttons")?.append(bar);return node};
-/* More specific report categories and details. */
-reportVideo=async function(key){
-if(!currentUser)return showMessage("Log in to report videos.");
-return showSiteBox("Report Video","Select a reason. You do not need to type anything.",[
-{text:"Cancel",action:closeSiteBox},
-...[["Spam","spam"],["Harassment or bullying","harassment"],["Dangerous or harmful content","dangerous"],["Copyright violation","copyright"],["Misinformation","misinformation"],["Impersonation","impersonation"],["Other","other"]].map(([label,reason])=>({text:label,action:async()=>submitVideoReport(key,reason)}))
-]);
-};
+
 /* Crop selected thumbnail image to 16:9 in the existing edit dialog. */
 const oldEdit=openEditModal;openEditModal=function(...a){const r=oldEdit.apply(this,a);const box=E("site-box-container")?.querySelector(".site-box");if(!box||box.querySelector(".thovid-crop-input"))return r;const thumb=box.querySelectorAll('input:not([type="checkbox"])')[1];if(!thumb)return r;const f=document.createElement("input");f.type="file";f.accept="image/*";f.className="thovid-crop-input";f.style.display="block";const label=document.createElement("label");label.textContent="Choose thumbnail image (center-cropped to 16:9)";label.append(f);thumb.insertAdjacentElement("afterend",label);f.onchange=()=>{const file=f.files?.[0];if(!file)return;if(!file.type.startsWith("image/")||file.size>12*1024*1024)return showMessage("Choose an image under 12 MB.");const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const w=Math.min(img.width,img.height*16/9),h=w*9/16,x=(img.width-w)/2,y=(img.height-h)/2,c=document.createElement("canvas");c.width=640;c.height=360;c.getContext("2d").drawImage(img,x,y,w,h,0,0,640,360);thumb.value=c.toDataURL("image/jpeg",.82)};img.src=reader.result};reader.readAsDataURL(file)};return r};
 /* Channel banner is rendered by the existing #channel-banner element in openChannel. Do not create a second banner. */
@@ -15392,12 +15364,6 @@ await thovidOldOpenGames();
 })();
 
 setupThoVidPreRoll=tvPreRoll;
-
-
-
-
-
-
 
 /* THOVID_CLEAN_GAME_AND_CATEGORY_ROUTES_V1
 Supports /games/<firebaseGameId> and /categories/<slug>.
@@ -16023,10 +15989,6 @@ returnToSubscriptions=false;setPageUrl("/subscriptions",true);window.thovidOpenS
 })();
 </script>
 
-
-
-
-
 <style id="thovid-organized-navigation-css">
 #main-navigation{display:flex!important;align-items:flex-end;gap:10px;flex-wrap:wrap;border-bottom:2px solid #777;margin:8px 0 12px;padding:0 4px 0}
 #main-navigation .thovid-top-tab-group{display:flex;align-items:flex-end;gap:4px;flex-wrap:wrap;min-width:0}
@@ -16444,6 +16406,7 @@ window.thovidClosePanels=closePanels;
 const panelObserver=new MutationObserver(records=>{
 const next=records.map(r=>r.target).reverse().find(visible);
 if(next){
+window.scrollTo?.(0,0);next.scrollTo?.(0,0);
 $("app").style.display="block";
 for(const node of views)if(node!==next&&visible(node))node.style.display="none";
 window.thovidPageData?.resetFeedSearch();
@@ -17404,5 +17367,24 @@ body #app>.home-page-layout>#thovid-left-sidebar{grid-row:1/3!important}
 @media(max-width:490px){.tv-grid,#app #recommendations{grid-template-columns:1fr!important}.studio-video-info{width:100%}}
 </style>
 
+<style>
+#moderation-grid:not([hidden]),#report-tabs,#video-reports{display:grid;gap:12px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-items:start}
+#moderation-grid>hr,#moderation-grid>section>hr,#moderation-grid[hidden]{display:none!important}
+#moderation-grid>section,#admin-moderator-area,.report-card,#report-preview article{min-width:0;border:1px solid #bbb;padding:12px;margin:0!important;overflow-wrap:anywhere}
+#moderation-grid h3{font-size:17px;margin:0 0 10px;border-bottom:1px solid #aaa;padding-bottom:7px}
+#moderation-grid p,#report-preview p{font-size:14px;line-height:1.45;white-space:pre-wrap}
+#moderation-grid button,#report-preview button{margin:3px 4px 3px 0;min-height:32px;white-space:normal}
+#moderation-grid :is(select,button,input,textarea){max-width:100%}
+.mod-reports{grid-column:1/-1}
+#report-tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:4px}
+#report-tabs button[aria-pressed=true]{background:#154678;color:white;font-weight:bold}
+#video-reports{max-height:55vh;overflow:auto}
+.report-card{border-top:3px solid #59718b}
+#report-preview{max-width:960px;margin:12px auto;overflow-wrap:anywhere}
+.review-player{display:block;width:100%;max-height:55vh;background:black}
+.tv-report-dialog{max-height:90vh;overflow:auto}
+.tv-report-dialog :is(select,textarea){display:block;width:100%;margin:10px 0;padding:7px;font:inherit}
+.tv-report-dialog button{margin-right:8px}
+</style>
 </body>
 </html>
