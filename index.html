@@ -16434,9 +16434,13 @@ back.textContent="← Back to Home";
 back.addEventListener("click",()=>$("thovid-sidebar-home").click());
 $("category-view-controls").prepend(back);
 $("recommended-heading").before(panels);
-const panelIds=pages.filter(id=>!["dashboard-view","live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
+const panelIds=pages.filter(id=>!["dashboard-view","channel-view","live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
 const studio=$("dashboard-view");
 if(studio)document.body.append(studio);
+const channelPage=$("channel-view");if(channelPage)document.body.insertBefore(channelPage,studio||null);
+const channelVisible=()=>channelPage&&channelPage.style.display==="block";
+function syncChannelPage(){const active=channelVisible();document.body.classList.toggle("thovid-channel-active",!!active);if(active){closePanels();$("app").style.display="none";}}
+if(channelPage)new MutationObserver(syncChannelPage).observe(channelPage,{attributes:true,attributeFilter:["style"]});
 const studioVisible=()=>studio&&studio.style.display==="block";
 function syncStudio(){const active=studioVisible();document.body.classList.toggle("thovid-studio-active",!!active);if(active){closePanels();$("app").style.display="none";}}
 if(studio)new MutationObserver(syncStudio).observe(studio,{attributes:true,attributeFilter:["style"]});
@@ -16452,7 +16456,7 @@ window.thovidClosePanels=closePanels;
 const panelObserver=new MutationObserver(records=>{
 const next=records.map(r=>r.target).reverse().find(visible);
 if(next){
-if(studioVisible()){next.style.display="none";return;}
+if(studioVisible()||channelVisible()){next.style.display="none";return;}
 window.scrollTo?.(0,0);next.scrollTo?.(0,0);
 $("app").style.display="block";
 for(const node of views)if(node!==next&&visible(node))node.style.display="none";
@@ -17375,6 +17379,9 @@ height:auto!important;max-height:none!important;overflow:visible!important;box-s
 body.thovid-studio-active #app,body.thovid-studio-active > header,body.thovid-studio-active #search-area,body.thovid-studio-active #user-area,body.thovid-studio-active #masthead-bar-contents{display:none!important}
 body.thovid-studio-active #dashboard-view{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;max-width:none!important;margin:0!important;display:block!important;overflow:auto!important;z-index:49000!important;background:#fafafa}
 body.dark-mode.thovid-studio-active #dashboard-view{background:#181818;color:#eee}
+body.thovid-channel-active #app,body.thovid-channel-active #search-area{display:none!important}
+body.thovid-channel-active #channel-view{position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;margin:0!important;padding:12px;min-width:0;box-sizing:border-box}
+body.thovid-channel-active #channel-videos{min-width:0}
 body.feed-panel-open #user-area{display:flex!important}
 body.feed-panel-open #masthead-bar-contents{display:flex!important}
 body.feed-panel-open .home-main-column>:not(#feed-panels),
