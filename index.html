@@ -2822,7 +2822,7 @@ return { server, ok: false, reason: error.name === "AbortError" ? "timed out" : 
 // Probes all candidates at once but still respects priority order: the highest
 // priority usable server wins, and lower ones are only taken if the better ones
 // have not answered within a few seconds of the first usable reply.
-function thovidPickUploadServer(candidates, uploadId, fileSize) {
+function thovidPickUploadServer(candidates, uploadId, fileSize, wants240=false) {
 return new Promise(resolve => {
 if (!candidates.length) return resolve({ picked: null, sawBusy: false });
 const results = new Array(candidates.length).fill(null);
@@ -2832,7 +2832,7 @@ const finish = () => {
 if (decided) return;
 decided = true;
 clearTimeout(graceTimer);
-const picked = results.find(r=>r?.usable&&r.capacity?.resume)||results.find(r=>r?.usable&&r.capacity?.chunkSize&&fileSize>4194304)||results.find(r => r && r.ok && r.usable) || null;
+const picked = results.find(r=>r?.usable&&r.capacity?.resume)||results.find(r=>r?.usable&&r.capacity?.chunkSize&&(wants240||fileSize>4194304))||results.find(r => r && r.ok && r.usable) || null;
 const sawBusy = results.some(r => r && r.ok && !r.usable);
 resolve({ picked, sawBusy });
 };
@@ -2843,14 +2843,16 @@ const evaluate = () => {
 // result received so far. This lets Server 8 (and other backups)
 // accept uploads while a sleeping server wakes in the background.
 const anyUsable = results.some(r => r && r.ok && r.usable);
+if(results.every(Boolean)){finish();return true}
+if(wants240&&anyUsable&&!results.some(r=>r?.usable&&r.capacity?.chunkSize)){
+if(!graceTimer)graceTimer=setTimeout(finish,6000);
+return true;
+}
 if (anyUsable) {
 if (!graceTimer) graceTimer = setTimeout(finish, 1800);
 return true;
 }
-if (results.every(Boolean)) {
-finish();                                      // all servers answered, none usable
-return true;
-}
+
 return false;
 };
 candidates.forEach((server, index) => {
@@ -3010,7 +3012,7 @@ if (!candidates.length) break;
 
 if (onProgress) onProgress(0, candidates[0], "connecting");
 console.log("ThoVid: checking which upload server can take the video now:", candidates);
-const { picked, sawBusy } = await thovidPickUploadServer(candidates, uploadId, fileSize);
+const { picked, sawBusy } = await thovidPickUploadServer(candidates, uploadId, fileSize, form.get("dataSaver")==="1");
 
 if (!picked) {
 // Nothing reachable, or everything is full. The video has NOT been sent anywhere.
@@ -3306,7 +3308,7 @@ $("settings-birth-date").max=birthDateMax;
 const ADMIN_EMAIL="thomaxthan4@gmail.com";
 
 let currentUser=null;
-const tv4="https://thovidserver4.onrender.com";
+
 const tvNode=(tag,label="")=>Object.assign(document.createElement(tag),{textContent:label});
 function tvButton(label,action){
 const b=tvNode("button",label);b.type="button";
@@ -3337,13 +3339,52 @@ if(old&&old.until>Date.now())return old.data;
 const data=get(ref(db,"channels")).catch(e=>{tvChannelCache.delete("all");throw e});
 tvChannelCache.set("all",{until:Date.now()+30000,data});return data;
 }
+const tvHealthCache=new Map();
+function tvProbe(server){
+const previous=tvHealthCache.get(server);
+if(previous&&previous.until>Date.now())return previous.promise;
+const entry={until:Date.now()+65000};
+entry.promise=thovidFetchJson(server+"/health",60000).then(({response,body})=>response.ok&&body?.ok?body:null).catch(()=>null).then(info=>{
+entry.until=Date.now()+(info?30000:5000);
+return info;
+});
+tvHealthCache.set(server,entry);
+return entry.promise;
+}
 async function tvRequest(route,data){
 if(!currentUser)throw Error("Please sign in.");
 const token=await currentUser.getIdToken();
-const r=await fetch(tv4+route,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(data),signal:AbortSignal.timeout(65000)});
-const result=await r.json().catch(()=>null);
-if(!r.ok||!result?.success)throw Error(result?.error||"Server 4 is unavailable or declined the request. Try again later.");
-return result;
+const gif=route==="/comment-gif";
+const playerAd=route.startsWith("/thovid-ads/");
+const servers=[...new Set(UPLOAD_SERVERS)];
+const headers={Authorization:"Bearer "+token};
+if(!gif)headers["Content-Type"]="application/json";
+if(route==="/thovid-ads/request")data={...data,operationId:crypto.randomUUID()};
+const body=gif?data:JSON.stringify(data);
+// Probe in parallel so an offline host cannot hold up every backup.
+// Only send the actual operation to one host at a time.
+const results=[];
+const probes=servers.map((server,i)=>tvProbe(server).then(info=>{results[i]=info}));
+const pending=new Set(servers.keys());
+let last;
+while(pending.size){
+await Promise.race([...pending].map(i=>probes[i]));
+for(const i of pending){
+if(results[i]===undefined)continue;
+pending.delete(i);
+const info=results[i];
+if(!info||playerAd&&!info.playerAdsV2)continue;
+let response,result;
+try{
+response=await fetch(servers[i]+route,{method:"POST",headers,body,signal:AbortSignal.timeout(25000)});
+result=await response.json().catch(()=>null);
+}catch{continue}
+if(response.ok&&(gif?result?.image:result?.success))return result;
+if(result?.error)last=result.error;
+if(result&&[400,401,403,409,413,422].includes(response.status))throw Error(last||"Request declined.");
+}
+}
+throw Error(last||"No available server supports this action right now. Please try later.");
 }
 const tvAction=(action,id,key,value)=>tvRequest("/social/action",{action,id,key,value});
 async function tvSendParts(server,form,id,onProgress,size){
@@ -3383,9 +3424,7 @@ const data=new DataView(await file.slice(0,10).arrayBuffer());
 if(data.getUint32(0)!==0x47494638||data.getUint16(6,true)>1200||data.getUint16(8,true)>1200)throw Error("Choose a smaller GIF.");
 return new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(file)});
 }
-const r=await fetch(tv4+"/comment-gif",{method:"POST",headers:{Authorization:"Bearer "+await currentUser.getIdToken()},body:file,signal:AbortSignal.timeout(65000)});
-if(!r.ok)throw Error("GIF compression unavailable. Use a GIF under 175 KB or try later.");
-return (await r.json()).image;
+return (await tvRequest("/comment-gif",file)).image;
 }
 const image=await tvImage(file,480);
 if(image.length>240000)throw Error("Choose a smaller image.");
@@ -3566,9 +3605,16 @@ clip.onloadedmetadata=()=>{clearTimeout(timer);if(!(clip.duration>0&&clip.durati
 clip.onplaying=()=>{clearTimeout(timer);play.hidden=true};
 clip.onwaiting=()=>{clearTimeout(timer);timer=setTimeout(()=>finish(true),12000)};
 clip.onpause=()=>play.hidden=false;
-clip.ontimeupdate=tick;clip.onended=()=>finish(true);clip.onerror=()=>finish(false);
+const adHosts=[...new Set(UPLOAD_SERVERS)];
+let hostIndex=0;
+function tryAdHost(){
+if(done)return;
+if(hostIndex>=adHosts.length)return finish(false);
+clip.src=adHosts[hostIndex++]+"/stream/"+encodeURIComponent(v.driveFileId);
+}
+clip.ontimeupdate=tick;clip.onended=()=>finish(true);clip.onerror=()=>{if(clip.currentTime>0||play.hidden)finish(true);else tryAdHost()};
 wrap.append(box);timer=setTimeout(()=>finish(false),12000);
-clip.src=(UPLOAD_SERVERS.includes(v.serverBase)?v.serverBase:UPLOAD_SERVERS[0])+"/stream/"+encodeURIComponent(v.driveFileId);
+tryAdHost();
 }catch(e){console.warn("Ad unavailable",e.message)}
 }
 function tvFilterForum(){
@@ -5387,9 +5433,7 @@ if(!currentUser)throw new Error("Please sign in first.");
 const token=await currentUser.getIdToken();
 let lastError=null;
 // Always try the primary server first; continue through backups on failure.
-// Premium expiry/retention support is deployed on Server 4 and backup Server 5 first.
-// All other configured servers remain in the fallback chain.
-const premiumServers=[UPLOAD_SERVERS[3],UPLOAD_SERVERS[4],...UPLOAD_SERVERS.filter((_,index)=>index!==3&&index!==4)].filter(Boolean);
+const premiumServers=UPLOAD_SERVERS;
 for(const server of premiumServers){
 try{
 const controller=new AbortController();
@@ -8350,7 +8394,7 @@ videoAccess.style.display="block";
 videoAccess.style.width="100%";
 videoAccess.innerHTML='<option value="everyone">Everyone</option><option value="premium">Premium users only</option>';
 const tvSmall=tvNode("input");tvSmall.type="checkbox";
-const tvSmallLabel=tvNode("label");tvSmallLabel.append(tvSmall," Add a 240p Data Saver copy on Server 4 (public uploads only, takes longer)");
+const tvSmallLabel=tvNode("label");tvSmallLabel.append(tvSmall," Add a 240p Data Saver copy when available (public uploads only, takes longer)");
 videoAccess.onchange=()=>tvSmall.disabled=videoAccess.value!=="everyone";
 const accessHelp=document.createElement("small");
 accessHelp.textContent="Premium-only videos remain visible to everyone, but only active Premium members can play them.";
@@ -8809,9 +8853,9 @@ console.warn("New video notifications could not be sent:",notificationError);
 closeSiteBox();
 
 showMessage(
-collaborationDeliveryFailed
+(collaborationDeliveryFailed
 ? "Video published, but the collaboration notification could not be confirmed. The invitation is saved and will be recovered when the invited channel owner signs in."
-: (scheduledAt?"Video uploaded and scheduled.":"Video uploaded and published.")
+: (scheduledAt?"Video uploaded and scheduled.":"Video uploaded and published."))+(form.get("dataSaver")==="1"&&!data.lowQualityFileId?" The original was saved without a 240p copy.":"")
 );
 
 
@@ -9462,7 +9506,7 @@ availableServers.forEach((server,index)=>{
 addCandidate("Premium stream server "+(index+1),server+"/stream/"+encodeURIComponent(fileId));
 });
 }else{
-if(tvRead("saver",false)&&/^[-\w]+$/.test(video.lowBitrateFileId||""))addCandidate("Data Saver",tv4+"/stream/"+encodeURIComponent(video.lowBitrateFileId));
+if(tvRead("saver",false)&&/^[-\w]+$/.test(video.lowBitrateFileId||""))availableServers.forEach((server,index)=>addCandidate("Data Saver "+(index+1),server+"/stream/"+encodeURIComponent(video.lowBitrateFileId)));
 addCandidate("saved video URL", originalVideoUrl);
 if (originalServer) {
 addCandidate("original upload server", originalServer + "/stream/" + encodeURIComponent(fileId));
