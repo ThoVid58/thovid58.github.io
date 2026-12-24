@@ -9292,7 +9292,7 @@ $("masthead-search-form")?.addEventListener("submit",e=>{e.preventDefault();sear
 let searchRequestToken = 0;
 const searchButton=$("search-btn");
 function tvSeparateSearch(){
- return document.body.dataset.page!=="index"&&/^\/(?:channel=|video=|games(?:\/|$))/.test(location.pathname)
+ return /^\/(?:channel=|video=|games(?:\/|$))/.test(location.pathname)||["channel","watch","games"].includes(document.body.dataset.page)
 }
 function tvSearchPath(term,mode,sort){
  const params=new URLSearchParams()
@@ -10194,7 +10194,7 @@ const path=tvSearchPath(term,mode,sort)
 if(tvSeparateSearch()){
  const dest=new URL(path,location.origin)
  dest.searchParams.set("route",dest.pathname)
- location.assign("/?"+dest.searchParams)
+ location.assign("/index.html?"+dest.searchParams)
  return
 }
 if(path!==location.pathname+location.search)thovidSetSimpleUrl(path,false,{thovidRoute:true,type:"search",term,mode});
