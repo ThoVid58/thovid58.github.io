@@ -389,7 +389,20 @@ card.appendChild(badge);
 }
 }
 
+// Reuse the last successful public thumbnail URL so the HTTP cache can serve it.
+const cacheKey="tv:thumb:"+thumbnailId+":"+(tvRead("saver",false)||innerWidth<600?240:480);
+if(thumbnailId&&candidates.length>1){
+try{
+const preferred=candidates.indexOf(localStorage.getItem(cacheKey));
+if(preferred>0)candidates.unshift(...candidates.splice(preferred,1));
+}catch{}
+}
 let candidateIndex = 0;
+img.onload=()=>{
+const url=candidates[candidateIndex];
+if(!thumbnailId||!url||url.length>512||!UPLOAD_SERVERS.some(base=>url.startsWith(base+"/thumbnail/")))return;
+try{if(localStorage.getItem(cacheKey)!==url)localStorage.setItem(cacheKey,url)}catch{}
+};
 img.onerror = () => {
 candidateIndex++;
 if (candidateIndex < candidates.length) {
@@ -718,16 +731,195 @@ canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Ma
 canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);img.close();
 return canvas.toDataURL("image/jpeg",.78);
 }
+// GIF89a with one RGB332 palette. Each frame gets an independent LZW dictionary.
+function tvGifFrame(bytes,rgba,w,h,delay){
+bytes.push(33,249,4,9,delay&255,delay>>8,0,0,44,0,0,0,0,w,0,h,0,0,8);
+const dict=new Map(),block=[];
+let bits=0,count=0,next=258,width=9;
+function flush(){bytes.push(block.length,...block);block.length=0}
+function emit(code){
+bits|=code<<count;count+=width;
+while(count>=8){
+block.push(bits&255);bits>>>=8;count-=8;
+if(block.length===255)flush();
+}
+if(next===(1<<width)&&width<12)width++;
+}
+emit(256);
+let prefix=-1;
+for(let i=0;i<rgba.length;i+=4){
+const color=rgba[i+3]<128?0:((rgba[i]&224)|((rgba[i+1]>>3)&28)|(rgba[i+2]>>6))||1;
+if(prefix<0){prefix=color;continue}
+const key=prefix*256+color,match=dict.get(key);
+if(match!==undefined){prefix=match;continue}
+emit(prefix);
+if(next<4096)dict.set(key,next++);
+else{emit(256);dict.clear();next=258;width=9}
+prefix=color;
+}
+emit(prefix);emit(257);
+if(count)block.push(bits&255);
+if(block.length)flush();
+bytes.push(0);
+}
+function tvEncodeGif(frames,w,h){
+const bytes=[71,73,70,56,57,97,w,0,h,0,247,0,0];
+for(let i=0;i<256;i++)bytes.push(Math.round((i>>5)*255/7),Math.round(((i>>2)&7)*255/7),i===1?0:(i&3)*85);
+bytes.push(33,255,11,...new TextEncoder().encode("NETSCAPE2.0"),3,1,0,0,0);
+for(const frame of frames){
+tvGifFrame(bytes,frame.pixels,w,h,frame.delay);
+if(bytes.length>=150000)return null;
+}
+return new Uint8Array([...bytes,59]);
+}
+// Older browsers lack ImageDecoder. Decode frames incrementally with a bounded
+// pixel budget, compositing transparent patches and applying GIF disposal.
+function tvGifReader(data,w,h){
+const bytes=new Uint8Array(data);
+let offset=13,delay=10,transparent=-1,disposal=0,work=0;
+const canvas=tvNode("canvas");
+canvas.width=w;canvas.height=h;
+const ctx=canvas.getContext("2d",{willReadFrequently:true});
+function check(ok){if(!ok)throw Error("Invalid or overly complex GIF")}
+function take(n){const start=offset;offset+=n;check(offset<=bytes.length);return bytes.subarray(start,offset)}
+function byte(){check(offset<bytes.length);return bytes[offset++]}
+function word(){return byte()+(byte()<<8)}
+function palette(flags){return flags&128?take(6<<(flags&7)):null}
+const globalPalette=palette(bytes[10]);
+function blocks(){
+const start=offset;
+let length=0;
+for(let n;n=byte();){take(n);length+=n}
+const result=new Uint8Array(length);
+let p=start;
+for(let i=0;i<length;){const n=bytes[p++];result.set(bytes.subarray(p,p+n),i);p+=n;i+=n}
+return result;
+}
+function unpack(min,src,size){
+check(min>=2&&min<=8);
+const clear=1<<min,end=clear+1,out=new Uint8Array(size);
+const prefix=new Uint16Array(4096),suffix=new Uint8Array(4096),stack=new Uint8Array(4097);
+let width=min+1,next=end+1,prev=-1,first=0,pos=0,bit=0;
+while(pos<size){
+check(bit+width<=src.length*8);
+const i=bit>>3,code=((src[i]|src[i+1]<<8|src[i+2]<<16)>>>(bit&7))&((1<<width)-1);
+bit+=width;
+if(code===clear){width=min+1;next=end+1;prev=-1;continue}
+check(code!==end&&code<=next);
+let value=code,n=0;
+if(code===next){check(prev>=0);stack[n++]=first;value=prev}
+while(value>=clear){check(value>end&&value<next&&n<4096);stack[n++]=suffix[value];value=prefix[value]}
+stack[n++]=first=value;
+check(n+pos<=size);
+while(n)out[pos++]=stack[--n];
+if(prev>=0&&next<4096){
+prefix[next]=prev;suffix[next++]=first;
+if(next===(1<<width)&&width<12)width++;
+}
+prev=code;
+}
+return out;
+}
+return function*(){
+while(offset<bytes.length){
+const marker=byte();
+if(marker===59)return;
+if(marker===33){
+const kind=byte(),ext=blocks();
+if(kind===249&&ext.length===4){
+delay=(ext[1]+256*ext[2])||10;transparent=ext[0]&1?ext[3]:-1;disposal=(ext[0]>>2)&7;
+}
+continue;
+}
+check(marker===44);
+const x=word(),y=word(),width=word(),height=word(),flags=byte();
+work+=w*h;
+check(width&&height&&x+width<=w&&y+height<=h&&work<=100000000);
+const colors=palette(flags)||globalPalette;
+check(colors);
+const indices=unpack(byte(),blocks(),width*height);
+const patch=ctx.getImageData(x,y,width,height),pixels=patch.data;
+const restore=disposal===3?ctx.getImageData(x,y,width,height):null;
+let k=0;
+for(const [start,step] of flags&64?[[0,8],[4,8],[2,4],[1,2]]:[[0,1]]){
+for(let row=start;row<height;row+=step){
+for(let p=row*width*4,stop=p+width*4;p<stop;p+=4){
+const color=indices[k++];
+if(color===transparent)continue;
+check(color*3+2<colors.length);
+pixels[p]=colors[color*3];pixels[p+1]=colors[color*3+1];pixels[p+2]=colors[color*3+2];pixels[p+3]=255;
+}
+}
+}
+ctx.putImageData(patch,x,y);
+yield {image:canvas,delay};
+if(disposal===2)ctx.clearRect(x,y,width,height);
+if(restore)ctx.putImageData(restore,x,y);
+delay=10;transparent=-1;disposal=0;
+}
+}();
+}
+async function tvLocalGif(file,width,height,native=!!globalThis.ImageDecoder){
+const data=await file.arrayBuffer();
+let decoder;
+try{
+if(native){
+decoder=new ImageDecoder({type:"image/gif",data,preferAnimation:true});
+await decoder.tracks.ready;
+}
+const reader=native?null:tvGifReader(data,width,height);
+const total=native?decoder.tracks.selectedTrack.frameCount:400;
+if(!total)return null;
+const canvas=tvNode("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+const scale=Math.min(1,180/Math.max(width,height));
+canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+const samples=[];
+let time=0;
+for(let i=0;i<Math.min(total,400)&&time<800;i++){
+if(!native&&i%8===0)await new Promise(resolve=>setTimeout(resolve,0));
+const frame=native?await decoder.decode({frameIndex:i}):reader.next().value;
+if(!frame)break;
+const {image}=frame;
+try{
+if(i<2||time-samples.at(-1).start>=10){
+ctx.clearRect(0,0,canvas.width,canvas.height);
+ctx.drawImage(image,0,0,canvas.width,canvas.height);
+samples.push({start:time,data:ctx.getImageData(0,0,canvas.width,canvas.height)});
+}
+time+=Math.max(2,frame.delay||Math.round((image.duration||100000)/10000));
+}finally{if(native)image.close()}
+}
+if(!samples.length)return null;
+const small=tvNode("canvas"),draw=small.getContext("2d",{willReadFrequently:true});
+for(const [size,step] of [[180,10],[120,14],[84,18],[52,25]]){
+const ratio=Math.min(1,size/Math.max(canvas.width,canvas.height));
+const w=small.width=Math.max(1,Math.round(canvas.width*ratio));
+const h=small.height=Math.max(1,Math.round(canvas.height*ratio));
+const frames=[];
+for(const {start,data} of samples){
+if(frames.length&&start-frames.at(-1).start<step&&samples.length>2)continue;
+ctx.putImageData(data,0,0);
+draw.clearRect(0,0,w,h);draw.drawImage(canvas,0,0,w,h);
+if(frames.length)frames.at(-1).delay=start-frames.at(-1).start;
+frames.push({start,pixels:draw.getImageData(0,0,w,h).data,delay:Math.max(2,Math.min(time,800)-start)});
+}
+const encoded=tvEncodeGif(frames,w,h);
+if(encoded)return new Blob([encoded],{type:"image/gif"});
+}
+return null;
+}catch(error){if(native)return tvLocalGif(file,width,height,false);throw error}
+finally{decoder?.close()}
+}
 async function tvAttachment(file){
 if(!file)return "";
 if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)||file.size>3145728)throw Error("Choose a GIF, JPEG, PNG or WebP up to 3 MB.");
 if(file.type==="image/gif"){
 if(file.size<10)throw Error("Choose a valid GIF.");
-if(file.size<=175000){
 const data=new DataView(await file.slice(0,10).arrayBuffer());
-if(data.getUint32(0)!==0x47494638||data.getUint16(6,true)>1200||data.getUint16(8,true)>1200)throw Error("Choose a smaller GIF.");
-return new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(file)});
-}
+const w=data.getUint16(6,true),h=data.getUint16(8,true);
+if(data.getUint32(0)!==0x47494638||![0x3761,0x3961].includes(data.getUint16(4))||!w||!h||Math.max(w,h)>1920)throw Error("Choose a valid GIF up to 1920 pixels wide and tall.");
+const ready=file.size<=150000&&Math.max(w,h)<=1200?file:await tvLocalGif(file,w,h).catch(()=>null);
+if(ready)return new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error("Could not read this GIF."));reader.readAsDataURL(ready)});
 return (await tvRequest("/comment-gif",file)).image;
 }
 let image=await tvImage(file,480);
@@ -7943,7 +8135,7 @@ const clear=tvNode("button","Remove");clear.type="button";clear.onclick=()=>{fil
 attachmentRow.append(file,choose,filename,clear);area.append(input,attachmentRow,btn);
 }
 
-function loadComments(videoId,limit=30){
+function loadComments(videoId,limit=tvRead("saver",false)?5:12){
 if(currentCommentsUnsubscribe){
 currentCommentsUnsubscribe()
 }
@@ -7980,7 +8172,7 @@ list.appendChild(
 createComment(data[k],k,videoId)
 )
 })
-if(keys.length>=limit)list.append(tvButton("Load older comments",()=>loadComments(videoId,limit+30)));
+if(keys.length>=limit)list.append(tvButton("Load older comments",()=>loadComments(videoId,limit+12)));
 },
 e=>{
 console.error(e);
@@ -8374,7 +8566,12 @@ if (btn) btn.disabled = true;
 try {
 const r = push(ref(db, "videoComments/" + videoId));
 
-const attachment=await tvAttachment(file);
+const label=btn?.textContent;
+let attachment;
+try{
+if(file&&btn)btn.textContent="Preparing…";
+attachment=await tvAttachment(file);
+}finally{if(btn)btn.textContent=label}
 await set(r, {
 text,
 ...(attachment?{attachment}:{}),
