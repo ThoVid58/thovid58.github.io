@@ -2820,7 +2820,7 @@ try{
 if(typeof loadVideos==="function")loadVideos();
 const searchArea=document.getElementById("search-area");
 const searchBox=document.getElementById("search-box");
-if(searchArea && searchArea.style.display!=="none" && searchBox?.value.trim()){
+if(searchArea && searchArea.style.display!=="none" && searchButton?.dataset.searchActive==="true" && searchBox?.value.trim()){
 void searchSite();
 }
 }catch(adRefreshError){
@@ -8987,7 +8987,7 @@ $("channel-directory-search-btn").onclick=searchChannelDirectory;
 $("channel-directory-search").addEventListener("keydown",e=>{if(e.key==="Enter")searchChannelDirectory()});
 $("search-mode").addEventListener("change",()=>{
 $("search-box").placeholder=$("search-mode").value==="channels"?"Search channel names or usernames":"Search videos";
-if($("search-box").value.trim())searchSite();
+if($("search-box").value.trim()&&!tvSeparateSearch())searchSite();
 });
 
 const gamesLink=$("games-link");
@@ -9291,6 +9291,39 @@ finally{button.disabled=false;}
 $("masthead-search-form")?.addEventListener("submit",e=>{e.preventDefault();searchSite()});
 let searchRequestToken = 0;
 const searchButton=$("search-btn");
+function tvSeparateSearch(){
+ return document.body.dataset.page!=="index"&&/^\/(?:channel=|video=|games(?:\/|$))/.test(location.pathname)
+}
+function tvSearchPath(term,mode,sort){
+ const params=new URLSearchParams()
+ if(mode==="channels")params.set("mode","channels")
+ else if(sort&&sort!=="relevance")params.set("sort",sort)
+ return "/search="+encodeURIComponent(term)+(params.size?"?"+params:"")
+}
+// Keep the global search bar above the Games directory and player.
+if(document.body.dataset.page==="games"){
+ for(const id of ["games-view","game-player-view"]){
+ const page=$(id)
+ Object.assign(page.style,{position:"static",inset:"auto",overflow:"visible"})
+ }
+}
+const incomingSearch=new URLSearchParams(location.search)
+const searchPath=incomingSearch.get("route")
+if(document.body.dataset.page==="index"&&searchPath?.startsWith("/search=")){
+ incomingSearch.delete("route")
+ history.replaceState({thovidRoute:true,type:"search"},"",searchPath+(incomingSearch.size?"?"+incomingSearch:"")+location.hash)
+ document.body.classList.add("feed-search")
+}
+const searchOrigin=document.referrer.startsWith(location.origin+"/")?new URL(document.referrer).pathname:""
+const returnLabel=searchOrigin.startsWith("/channel=")?"channel":searchOrigin.startsWith("/games")?"Games":searchOrigin.startsWith("/video=")?"video":""
+$("search-box").addEventListener("input",()=>{
+ if(searchButton.dataset.searchActive==="true"&&$("search-box").value.trim()){
+ searchButton.dataset.searchActive="false"
+ searchButton.textContent="Search"
+ searchButton.title="Search"
+ searchButton.setAttribute("aria-label","Search")
+ }
+})
 
 if(searchButton){
 searchButton.onclick=()=>{
@@ -9425,6 +9458,7 @@ $("search-area").style.display="block";
 $("app").style.display="block";
 $("search-back-btn").style.display="inline-block";
 $("search-back-btn").setAttribute("aria-hidden","false");
+$("search-back-btn").textContent=returnLabel&&history.length>1?"← Back":"← Back to Home";
 if(searchButton){
 searchButton.dataset.searchActive="true";
 searchButton.textContent="×";
@@ -9449,8 +9483,8 @@ results.innerHTML="";
 let found=false;
 if(mode==="channels"){
 for(const [id,c] of Object.entries(channels)){
-if(!c||channelIsUnavailable(c))continue;
-const hay=[c.name,c.username,c.description,c.ownerEmail].join(" ").toLocaleLowerCase();
+if(!c||channelIsUnavailable(c)||tvBlocked(c.ownerId))continue;
+const hay=[c.name,c.username,c.description].join(" ").toLocaleLowerCase();
 if(!terms.every(term=>hay.includes(term)))continue;
 found=true;
 const row=document.createElement("div");row.className="channel";row.style.cursor="pointer";
@@ -9473,6 +9507,7 @@ let promotedSearchIds=new Set();
 if(mode==="videos"&&(!currentUser||(premiumStatusKnown&&!isPremium))){
 try{
 const ads=await getThoVidActiveAds(videos,channels,terms);
+if(requestToken!==searchRequestToken)return;
 for(const ad of ads){
 const v=videos[ad.videoId];if(!v)continue;
 if(safeSearch&&videoHasModerationWarning(v))continue;
@@ -9482,7 +9517,7 @@ if(card){results.appendChild(card);promotedSearchIds.add(ad.videoId);found=true;
 }catch(adError){console.warn("ThoVid search ads could not be loaded:",adError);}
 }
 for(const [id,v] of Object.entries(videos)){
-if(!v||v.terminated||(safeSearch&&videoHasModerationWarning(v))||(v.banned&&banIsActive(v.ban))||(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))continue;
+if(!v||v.private||["private","unlisted"].includes(v.visibility)||v.terminated||(safeSearch&&videoHasModerationWarning(v))||(v.banned&&banIsActive(v.ban))||(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))continue;
 const c=channels[v.channelId];if(tvBlocked(v.ownerId)||channelIsUnavailable(c))continue;
 const hay=[v.title,v.description,v.videoType,c?.name,c?.username,...(Array.isArray(v.tags)?v.tags:[])].join(" ").toLocaleLowerCase();
 if(terms.every(term=>hay.includes(term))){
@@ -9548,12 +9583,13 @@ showCategoryVideos(button.dataset.videoCategory || "all");
 });
 });
 $("search-back-btn")?.addEventListener("click",()=>{
+if(returnLabel&&history.length>1){history.back();return}
 showHomeTab();
 thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
 
 });
 
-$("search-sort")?.addEventListener("change",()=>{if($("search-box").value.trim())searchSite()});
+$("search-sort")?.addEventListener("change",()=>{if($("search-box").value.trim()&&!tvSeparateSearch())searchSite()});
 
 
 
@@ -10153,9 +10189,17 @@ searchSite=async function(...args){
 const term=$("search-box")?.value?.trim()||"";
 if(term){
 const mode=$("search-mode")?.value||"videos";
-const path="/search="+encodeURIComponent(term)+(mode==="channels"?"?mode=channels":"");
-thovidSetSimpleUrl(path,false,{thovidRoute:true,type:"search",term,mode});
+const sort=$("search-sort").value
+const path=tvSearchPath(term,mode,sort)
+if(tvSeparateSearch()){
+ const dest=new URL(path,location.origin)
+ dest.searchParams.set("route",dest.pathname)
+ location.assign("/?"+dest.searchParams)
+ return
+}
+if(path!==location.pathname+location.search)thovidSetSimpleUrl(path,false,{thovidRoute:true,type:"search",term,mode});
 }else{
+if(tvSeparateSearch()){$("search-box").focus();tvReady();return}
 thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});
 }
 return thovidOriginalSearchSite.apply(this,args);
@@ -10164,13 +10208,13 @@ return thovidOriginalSearchSite.apply(this,args);
 function thovidOpenSearchRoute(route){
 const box=$("search-box"),mode=$("search-mode");
 if(!box||!mode)return;
+showApp();
 box.value=route.term||"";
 mode.value=route.mode==="channels"?"channels":"videos";
 box.placeholder=mode.value==="channels"?"Search channel names or usernames":"Search videos";
-showApp();
-showHomeTab();
-box.value=route.term||"";
-mode.value=route.mode==="channels"?"channels":"videos";
+const sort=$("search-sort")
+sort.value=new URLSearchParams(location.search).get("sort")||"relevance"
+if(!sort.value)sort.value="relevance"
 return thovidOriginalSearchSite();
 }
 
@@ -10191,7 +10235,7 @@ if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id
 m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
 m=path.match(/^\/forums(?:\/group=([^/]+))?(?:\/post=([^/]+))?\/?$/);
 if(m){let group=m[1]||null,post=m[2]||null;try{group=group&&decodeURIComponent(group);post=post&&decodeURIComponent(post)}catch{}return {type:"forums",group,post};}
-m=path.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
+m=rawPath.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
 m=path.match(/^\/live(?:=([^/]+))?\/?$/);if(m){let id=m[1]||null;try{id=id&&decodeURIComponent(id)}catch{}return {type:"live",id};}
 const normalized=path.replace(/\/$/,"");
 const simple={"/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/settings":"settings","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
