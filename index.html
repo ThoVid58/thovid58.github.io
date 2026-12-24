@@ -17457,22 +17457,16 @@ body #app>.home-page-layout>#thovid-left-sidebar{grid-row:1/3!important}
 .tv-report-dialog button{margin-right:8px}
 </style>
 <style id="thovid-channel-isolation-final">
-body:has(> #channel-view[style*="display: block"]) > #app,
-body:has(> #channel-view[style*="display:block"]) > #app,
 body.thovid-channel-active > #app,
 body.thovid-channel-active .home-page-layout,
 body.thovid-channel-active #recommended-heading,
 body.thovid-channel-active #recommendations,
 body.thovid-channel-active #feed-panels,
 body.thovid-channel-active .home-sidebar,
-body.thovid-channel-active #thovid-left-sidebar,
-body.thovid-channel-active #masthead-search-form,
-body.thovid-channel-active .masthead-upload-wrap,
-body.thovid-channel-active > header,
-body.thovid-channel-active > hr {display:none!important}
-body.thovid-channel-active > #masthead-bar-contents{display:block!important;grid-template-areas:none!important;margin:0 0 12px!important;padding:0!important}
-body.thovid-channel-active > #masthead-bar-contents #main-navigation{display:flex!important;width:100%!important}
-body.thovid-channel-active > #channel-view{display:block!important;width:100%!important;max-width:none!important;margin:0!important}
+body.thovid-channel-active #thovid-left-sidebar{display:none!important}
+body.thovid-channel-active > header{display:flex!important}
+body.thovid-channel-active > #masthead-bar-contents{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"navigation navigation" "search upload"!important}
+body.thovid-channel-active > #channel-view{width:100%!important;max-width:none!important;margin:0!important}
 </style>
 <style id="thovid-settings-isolation-final">
 body.thovid-settings-active > #app,body.thovid-settings-active > header,body.thovid-settings-active > hr,body.thovid-settings-active > #masthead-bar-contents,body.thovid-settings-active #search-area,body.thovid-settings-active #user-area,body.thovid-settings-active .home-page-layout,body.thovid-settings-active #feed-panels{display:none!important}
