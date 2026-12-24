@@ -2295,7 +2295,7 @@ Warnings do not ban or remove a video.
 <section id="dashboard-view">
 
 <div class="studio-inner">
-
+<div class="studio-navigation">
 <button id="dashboard-back" class="dashboard-back">← Back</button>
 
 <div id="studio-channel-identity" style="display:flex;align-items:center;gap:10px;margin:8px 0 14px;padding:10px;border:1px solid #ddd;background:#fff"><img id="studio-sidebar-profile" alt="Channel profile" style="width:54px;height:54px;border-radius:50%;object-fit:cover"><div style="min-width:0"><strong id="studio-sidebar-name">My Channel</strong><div id="studio-sidebar-username" style="font-size:12px;color:#666"></div><a id="studio-sidebar-link" href="#" style="font-size:12px;color:#065fd4">Open public channel</a></div></div>
@@ -2318,6 +2318,7 @@ Warnings do not ban or remove a video.
 <button class="studio-tab" data-studio-tab="ads">ThoVid Ads</button>
 </div>
 
+</div>
 <div id="studio-overview" class="studio-page">
 
 <div class="studio-grid">
@@ -2357,7 +2358,7 @@ Warnings do not ban or remove a video.
 </button>
 <button class="studio-tool" data-studio-tab="editor">
 <strong>Video editor</strong>
-<span>Trim a video or remove its audio before uploading.</span>
+<span>Trim videos, mix music, adjust colors and speed, then export.</span>
 </button>
 <button class="studio-tool" data-studio-tab="playlists">
 <strong>Playlists</strong>
@@ -4669,8 +4670,8 @@ $("playlist-view").style.display="none";
 $("dashboard-view").style.display="block";
 tvTop("dashboard-view");
 
-await loadStudio();
 openStudioPage("overview");
+try{await loadStudio();}catch(error){console.error("Studio data loading:",error);showMessage("Studio opened, but some channel data could not load: "+error.message);}
 
 if(dashboardLikesInterval){
 clearInterval(dashboardLikesInterval)
@@ -13793,6 +13794,7 @@ $("studio-video-count-visible").textContent=count+" of "+items.length;
 $("studio-video-filter").oninput=filterStudioVideos;
 $("studio-video-sort").onchange=filterStudioVideos;
 function openStudioPage(page){
+if(!["overview","analytics","videos","editor","playlists","drafts","scheduled","profile","ads"].includes(page))page="overview";
 $("dashboard-view").scrollTop=0;
 
 
@@ -13814,12 +13816,8 @@ document.querySelectorAll('[data-studio-tab="'+page+'"]').forEach(x=>{
 x.classList.add("active")
 });
 
-if(page==="analytics")loadStudioAnalytics();
-if(page==="videos")loadStudioVideos();
-if(page==="playlists")loadStudioPlaylists();
-if(page==="drafts")loadStudioDrafts();
-if(page==="scheduled")loadStudioScheduled();
-if(page==="ads")loadThoVidAdsStudio();
+const loader={analytics:loadStudioAnalytics,videos:loadStudioVideos,playlists:loadStudioPlaylists,drafts:loadStudioDrafts,scheduled:loadStudioScheduled,ads:loadThoVidAdsStudio}[page];
+if(loader)Promise.resolve().then(()=>loader()).catch(error=>{console.error("Studio "+page,error);showMessage("Could not load "+page+": "+error.message);});
 
 }
 
@@ -17210,9 +17208,15 @@ width:82px!important;min-width:82px!important;max-width:82px!important
 #premium-channel-design-controls label{display:flex;flex-direction:column;gap:5px;font-size:13px}
 #premium-channel-design-controls input,#premium-channel-design-controls select{width:100%;min-width:0}
 #studio-advanced-analytics{margin-top:16px}
-#dashboard-view .studio-inner{max-width:1400px;margin-left:205px;margin-right:12px}
-#studio-channel-identity{position:fixed;left:12px;top:10px;width:175px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere}
-#dashboard-view .studio-tabs{position:fixed;left:12px;top:150px;bottom:12px;width:175px;display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;overflow-x:hidden;border:1px solid #ddd;background:#fff;padding:7px;gap:4px}
+#dashboard-view .studio-inner{max-width:none;margin:0;display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;align-items:start}
+#dashboard-view .studio-navigation{grid-column:1;grid-row:1;position:sticky;top:0;min-width:0;max-height:calc(100dvh - 24px);overflow:auto;padding:8px;border:1px solid #ccc;background:inherit}
+#dashboard-view .studio-page{grid-column:2;grid-row:1;min-width:0;max-width:100%;overflow-wrap:anywhere}
+#dashboard-view .studio-navigation .studio-header{min-height:0;margin:8px 0}
+#dashboard-view #thovid-studio-quick{grid-column:2;grid-row:2;min-width:0}
+#dashboard-view{isolation:isolate;overscroll-behavior:contain;z-index:49000}
+@media(max-width:760px){#dashboard-view .studio-inner{display:block}#dashboard-view .studio-navigation{position:static;max-height:none;margin-bottom:12px}#dashboard-view .studio-page{width:100%}}
+#studio-channel-identity{position:static;width:auto;display:flex;flex-direction:column;align-items:flex-start;overflow-wrap:anywhere}
+#dashboard-view .studio-tabs{position:static;width:100%;display:flex;flex-direction:column;align-items:stretch;overflow:visible;border:1px solid #ddd;background:inherit;padding:7px;gap:4px}
 #dashboard-view .studio-tab{text-align:left;width:100%;white-space:normal;margin:0}
 #dashboard-view .studio-header{min-height:70px}
 #studio-overview-videos .studio-video-item{align-items:center}
