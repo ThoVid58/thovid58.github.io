@@ -265,21 +265,22 @@ function drawGlobe(s){
  const pin=project(s.pos),dest=project(s.next);
  if(showNames){
  ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";
- const boxes=[[0,0,w,33]];
+ const placed=new Set(),boxes=[[0,0,w,33]];
  if(pin[2]>0)boxes.push([pin[0]-24,pin[1]-24,pin[0]+24,pin[1]+24]);
  function place(p,kind){
+ if(placed.has(p))return;
  const [x,y,z]=project(p);
  if(z<.14||x<0||x>w||y<0||y>h)return;
  const country=kind==="country",highlight=kind==="focus";
  ctx.font=country?"bold 13px Arial":highlight?"bold 14px Arial":"12px Arial";
  const text=country?p.name.toUpperCase():highlight?title(p):p.name;
- const half=ctx.measureText(text).width/2+5;
+ const half=ctx.measureText(text).width/2+(globeZoom<2?11:7);
  if(half*2>w-8)return;
  const tx=Math.min(w-half-3,Math.max(half+3,x));
  for(const offset of country?[0,-19,19]:[-14,16,-36,36]){
  const ty=y+offset;
- if(ty<35||ty>h-12||boxes.some(([l,t,r,b])=>tx+half>l&&tx-half<r&&ty+10>t&&ty-10<b))continue;
- boxes.push([tx-half,ty-10,tx+half,ty+10]);
+ if(ty<35||ty>h-12||boxes.some(([l,t,r,b])=>tx+half>l&&tx-half<r&&ty+13>t&&ty-13<b))continue;
+ placed.add(p);boxes.push([tx-half,ty-13,tx+half,ty+13]);
  if(!country){
  ctx.fillStyle=highlight?"#ffda58":"white";ctx.strokeStyle="#172436";ctx.lineWidth=1.5;
  ctx.beginPath();ctx.arc(x,y,highlight?4:2.4,0,2*Math.PI);ctx.fill();ctx.stroke();
@@ -290,9 +291,9 @@ function drawGlobe(s){
  }
  if(target&&!follow)place(target,"focus");
  if(s.mode==="flight")place(s.next,"focus");
- for(const p of labels)place(p,"country");
+ for(const p of labels)if(globeZoom>=1.5||p.weight>=8)place(p,"country");
  for(const p of anchors)place(p,"city");
- if(globeZoom>1.35)for(const p of route.slice(1,-1))place(p,"city");
+ if(globeZoom>1.35)for(let j=1;j<=stopCount;j++)place(route[j],"city");
  ctx.restore();
  }
 
