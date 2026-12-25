@@ -2487,9 +2487,6 @@ body.thovid-channel-active{min-height:100vh}
 .short-description.expanded{white-space:pre-wrap;overflow-wrap:anywhere}
 .short-description:empty{display:none}
 .short-locked:after{content:"Daily limit reached. Come back tomorrow.";position:absolute;inset:0;display:grid;place-items:center;color:white;background:#111;text-align:center;padding:16px;z-index:20}
-#channel-shorts-panel .tv-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),160px))!important;justify-content:start;align-items:start;gap:9px}
-#channel-shorts-panel .tv-grid .video{width:100%;max-width:160px;margin:0;padding:6px;box-sizing:border-box}
-#channel-shorts-panel .tv-grid .thumbnail{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:contain;background:black}
 .tv-premiere{width:min(680px,100%);margin:18px auto;padding:18px}
 .tv-premiere strong{display:block;background:#222;color:white;text-align:center;font: bold 36px monospace;padding:18px}
 .premiere-chat{height:200px;border:1px solid #bbb;overflow:auto;padding:8px;overflow-wrap:anywhere}
@@ -2500,4 +2497,28 @@ body.thovid-channel-active{min-height:100vh}
 #game-fullscreen.game-close{position:fixed;top:6px;right:6px;z-index:50012}
 #tv-logins{padding-left:30px}
 #tv-trailer{max-width:95%}
-@media(max-width:630px){#channel-shorts-panel .tv-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,122px),1fr))!important}}
+
+#channel-videos,#channel-shorts-panel .tv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px;align-items:start}
+#channel-shorts-panel .tv-grid{max-width:500px}
+#channel-videos>.video,#channel-shorts-panel .video{display:block;width:100%;min-width:0;margin:0;padding:6px;overflow-wrap:anywhere}
+#channel-videos>.video[hidden]{display:none!important}
+#channel-videos>.video .thumbnail,#channel-shorts-panel .video .thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin:0}
+#channel-shorts-panel .video .thumbnail{aspect-ratio:9/16;object-fit:contain;background:#000}
+#channel-videos>:not(.video){grid-column:1/-1}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-title{white-space:normal;overflow-wrap:anywhere;font-size:14px;margin:5px 0}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{display:flex;flex-wrap:wrap;gap:4px;font-size:12px}
+.tv-ad>div{flex-wrap:wrap;gap:3px;padding:4px}
+.tv-ad>div a{overflow-wrap:anywhere;min-width:60px}
+.tv-ad video{height:0;object-fit:contain}
+#tv-upload-format{padding:6px;max-width:100%}
+@media(max-width:650px){
+#channel-videos,#channel-shorts-panel .tv-grid{gap:5px}
+#channel-videos>.video,#channel-shorts-panel .video{padding:3px}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-title{font-size:13px}
+#video-content.tv-short .thovid-ad-player-wrap:not(:fullscreen){width:min(100%,36dvh)!important;max-height:64dvh!important;touch-action:pan-x pinch-zoom}
+#video-content.tv-short .short-controls{font-size:13px;padding:4px;gap:4px}
+#video-content.tv-short .short-controls button{min-height:44px;min-width:44px;padding:4px 6px}
+#video-content.tv-short .video-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#video-content.tv-short .video-main-column{min-width:0}
+#video-content.tv-short .tv-ad button{min-height:36px}
+}
