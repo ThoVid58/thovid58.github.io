@@ -64,7 +64,7 @@ main{width:100%;margin:0}.intro{display:flex;align-items:center;justify-content:
 <div class="stat gifts"><label>Presents Delivered</label><strong id="giftCount">0</strong></div>
 </section>
 <div class="layout">
-<section class="map-card" aria-label="Santa's map"><div class="toolbar"><strong>Santa’s flight map</strong><div class="actions"><button class="btn" id="follow" aria-pressed="true">Follow Santa</button><button class="btn" id="worldView">World view</button><button class="btn" id="flip" hidden>Other side</button><button class="btn" id="globeView" aria-pressed="false">3D satellite</button><span id="earthError" role="status"></span></div></div><div class="map-legend" id="legend"><span>Route</span><button class="btn" id="past" aria-pressed="true"><i class="line"></i>Completed</button><button class="btn" id="future" aria-pressed="true"><i class="dash"></i>Upcoming</button><button class="btn" id="allLines">Show both</button><button class="btn" id="detail" aria-pressed="false">Always show every leg</button><span id="routeScale"></span></div><div class="map-wrap" id="mapWrap"><canvas id="fallbackMap" aria-label="Illustrated map of Santa's journey"></canvas><div id="map" hidden></div><div class="fallback-notice" id="mapNotice">Illustrated world map</div></div><div id="earthTools" hidden><button id="earthPlus" class="btn" aria-label="Zoom globe in">+</button> <button id="earthMinus" class="btn" aria-label="Zoom globe out">−</button> <strong id="zoomValue">1×</strong> <button class="btn" id="names" aria-pressed="true">Labels</button> <button class="btn" id="street">Street map here</button> Drag to rotate · Scroll or pinch to zoom · Blue Marble imagery</div></section>
+<section class="map-card" aria-label="Santa's map"><div class="toolbar"><strong>Santa’s flight map</strong><div class="actions"><button class="btn" id="follow" aria-pressed="true">Follow Santa</button><button class="btn" id="worldView">World view</button><button class="btn" id="flip" hidden>Other side</button><button class="btn" id="globeView" aria-pressed="false">3D satellite</button><span id="earthError" role="status"></span></div></div><div class="map-legend" id="legend"><span>Route</span><button class="btn" id="past" aria-pressed="true"><i class="line"></i>Completed</button><button class="btn" id="future" aria-pressed="true"><i class="dash"></i>Upcoming</button><button class="btn" id="allLines">Show both</button></div><div class="map-wrap" id="mapWrap"><canvas id="fallbackMap" aria-label="Illustrated map of Santa's journey"></canvas><div id="map" hidden></div><div class="fallback-notice" id="mapNotice">Illustrated world map</div></div><div id="earthTools" hidden><button id="earthPlus" class="btn" aria-label="Zoom globe in">+</button> <button id="earthMinus" class="btn" aria-label="Zoom globe out">−</button> <strong id="zoomValue">1×</strong> <button class="btn" id="names" aria-pressed="true">Labels</button> <button class="btn" id="street">Street map here</button> Drag to rotate · Scroll or pinch to zoom · Blue Marble imagery</div></section>
 <aside class="side">
 <section class="panel"><h2>Flight report</h2><div class="mission-row"><span>Stops visited</span><strong id="stops">0</strong></div><div class="mission-row"><span>Distance travelled</span><strong id="distance">0 km</strong></div><div class="mission-row"><span>Journey progress</span><strong id="progressText">0%</strong></div><div class="progress" role="progressbar" aria-label="Journey progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressBar"></div></div></section>
 <section class="panel"><h2>Santa’s recent stops</h2><ul class="timeline" id="history"><li>No stops yet.</li></ul></section>
@@ -106,13 +106,20 @@ for(let i=0;i<anchors.length;i++){
  route.push(a);
  if(b)extra.forEach(([name,country,lat,lon],j)=>route.push({name,country,lat,lon,h:a.h+(b.h-a.h)*(j+1)/(extra.length+1)}));
 }
-route.push({...pole,h:27});
+// Longitude at the pole is arbitrary. Keep the globe oriented along each flight.
+pole.lon=route[1].lon;
+route.push({...pole,h:27,lon:route.at(-1).lon});
 const duration=27*HOUR, stopCount=route.length-2;
 function title(c){return c.country?c.name+", "+c.country:c.name}
 function radians(n){return n*Math.PI/180}
 function km(a,b){const dLat=radians(b.lat-a.lat),dLon=radians(b.lon-a.lon);const c=Math.sin(dLat/2)**2+Math.cos(radians(a.lat))*Math.cos(radians(b.lat))*Math.sin(dLon/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,c)))}
 const distances=[0];for(let i=1;i<route.length;i++)distances.push(distances[i-1]+km(route[i-1],route[i]));
-function interpolate(a,b,t){const d=radians(1),f=p=>[Math.cos(p.lat*d)*Math.cos(p.lon*d),Math.cos(p.lat*d)*Math.sin(p.lon*d),Math.sin(p.lat*d)];const x=f(a),y=f(b),omega=Math.acos(Math.max(-1,Math.min(1,x.reduce((n,v,i)=>n+v*y[i],0))));if(omega<1e-8)return {lat:a.lat,lon:a.lon};const s=Math.sin(omega);const z=x.map((v,i)=>(Math.sin((1-t)*omega)*v+Math.sin(t*omega)*y[i])/s);return {lat:Math.atan2(z[2],Math.hypot(z[0],z[1]))/d,lon:Math.atan2(z[1],z[0])/d}}
+function interpolate(a,b,t){
+ if(a.lat===90||b.lat===90){
+  const lon=a.lat===90?b.lon:a.lon;
+  return {lat:a.lat+(b.lat-a.lat)*t,lon,polar:true};
+ }
+ const d=radians(1),f=p=>[Math.cos(p.lat*d)*Math.cos(p.lon*d),Math.cos(p.lat*d)*Math.sin(p.lon*d),Math.sin(p.lat*d)];const x=f(a),y=f(b),omega=Math.acos(Math.max(-1,Math.min(1,x.reduce((n,v,i)=>n+v*y[i],0))));if(omega<1e-8)return {lat:a.lat,lon:a.lon};const s=Math.sin(omega);const z=x.map((v,i)=>(Math.sin((1-t)*omega)*v+Math.sin(t*omega)*y[i])/s);return {lat:Math.atan2(z[2],Math.hypot(z[0],z[1]))/d,lon:Math.atan2(z[1],z[0])/d}}
 // Cache great-circle samples for every leg, including the homeward trip.
 function sampleLeg(a,b){
  const count=Math.max(1,Math.ceil(km(a,b)/110)),points=[];
@@ -123,26 +130,7 @@ const track=[route[0]],offsets=[0];
 for(let j=1;j<route.length;j++){
  track.push(...sampleLeg(route[j-1],route[j]));offsets.push(track.length-1);
 }
-// Keep the timetable intact. Only the wide-view drawing uses the major stops.
-const major=[pole,...anchors,route.at(-1)];
-const overviewTrack=[pole],majorOffsets=[0];
-for(let j=1;j<major.length;j++){
- overviewTrack.push(...sampleLeg(major[j-1],major[j]));
- majorOffsets.push(overviewTrack.length-1);
-}
-let everyLeg=false;
-function detailedRoute(){
- return everyLeg || (globe ? globeZoom>=4 : map && !mapFailed && map.getZoom()>=6);
-}
 function segments(s,done){
- if(!detailedRoute()){
-  if(s.e===0)return done?[pole]:overviewTrack;
-  if(s.i===route.length-1)return done?overviewTrack:[];
-  let j=0;
-  while(j+1<major.length-1 && major[j+1].h<=s.last.h)j++;
-  if(done)return overviewTrack.slice(0,majorOffsets[j]+1).concat(sampleLeg(major[j],s.pos));
-  return [s.pos,...sampleLeg(s.pos,major[j+1]),...overviewTrack.slice(majorOffsets[j+1]+1)];
- }
  if(done&&(s.i===route.length-1||s.e===0))return track.slice(0,offsets[s.i]+1);
  if(done)return track.slice(0,offsets[s.i]+1).concat(sampleLeg(s.last,s.pos));
  if(s.i===route.length-1)return [];
@@ -230,11 +218,8 @@ const continents=[
 [[-180,-70],[-90,-72],[0,-71],[90,-72],[180,-70],[180,-90],[-180,-90]]
 ];
 const canvas=$("fallbackMap"), ctx=canvas.getContext("2d");
-function updateScaleLabel(){
- setText("routeScale",detailedRoute()?"Full route":"Overview · major stops");
-}
 function drawFallback(s){
- updateScaleLabel();
+ 
 if(globe){requestGlobe();return}if(map&&!mapFailed)return;
 if(!ctx)return;
 const wrap=$("mapWrap"),w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);
@@ -249,14 +234,14 @@ for(const done of [false,true]){
  if(!(done?showPast:showFuture))continue;
  ctx.beginPath();let prev=null;
  for(const pt of segments(s,done)){
- const q=project(pt.lon,pt.lat);
+ const flat=flatPoint(pt,90),q=project(flat.lon,flat.lat);
  if(prev&&Math.abs(q.x-prev.x)<w/2)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y);
  prev=q;
  }
  ctx.strokeStyle=done?"#08794e":"#ac6100";ctx.setLineDash(done?[]:[6,4]);ctx.lineWidth=1.6;ctx.stroke();ctx.setLineDash([]);
 }
-for(const p of (everyLeg?route:major)){const q=project(p.lon,p.lat);ctx.fillStyle=p.h<=s.last.h?"#287954":"#72949a";ctx.beginPath();ctx.arc(q.x,q.y,2,0,Math.PI*2);ctx.fill()}
-const p=project(s.pos.lon,s.pos.lat);p.y=Math.max(23,p.y);ctx.fillStyle="#fff";ctx.strokeStyle="#c00";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,21,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.font="26px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎅",p.x,p.y+1);ctx.font="bold 12px Arial";const label=title(s.last),tw=ctx.measureText(label).width+14,lx=Math.min(w-tw-4,Math.max(4,p.x-tw/2)),ly=Math.min(h-25,p.y+27);ctx.fillStyle="#fff";ctx.fillRect(lx,ly,tw,23);ctx.fillStyle="#111";ctx.fillText(label,lx+tw/2,ly+12)
+for(const p of route){const flat=flatPoint(p,90),q=project(flat.lon,flat.lat);ctx.fillStyle=p.h<=s.last.h?"#287954":"#72949a";ctx.beginPath();ctx.arc(q.x,q.y,2,0,Math.PI*2);ctx.fill()}
+const flat=flatPoint(s.pos,90),p=project(flat.lon,flat.lat);p.y=Math.max(23,p.y);ctx.fillStyle="#fff";ctx.strokeStyle="#c00";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,21,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.font="26px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎅",p.x,p.y+1);ctx.font="bold 12px Arial";const label=title(s.last),tw=ctx.measureText(label).width+14,lx=Math.min(w-tw-4,Math.max(4,p.x-tw/2)),ly=Math.min(h-25,p.y+27);ctx.fillStyle="#fff";ctx.fillRect(lx,ly,tw,23);ctx.fillStyle="#111";ctx.fillText(label,lx+tw/2,ly+12)
 }
 // Orthographic projection of a satellite mosaic onto a sphere. No WebGL required.
 let globe=false, texture=null, globeZoom=1, viewLat=0, viewLon=0, drag=null, frame=0;
@@ -306,7 +291,7 @@ function drawGlobe(s){
  const a=p.lat*rad,d=p.lon*rad-lon,c=Math.cos(a),b=Math.sin(a),q=c*Math.cos(d);
  return [cx+R*c*Math.sin(d),cy-R*(ca*b-sa*q),sa*b+ca*q];
  }
- updateScaleLabel();
+ 
  function drawTrack(done){
  ctx.beginPath();let prev=null;
  for(const pt of segments(s,done)){
@@ -444,7 +429,18 @@ for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.add
 if("ResizeObserver" in window)new ResizeObserver(()=>{drawFallback(current);if(map&&!mapFailed)map.invalidateSize({pan:false})}).observe($("mapWrap"));
 function syncButtons(){$("follow").setAttribute("aria-pressed",follow);$("past").setAttribute("aria-pressed",showPast);$("future").setAttribute("aria-pressed",showFuture);$("follow").textContent=follow?"Follow Santa":"Find Santa"}
 // Mercator maps stop at 85 degrees. The globe tracks the true pole.
-function clipped(p){return [Math.max(-85,Math.min(85,p.lat)),p.lat===90?(p.h===0?route[1].lon:route[stopCount].lon):p.lon]}
+// The flat map has one home pin. Bend only the two polar legs toward it
+// and fit the final 20 degrees into Mercator's visible latitude range.
+function flatPoint(p,limit){
+ if(p.lat===90)return {lat:limit,lon:route[stopCount].lon};
+ if(p.lat<=70||(!p.polar&&p.lat!==90))return p;
+ const t=(p.lat-70)/20,delta=(route[stopCount].lon-p.lon+540)%360-180;
+ return {lat:70+t*(limit-70),lon:p.lon+delta*t*t*(3-2*t)};
+}
+function clipped(p){
+ const q=flatPoint(p,85);
+ return [Math.max(-85,Math.min(85,q.lat)),q.lon];
+}
 function paths(points){
  const result=[];let segment=[];
  for(const p of points){
@@ -460,7 +456,7 @@ function paths(points){
  if(segment.length)result.push(segment);
  return result;
 }
-function updateMap(s){updateScaleLabel();if(globe){requestGlobe();return}if(!map||mapFailed)return;const pos=clipped(s.pos.lat===90?s.last:s.pos);marker.setLatLng(pos);if(lastMapIndex!==s.i){lastMapIndex=s.i;stopLayer.clearLayers();for(let i=Math.max(1,s.i-35);i<Math.min(route.length-1,s.i+36);i++){const p=route[i];L.circleMarker(clipped(p),{radius:3,color:i<=s.i?"#287954":"#66818e",fillOpacity:.85,weight:1}).bindTooltip(title(p)).addTo(stopLayer)}}
+function updateMap(s){if(globe){requestGlobe();return}if(!map||mapFailed)return;const pos=clipped(s.pos);marker.setLatLng(pos);if(lastMapIndex!==s.i){lastMapIndex=s.i;stopLayer.clearLayers();for(let i=Math.max(1,s.i-35);i<Math.min(route.length-1,s.i+36);i++){const p=route[i];L.circleMarker(clipped(p),{radius:3,color:i<=s.i?"#287954":"#66818e",fillOpacity:.85,weight:1}).bindTooltip(title(p)).addTo(stopLayer)}}
 for(const [layer,enabled,done] of [[travelled,showPast,true],[planned,showFuture,false]]){
  if(!enabled){if(map.hasLayer(layer))map.removeLayer(layer);continue}
  layer.setLatLngs(paths(segments(s,done)));
@@ -468,14 +464,9 @@ for(const [layer,enabled,done] of [[travelled,showPast,true],[planned,showFuture
 }
 if(follow){programmatic=true;map.panTo(pos,{animate:false});programmatic=false}}
 function updateMapVisibility(){if(globe){$("map").hidden=true;return}const show=map&&!mapFailed;$("map").hidden=!show;$("mapNotice").hidden=!!show;$("mapNotice").textContent="Illustrated world map • detailed map unavailable";if(show){map.invalidateSize({pan:false});updateMap(current)}drawFallback(current)}
-function setupMap(){if(!window.L)return;try{$("map").hidden=false;map=L.map("map",{worldCopyJump:true,zoomControl:true,minZoom:2}).setView(clipped(current.pos),4);let errors=0,loaded=0;const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"});tiles.on("tileload",()=>loaded++);tiles.on("tileerror",()=>{if(++errors>=5&&loaded===0){mapFailed=true;updateMapVisibility()}});tiles.addTo(map);marker=L.marker(clipped(current.pos),{icon:L.divIcon({className:"santa-marker",html:'<div class="santa-pin" aria-label="Santa">🎅</div>',iconSize:[46,46],iconAnchor:[23,23]}),zIndexOffset:1000}).addTo(map).bindTooltip("Santa",{direction:"top",offset:[0,-25]});travelled=L.polyline([],{color:"#08794e",weight:3}).addTo(map);planned=L.polyline([],{color:"#ac6100",weight:2.5,dashArray:"6 5",opacity:.95}).addTo(map);stopLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{if(!programmatic){follow=false;syncButtons()}});map.on("zoomend",()=>updateMap(current));map.on("zoomstart",()=>{if(!programmatic){follow=false;syncButtons()}});updateMapVisibility()}catch(e){mapFailed=true;updateMapVisibility()}}
+function setupMap(){if(!window.L)return;try{$("map").hidden=false;map=L.map("map",{worldCopyJump:true,zoomControl:true,minZoom:2}).setView(clipped(current.pos),4);let errors=0,loaded=0;const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"});tiles.on("tileload",()=>loaded++);tiles.on("tileerror",()=>{if(++errors>=5&&loaded===0){mapFailed=true;updateMapVisibility()}});tiles.addTo(map);marker=L.marker(clipped(current.pos),{icon:L.divIcon({className:"santa-marker",html:'<div class="santa-pin" aria-label="Santa">🎅</div>',iconSize:[46,46],iconAnchor:[23,23]}),zIndexOffset:1000}).addTo(map).bindTooltip("Santa",{direction:"top",offset:[0,-25]});travelled=L.polyline([],{color:"#08794e",weight:3}).addTo(map);planned=L.polyline([],{color:"#ac6100",weight:2.5,dashArray:"6 5",opacity:.95}).addTo(map);stopLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{if(!programmatic){follow=false;syncButtons()}});map.on("zoomstart",()=>{if(!programmatic){follow=false;syncButtons()}});updateMapVisibility()}catch(e){mapFailed=true;updateMapVisibility()}}
 $("follow").onclick=()=>{follow=!follow;if(follow){target=null;if(focusMarker)focusMarker.remove();if(globe)globeZoom=1}syncButtons();updateMap(current);drawFallback(current)};
 function refreshLines(){syncButtons();updateMap(current);if(!globe&&(!map||mapFailed))drawFallback(current)}
-$("detail").onclick=()=>{
- everyLeg=!everyLeg;
- $("detail").setAttribute("aria-pressed",everyLeg);
- refreshLines();
-};
 $("past").onclick=()=>{showPast=!showPast;refreshLines()};
 $("future").onclick=()=>{showFuture=!showFuture;refreshLines()};
 $("allLines").onclick=()=>{showPast=showFuture=true;refreshLines()};
