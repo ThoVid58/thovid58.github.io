@@ -5941,11 +5941,10 @@ scheduleLabel.textContent="(Schedule) ";
 
 const schedule=document.createElement("input");
 schedule.type="datetime-local";
-const premiere=tvNode("input"),cc=tvNode("input"),premiereOption=tvNode("label"),ccOption=tvNode("label"),vertical=tvNode("p");
-premiere.type=cc.type="checkbox";premiere.id="tv-premiere";cc.id="tv-captions";
+const premiere=tvNode("input"),premiereOption=tvNode("label"),vertical=tvNode("p");
+premiere.type="checkbox";premiere.id="tv-premiere";
 premiereOption.append(premiere," Premiere with countdown and chat at the scheduled time");
-ccOption.append(cc," Automatic English subtitles · generated on this device. First use downloads about 52 MB. No AI service fee or usage quota.");
-premiereOption.style.display=ccOption.style.display="block";
+premiereOption.style.display="block";
 previewVideo.addEventListener("loadedmetadata",()=>{vertical.textContent=tvPortrait(previewVideo)?"ThoVid Short · portrait video":"Standard video"});
 
 const progress=document.createElement("div");
@@ -6073,7 +6072,6 @@ if(previous){
 }
 const duplicate=await Promise.race([tvStudio("duplicate",{id:currentChannelId,signature:fileSignature}).catch(()=>null),thovidSleep(7000).then(()=>null)])
 if(duplicate?.duplicate)throw Error("This video is already in your Studio.")
-const captions=cc.checked?await tvGenerateCaptions(f,progressText).catch(err=>{throw Error("Local captions failed. "+err.message+" Uncheck automatic subtitles to upload without them.")}):null;
 if(schedule.value&&new Date(schedule.value).getTime()<=Date.now())throw Error("Choose a later release time.");
 const resumeKey="parts-"+fileSignature
 const lastUpload=tvRead(resumeKey,null)
@@ -6243,7 +6241,7 @@ videoWidth:mediaDimensions.width,
 videoHeight:mediaDimensions.height,
 aspectRatio:mediaDimensions.width&&mediaDimensions.height?mediaDimensions.width/mediaDimensions.height:null,
 isShort:mediaDimensions.width>0&&mediaDimensions.height>mediaDimensions.width,
-premiere:premiere.checked,automaticCaptions:captions,
+premiere:premiere.checked,
 premiumOnly:videoAccess.value==="premium",
 playlistIds:Array.from(uploadPlaylistChoices.querySelectorAll(".upload-playlist-choice:checked")).map(input=>input.value),
 fileSignature,watchSeconds:0,
@@ -6386,7 +6384,7 @@ kidsLabel,
 previewTitle,
 previewVideo,
 scheduleLabel,
-schedule,vertical,premiereOption,ccOption,
+schedule,vertical,premiereOption,
 progress,
 progressText,
 note,
@@ -7589,7 +7587,6 @@ const readyHost=exhausted?null:await tvPlaybackHost(video,premiumStreamTickets)
 if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return
 const player=exhausted?tvNode("video"):createPlayer(video,premiumStreamTickets,lowHost,readyHost);
 if(exhausted)player.id="video-player";
-tvAttachCaptions(player,video.automaticCaptions);
 tvPinned=video.pinnedCommentId||"";
 let videoAdsAllowed=!currentUser&& !isPremium;
 if(currentUser){
@@ -14225,42 +14222,6 @@ host.refresh=setTimeout(()=>{if(host.offsetWidth)loadVideos()},Math.min(21474836
 }
 host.append(tvButton(v.title+" · "+new Date(v.scheduledAt).toLocaleString(),()=>openVideo(v,id)));
 }
-}
-async function tvGenerateCaptions(file,status){
-status.textContent="Reading audio locally…";
-const context=new AudioContext({sampleRate:16000});
-let pcm;
-try{
-const decoded=await context.decodeAudioData(await file.arrayBuffer());
-pcm=new Float32Array(decoded.length);
-for(let ch=0;ch<decoded.numberOfChannels;ch++){
-const data=decoded.getChannelData(ch);
-for(let i=0;i<data.length;i++)pcm[i]+=data[i]/decoded.numberOfChannels;
-}
-}finally{await context.close()}
-status.textContent="Starting local speech recognition…";
-const worker=new Worker("/captions-worker.js",{type:"module"});
-try{
-return await new Promise((resolve,reject)=>{
-worker.onerror=e=>reject(Error(e.message||"Could not start local captions."));
-worker.onmessage=({data})=>{
-if(data.error)reject(Error(data.error));
-else if(data.cues)resolve(data.cues);
-else status.textContent=data.status;
-};
-worker.postMessage(pcm,[pcm.buffer]);
-});
-}finally{worker.terminate()}
-}
-function tvAttachCaptions(player,cues){
-if(!Array.isArray(cues)||!window.VTTCue)return;
-const track=player.addTextTrack("captions","English (automatic)","en");
-for(const row of cues){
-if(!Array.isArray(row))continue;
-const [start,end,text]=row;
-if(Number.isFinite(start)&&Number.isFinite(end)&&end>start&&typeof text==="string")track.addCue(new VTTCue(start,end,text.replaceAll("<","&lt;")));
-}
-track.mode="showing";
 }
 function tvTrailerChoices(channel,videos){
 const select=$("tv-trailer");
