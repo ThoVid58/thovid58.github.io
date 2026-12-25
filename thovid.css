@@ -2499,7 +2499,15 @@ body.thovid-channel-active{min-height:100vh}
 #tv-trailer{max-width:95%}
 
 #channel-videos,#channel-shorts-panel .tv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px;align-items:start}
-#channel-shorts-panel .tv-grid{max-width:500px}
+#channel-videos,#channel-shorts-panel .tv-grid{width:100%;max-width:none;margin-inline:auto}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video{text-align:center}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{justify-content:center}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .thumbnail{margin-inline:auto}
+#channel-view #channel-shorts-panel .thumbnail{max-width:146px}
+@media(min-width:701px){
+#channel-view #channel-videos .thumbnail{width:90%;max-width:360px}
+body:not(.thovid-theater-mode) #video-content:not(.tv-short) .thovid-ad-player-wrap:not(:fullscreen){width:88%;max-width:1200px;margin-inline:auto}
+}
 #channel-videos>.video,#channel-shorts-panel .video{display:block;width:100%;min-width:0;margin:0;padding:6px;overflow-wrap:anywhere}
 #channel-videos>.video[hidden]{display:none!important}
 #channel-videos>.video .thumbnail,#channel-shorts-panel .video .thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin:0}
