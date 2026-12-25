@@ -14172,6 +14172,21 @@ return (await get(ref(db,"videos"))).val()||{};
 async function tvShortIds(channel){
 const [all,channels,safe]=await Promise.all([tvCatalog(),tvChannels(),isSafeSearchEnabled()]);
 const rows=channels.val()||{},longIds=new Set(tvRead("longShorts",[]));
+// Older summary servers omit the creator's format choice and length.
+// Fetch just these fields for portrait candidates, without requesting media.
+const missing=Object.entries(all).filter(([id,v])=>v?.hasMedia&&v.videoHeight>v.videoWidth&&v.isShort==null&&!longIds.has(id));
+let cursor=0;
+async function completeCard(){
+while(cursor<missing.length){
+const [id,v]=missing[cursor++];
+try{
+const [format,length]=await Promise.all(["isShort","durationSeconds"].map(k=>get(ref(db,"videos/"+id+"/"+k))));
+if(format.exists())v.isShort=format.val();
+if(length.exists())v.durationSeconds=length.val();
+}catch{v.isShort=false}
+}
+}
+await Promise.all(Array.from({length:Math.min(6,missing.length)},completeCard));
 return Object.keys(all).filter(id=>{
 const v=all[id];
 return v&&tvPortrait(v)&&(!channel||channel===v.channelId)&&!v.banned&&!v.terminated&&!v.private&&
