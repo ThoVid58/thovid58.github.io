@@ -16,6 +16,8 @@
     // Appending a second "?" to the route parameter breaks deep links with queries.
     var query=(location.search||"").replace(/^\?/,"");
     var page=/^\/channel=/.test(path)?"channel.html":/^\/(?:video|shorts?)[=\/]/.test(path)?"watch.html":/^\/games(?:\/|$)/.test(path)?"games.html":"";
+    var section=path.match(/^\/(community|forums|whats-new)(?:\/|$)/);
+    if(section)page=section[1]+".html";
     var target="/"+page+"?route="+encodeURIComponent(path)+(query?"&"+query:"")+location.hash;
     location.replace(target);
     return;

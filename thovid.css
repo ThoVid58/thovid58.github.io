@@ -2538,3 +2538,13 @@ body:not(.thovid-theater-mode) #video-content:not(.tv-short) .thovid-ad-player-w
 #video-content.tv-short .video-main-column{min-width:0}
 #video-content.tv-short .tv-ad button{min-height:36px}
 }
+
+body.watching-short #video-view,body[data-page=community] #thovid-community-page,body[data-page=forums] #forums-view,body[data-page=whats-new] #whats-new-view{position:relative!important;inset:auto!important;z-index:auto!important;overflow:visible!important;width:100%;padding:8px 0!important;min-height:0}
+body.watching-short :is(header,#masthead-bar-contents,#site-legal-links),body:is([data-page=community],[data-page=forums],[data-page=whats-new]) :is(header,#masthead-bar-contents,#site-legal-links){visibility:visible!important}
+body.watching-short #nav-channels{display:inline-block!important}
+body.watching-short #video-content.tv-short .video-page-layout{margin-inline:auto}
+body[data-page=forums] .forum-post:has(.forum-excerpt){cursor:pointer}
+.forum-excerpt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.forum-post h3 a{color:inherit;text-decoration:none}
+.forum-post h3 a:hover{text-decoration:underline}
+body[data-page=forums] #forums-group-title{overflow-wrap:anywhere}
