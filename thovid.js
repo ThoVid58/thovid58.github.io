@@ -1529,7 +1529,7 @@ const sender = document.createElement("small");
 sender.style.cssText = "display:block;color:#555;margin-top:3px;font-weight:600";
 sender.textContent = n.senderName && !String(n.senderName).includes("@") ? String(n.senderName) : "ThoVid";
 content.append(title, message, sender, date);
-if(n.type==="mention")content.append(tvButton("Open mention",()=>{if(n.videoId)return openVideo({},n.videoId);if(n.channelId)return openChannel(n.channelId)}));
+if(n.type==="mention")content.append(tvButton("Open mention",()=>content.click()));
 if(n.type==="party_watch_invite"&&!n.partyWatchResponse){
 const partyActions=document.createElement("div");
 partyActions.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px";
@@ -1578,12 +1578,12 @@ content.appendChild(collaborationActions);
 }
 
 content.onclick = async () => {
+if(n.videoId||n.channelId||n.type==="forum_reply")$("notifications-panel").style.display="none";
 try {
 if (!n.read) {
-await update(
-ref(db, "users/" + uid + "/notifications/" + id),
-{ read: true }
-);
+const markRead=update(ref(db,"users/"+uid+"/notifications/"+id),{read:true});
+await Promise.race([markRead,thovidSleep(500)]);
+
 }
 } catch (e) {
 console.warn("Could not mark notification read:", e);
@@ -1591,17 +1591,9 @@ console.warn("Could not mark notification read:", e);
 
 if(n.type==="forum_reply"&&n.forumGroup&&n.postId){thovidForumOpen(n.forumGroup,n.postId);}
 else if (n.videoId) {
-try {
-const videoSnap = await get(
-ref(db, "videos/" + n.videoId)
-);
-
-if (videoSnap.exists()) {
-openVideo(videoSnap.val(), n.videoId);
-}
-} catch (e) {
-console.warn("Could not open notification video:", e);
-}
+const key=String(n.videoId).trim();
+if(!/^[-\w]+$/.test(key))return showMessage("This video link is unavailable.");
+try{await openVideo({},key)}catch{showMessage("Could not open this video. Please try again.")}
 } else if (n.channelId) {
 stopVideoPlayback();
 openChannel(n.channelId);
@@ -7687,11 +7679,9 @@ if(!resume)lowHost=await findLowHost(premiumStreamTickets,video.premiumOnly);
 if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return;
 }
 if(tvRead("longShorts",[]).includes(key))video.isShort=false;
-const exhausted=tvPortrait(video)&&tvShortTime().used>=600000;
-const readyHost=exhausted?null:await tvPlaybackHost(video,premiumStreamTickets)
+const readyHost=await tvPlaybackHost(video,premiumStreamTickets)
 if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return
-const player=exhausted?tvNode("video"):createPlayer(video,premiumStreamTickets,lowHost,readyHost);
-if(exhausted)player.id="video-player";
+const player=createPlayer(video,premiumStreamTickets,lowHost,readyHost);
 tvPinned=video.pinnedCommentId||"";
 const premiumCheck=currentUser&&!premiumStatusKnown?refreshPremiumStatus():null;
 currentWatchTrackerCleanup=startVideoWatchTracking(player,key);
@@ -7914,7 +7904,8 @@ const recommendationColumn=document.createElement("aside");
 recommendationColumn.className="video-recommendation-column";
 recommendationColumn.innerHTML='<h2>Recommended</h2><div class="video-recommendation-list"><p class="empty">Loading recommendations...</p></div>';
 while(videoContent.firstChild)mainColumn.appendChild(videoContent.firstChild);
-const short=tvPortrait(video);
+// Links open a normal watch page after the daily Shorts allowance.
+const short=tvPortrait(video)&&tvShortTime().used<600000;
 videoContent.classList.toggle("tv-short",short);
 if(short){
 tvShortPlayer(player,video,key,mainColumn,heading,p,playerWrap,actions);
@@ -7932,7 +7923,6 @@ uploadedDate.prepend(count," views · ");
 }
 pageLayout.append(mainColumn,recommendationColumn);
 videoContent.appendChild(pageLayout);
-if(!exhausted){
 player.controls=false;
 if(premiumCheck)await Promise.race([premiumCheck,thovidSleep(1800)]);
 if(token!==videoPageToken)return;
@@ -7943,7 +7933,6 @@ clearTimeout(deadline);
 if(token!==videoPageToken)return;
 player.controls=true;
 if(short&&!adStarted&&!window.thovidPartyActive?.())void tvPlayInline(player);
-}
 
 (async()=>{
 if(short)return;
@@ -10608,7 +10597,7 @@ const categoryMatch=path.match(/^\/(?:categories|catogrie|category)=([^/]+)\/?$/
 if(categoryMatch){let slug=categoryMatch[1].toLowerCase();const aliases={"doucmenty":"documentary","documentry":"documentary","vlog":"vlogs"};slug=aliases[slug]||slug;const category=slug==="all"?"all":slug==="vlogs"?"Vlogs":slug.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());return {type:"category",category};}
 let m=path.match(/^\/channel=([^/]+)(?:\/(playlist|communitypost))?\/?$/);
 if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"channel",id,subpage:m[2]||""};}
-m=path.match(/^\/video=([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
+m=path.match(/^\/(?:video|shorts?)[=/]([^/]+)\/?$/);if(m){let id=m[1];try{id=decodeURIComponent(id)}catch{}return {type:"video",id};}
 m=path.match(/^\/forums(?:\/group=([^/]+))?(?:\/post=([^/]+))?\/?$/);
 if(m){let group=m[1]||null,post=m[2]||null;try{group=group&&decodeURIComponent(group);post=post&&decodeURIComponent(post)}catch{}return {type:"forums",group,post};}
 m=rawPath.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
@@ -14245,6 +14234,10 @@ function tvRememberShorts(ids){
 try{sessionStorage.setItem("tv:shorts",JSON.stringify({ids,at:Date.now()}))}catch{}
 }
 async function tvEnterShorts(){
+if(tvShortTime().used>=600000){
+if(location.pathname==="/shorts")showApp();
+return showMessage("You’ve used your 10 minutes of Shorts today. The feed reopens at midnight.");
+}
 const ids=tvShuffleShorts(await tvShortIds());
 if(!ids.length)return showMessage("No public ThoVid Shorts yet. Upload a portrait clip of 60 seconds or less.");
 tvRememberShorts(ids);
@@ -14259,10 +14252,10 @@ function tvShortPlayer(player,video,key,main,heading,description,wrap,actions){
 const controls=tvNode("div"),time=tvNode("strong"),views=tvNode("span",Number(video.views||0).toLocaleString());
 views.dataset.videoViewCount="";
 controls.className="short-controls";
-let ids=[];
+let ids=[],locked=false;
 let moving=false;
 const move=async step=>{
-if(moving)return;
+if(moving||tvShortTime().used>=600000)return;
 const next=ids[ids.indexOf(key)+step];
 if(!next)return;
 moving=true;
@@ -14282,7 +14275,7 @@ actions.append(tvButton("Comments",()=>$("comments-section")?.scrollIntoView({bl
 const configure=list=>{
 ids=list.includes(key)?list:[key,...list];
 const i=ids.indexOf(key);
-up.disabled=i<=0;down.disabled=i>=ids.length-1;
+up.disabled=locked||i<=0;down.disabled=locked||i>=ids.length-1;
 };
 let saved;
 try{saved=JSON.parse(sessionStorage.getItem("tv:shorts"))}catch{}
@@ -14296,7 +14289,7 @@ if(!touch||wrap.querySelector(".tv-ad")||document.fullscreenElement||!e.changedT
 const end=e.changedTouches[0],dy=touch.clientY-end.clientY,dx=touch.clientX-end.clientX;
 touch=null;if(Math.abs(dy)>65&&Math.abs(dy)>Math.abs(dx)*1.6)move(dy>0?1:-1);
 },{passive:true});
-let last=null,locked=false,disposed=false,day=tvShortTime().day;
+let last=null,disposed=false,day=tvShortTime().day;
 function tick(){
 if(disposed)return;
 const state=tvShortTime(),now=performance.now();
@@ -14312,7 +14305,7 @@ time.textContent=left>0?Math.floor(left/60)+":"+String(left%60).padStart(2,"0")+
 if(left<=0){
 last=null;player.pause();player.controls=false;
 if(!locked){
-locked=true;player.hidden=true;wrap.classList.add("short-locked");
+locked=true;up.disabled=down.disabled=true;player.hidden=true;wrap.classList.add("short-locked");
 if(player.src){player.tvDispose?.();player.removeAttribute("src");player.load()}
 }
 }else if(locked){if(!player.src){clearInterval(timer);void openVideo({},key);return}locked=false;player.hidden=false;player.controls=true;wrap.classList.remove("short-locked")}

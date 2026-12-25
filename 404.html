@@ -15,7 +15,7 @@
     // Keep the path, query string, and hash as separate URL components.
     // Appending a second "?" to the route parameter breaks deep links with queries.
     var query=(location.search||"").replace(/^\?/,"");
-    var page=/^\/channel=/.test(path)?"channel.html":/^\/video=/.test(path)?"watch.html":/^\/games(?:\/|$)/.test(path)?"games.html":"";
+    var page=/^\/channel=/.test(path)?"channel.html":/^\/(?:video|shorts?)[=\/]/.test(path)?"watch.html":/^\/games(?:\/|$)/.test(path)?"games.html":"";
     var target="/"+page+"?route="+encodeURIComponent(path)+(query?"&"+query:"")+location.hash;
     location.replace(target);
     return;
