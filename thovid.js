@@ -992,7 +992,10 @@ const status=tvNode("span");status.setAttribute("role","status");
 search.oninput=()=>{
 const term=search.value.trim().toLowerCase();
 let count=0;
-for(const card of host.children){
+const tab=document.querySelector("[data-channel-tab].active")?.dataset.channelTab;
+const cards=[...host.querySelectorAll(".video")];
+if(tab==="home")cards.push(...$("channel-shorts-panel").querySelectorAll(".video"));
+for(const card of cards){
 card.hidden=!card.textContent.toLowerCase().includes(term);
 if(!card.hidden)count++;
 }
@@ -9062,7 +9065,7 @@ const v=videos[k];
 
 return v&&
 (v.channelId===channelId||(Array.isArray(v.collaboratorChannelIds)&&v.collaboratorChannelIds.includes(channelId))||v.collaborationInvites?.[channelId]?.status==="accepted")&&
-(isChannelOwner||!(v.scheduledAt&&Number(v.scheduledAt)>Date.now()))&&
+(isChannelOwner||(!v.private&&!["private","unlisted"].includes(v.visibility)&&!(v.scheduledAt&&Number(v.scheduledAt)>Date.now())))&&
 !(safeSearch&&videoHasModerationWarning(v))&&
 !v.terminated&&
 !(v.banned&&banIsActive(v.ban));
@@ -9078,18 +9081,22 @@ const grid=tvNode("div");grid.className="tv-grid";
 tvShortContext=keys.filter(k=>tvPortrait(videos[k])&&!(videos[k].scheduledAt>Date.now())&&!videos[k].private&&!["unlisted","private"].includes(videos[k].visibility));
 for(const k of tvShortContext)grid.append(createVideoElement(videos[k],k,channels));
 $("channel-shorts-panel").replaceChildren(tvNode("h3","ThoVid Shorts"),tvShortContext.length?grid:tvNode("p","No Shorts yet."));
-if(document.querySelector('[data-channel-tab="shorts"]').classList.contains("active"))tvRememberShorts(tvShortContext);
-if(!keys.some(k=>!tvPortrait(videos[k]))){
+const activeTab=document.querySelector("[data-channel-tab].active")?.dataset.channelTab;
+if(activeTab==="shorts"||activeTab==="home"){
+$("channel-shorts-panel").style.display=tvShortContext.length||activeTab==="shorts"?"block":"none";
+tvRememberShorts(tvShortContext);
+}
+const regular=keys.filter(k=>!tvPortrait(videos[k]));
+if(activeTab==="home"&&!regular.length&&tvShortContext.length)$("channel-videos-panel").style.display="none";
+if(!regular.length){
 videosDiv.innerHTML=
 '<p class="empty">This channel has no videos yet.</p>';
 return
 }
 
-keys.filter(k=>!tvPortrait(videos[k])).forEach(k=>{
-videosDiv.appendChild(
-createVideoElement(videos[k],k)
-)
-})
+const cards=document.createDocumentFragment();
+for(const k of regular)cards.append(createVideoElement(videos[k],k,channels));
+videosDiv.append(cards);
 
 }catch(e){
 console.error(e);
@@ -12178,10 +12185,12 @@ $("community-post-text").value="";showMessage("Community post published.");
 tvInstallFeatures();
 document.querySelectorAll("[data-channel-tab]").forEach(button=>button.addEventListener("click",()=>{
 const tab=button.dataset.channelTab;
-$("channel-shorts-panel").style.display=tab==="shorts"?"block":"none";
-if(tab==="shorts")tvRememberShorts(tvShortContext);
+const search=$("tv-channel-tools")?.querySelector('input[type="search"]');
+if(search){search.value="";search.oninput()}
+$("channel-shorts-panel").style.display=tab==="shorts"||(tab==="home"&&tvShortContext.length)?"block":"none";
+if(tab==="shorts"||tab==="home")tvRememberShorts(tvShortContext);
 document.querySelectorAll("[data-channel-tab]").forEach(b=>b.classList.toggle("active",b===button));
-$("channel-videos-panel").style.display=tab==="videos"?"block":"none";
+$("channel-videos-panel").style.display=tab==="videos"||(tab==="home"&&(!tvShortContext.length||$("channel-videos").querySelector(".video")))?"block":"none";
 $("channel-community-panel").style.display=tab==="community"?"block":"none";
 $("channel-playlists-panel").style.display=tab==="playlists"?"block":"none";
 $("channel-games-panel").style.display=tab==="games"?"block":"none";
@@ -12198,7 +12207,7 @@ openChannel=async function(channelId){
 currentViewedChannelId=channelId;
 $("channel-shorts-panel").style.display=$("channel-games-panel").style.display="none";
 $("channel-shorts-panel").replaceChildren();tvShortContext=[];
-document.querySelectorAll("[data-channel-tab]").forEach(b=>b.classList.toggle("active",b.dataset.channelTab==="videos"));
+document.querySelectorAll("[data-channel-tab]").forEach(b=>b.classList.toggle("active",b.dataset.channelTab==="home"));
 $("channel-videos-panel").style.display="block";$("channel-community-panel").style.display="none";$("channel-playlists-panel").style.display="none";
 return originalOpenChannel(channelId);
 };
@@ -14433,6 +14442,9 @@ const shorts=tvButton("▶ ThoVid Shorts",tvEnterShorts);
 shorts.id="thovid-sidebar-shorts";shorts.className="thovid-sidebar-link";
 $("thovid-sidebar-home").after(shorts);
 const upcoming=tvNode("section");upcoming.id="tv-premieres";$("live-directory").after(upcoming);
+const home=tvNode("button","Home");home.type="button";home.className="channel-tab active";home.dataset.channelTab="home";
+const videosTab=document.querySelector('[data-channel-tab="videos"]');
+videosTab.classList.remove("active");videosTab.before(home);
 const tab=tvNode("button","ThoVid Shorts");tab.type="button";tab.className="channel-tab";tab.dataset.channelTab="shorts";
 document.querySelector('[data-channel-tab="videos"]').after(tab);
 const panel=tvNode("section");panel.id="channel-shorts-panel";panel.style.display="none";$("channel-videos-panel").after(panel);

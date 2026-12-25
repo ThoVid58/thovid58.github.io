@@ -2509,7 +2509,15 @@ body.thovid-channel-active{min-height:100vh}
 body:not(.thovid-theater-mode) #video-content:not(.tv-short) .thovid-ad-player-wrap:not(:fullscreen){width:88%;max-width:1200px;margin-inline:auto}
 }
 #channel-videos>.video,#channel-shorts-panel .video{display:block;width:100%;min-width:0;margin:0;padding:6px;overflow-wrap:anywhere}
-#channel-videos>.video[hidden]{display:none!important}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video[hidden]{display:none!important}
+#channel-view .channel-tabs{display:flex;flex-wrap:wrap}
+#channel-videos,#channel-shorts-panel .tv-grid{height:auto;max-height:none;overflow:visible;grid-auto-flow:row;row-gap:18px}
+#channel-view :is(#channel-videos-panel,#channel-shorts-panel)>h3{border-bottom:1px solid #bbb;padding:8px 0;margin:12px 0}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:0}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-info{width:100%;min-width:0}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{white-space:normal;overflow-wrap:anywhere}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .thumbnail{flex:none}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .edit-btn{margin-top:auto}
 #channel-videos>.video .thumbnail,#channel-shorts-panel .video .thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin:0}
 #channel-shorts-panel .video .thumbnail{aspect-ratio:9/16;object-fit:contain;background:#000}
 #channel-videos>:not(.video){grid-column:1/-1}
