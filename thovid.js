@@ -966,6 +966,10 @@ window.tvPost=(host,id,key,p,body)=>{tvRich(body,p.text);tvPoll(host,id,key,p);h
 let tvCommentOwner="";
 function tvComment(c,id,videoId,div,text,buttons){
 if(tvBlocked(c.uid)){div.hidden=true;div.style.display="none";return}
+if(tvPinned===id)div.prepend(tvNode("strong","Pinned by creator"));
+if(currentUser?.uid===tvCommentOwner)buttons.append(tvButton(tvPinned===id?"Unpin":"Pin",async()=>{
+await update(ref(db,"videos/"+videoId),{pinnedCommentId:tvPinned===id?null:id});
+}));
 tvRich(text,c.text);
 if(typeof c.attachment==="string"&&/^data:image\/(gif|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(c.attachment)){
 const img=tvNode("img");img.alt="Comment attachment";img.className="tv-attachment";img.loading="lazy";
@@ -1016,15 +1020,12 @@ try{const u=new URL(url);if(u.protocol!=="https:")continue;
 const link=tvNode("a",u.hostname);link.href=u.href;link.rel="noopener noreferrer";link.target="_blank";pane.append(" ",link)}catch{}
 }
 if(currentUser&&c.ownerId===currentUser.uid){
-const editor=tvNode("details");editor.append(tvNode("summary","Customize trailer and links"));
-const select=tvNode("select");select.add(new Option("No trailer",""));
-for(const k of keys)if(videos[k].channelId===id&&!videos[k].premiumOnly)select.add(new Option(videos[k].title,k));
-select.value=c.trailerId||"";
+const editor=tvNode("details");editor.append(tvNode("summary","Customize links"));
 const links=tvNode("textarea");links.placeholder="Up to 5 HTTPS links, one per line";links.value=c.linksText||"";links.maxLength=1200;
-editor.append(select,links,tvButton("Save channel",async()=>{
+editor.append(links,tvButton("Save channel",async()=>{
 const urls=links.value.trim().split(/\s+/).filter(Boolean);
 if(urls.length>5||urls.some(x=>new URL(x).protocol!=="https:"))throw Error("Enter up to five HTTPS links.");
-await update(ref(db,"channels/"+id),{linksText:urls.join("\n"),trailerId:select.value||null});tvChannelCache.clear();tvChannelTools(id,{...c,linksText:urls.join("\n"),trailerId:select.value},keys,videos,host);
+await update(ref(db,"channels/"+id),{linksText:urls.join("\n")});tvChannelCache.clear();tvChannelTools(id,{...c,linksText:urls.join("\n")},keys,videos,host);
 }));pane.append(editor);
 }
 if(pane.childElementCount)host.before(pane);
@@ -1807,6 +1808,8 @@ console.warn("ThoVid: Could not clear video source.", e);
 
 
 function cleanupVideo(){
+tvWatchRelease?.();tvWatchRelease=null;tvPinned="";
+$("video-content")?.classList.remove("tv-short");
 const adVideo=document.getElementById("video-player");
 if(adVideo?.__thovidAdCleanup){try{adVideo.__thovidAdCleanup();}catch(error){console.warn("ThoVid ad cleanup:",error);}}
 stopVideoPlayback();
@@ -5241,7 +5244,7 @@ console.warn("Could not load channels for recommendations:",error);
 const safeSearch=await isSafeSearchEnabled();
 if(revision!==homeRevision)return;
 const recommendations=buildRecommendedVideoList(videos,channels,{safeSearch});
-tvCards=videos;tvCardsAt=Date.now();tvShelves(Object.entries(videos).filter(([id,v])=>v&&!v.banned&&!v.terminated&&!v.private&&v.visibility!=="private"&&v.visibility!=="unlisted"&&!(v.scheduledAt>Date.now())&&(v.hasMedia||v.driveFileId||v.videoUrl)&&!channelIsUnavailable(channels[v.channelId])&&!(safeSearch&&videoHasModerationWarning(v))).map(([id,video])=>({id,video})),channels).catch(e=>console.warn("Extra shelves unavailable",e.message));
+tvPremiereList(videos,channels,safeSearch);tvCards=videos;tvCardsAt=Date.now();tvShelves(Object.entries(videos).filter(([id,v])=>v&&!v.banned&&!v.terminated&&!v.private&&v.visibility!=="private"&&v.visibility!=="unlisted"&&!(v.scheduledAt>Date.now())&&(v.hasMedia||v.driveFileId||v.videoUrl)&&!channelIsUnavailable(channels[v.channelId])&&!(safeSearch&&videoHasModerationWarning(v))).map(([id,video])=>({id,video})),channels).catch(e=>console.warn("Extra shelves unavailable",e.message));
 const container=$("recommendations");
 if(container){
 const fragment=document.createDocumentFragment();
@@ -5938,6 +5941,12 @@ scheduleLabel.textContent="(Schedule) ";
 
 const schedule=document.createElement("input");
 schedule.type="datetime-local";
+const premiere=tvNode("input"),cc=tvNode("input"),premiereOption=tvNode("label"),ccOption=tvNode("label"),vertical=tvNode("p");
+premiere.type=cc.type="checkbox";premiere.id="tv-premiere";cc.id="tv-captions";
+premiereOption.append(premiere," Premiere with countdown and chat at the scheduled time");
+ccOption.append(cc," Automatic English subtitles · generated on this device. First use downloads about 52 MB. No AI service fee or usage quota.");
+premiereOption.style.display=ccOption.style.display="block";
+previewVideo.addEventListener("loadedmetadata",()=>{vertical.textContent=tvPortrait(previewVideo)?"ThoVid Short · portrait video":"Standard video"});
 
 const progress=document.createElement("div");
 progress.className="upload-progress";
@@ -5976,6 +5985,8 @@ f.name+
 };
 
 upload.onclick=async()=>{
+if(premiere.checked&&!schedule.value)return showMessage("Choose a future premiere time.");
+if(schedule.value&&!(new Date(schedule.value).getTime()>Date.now()))return showMessage("Choose a future time.");
 const now=Date.now();
 
 if(now-lastUploadTime<60000){
@@ -6062,6 +6073,8 @@ if(previous){
 }
 const duplicate=await Promise.race([tvStudio("duplicate",{id:currentChannelId,signature:fileSignature}).catch(()=>null),thovidSleep(7000).then(()=>null)])
 if(duplicate?.duplicate)throw Error("This video is already in your Studio.")
+const captions=cc.checked?await tvGenerateCaptions(f,progressText).catch(err=>{throw Error("Local captions failed. "+err.message+" Uncheck automatic subtitles to upload without them.")}):null;
+if(schedule.value&&new Date(schedule.value).getTime()<=Date.now())throw Error("Choose a later release time.");
 const resumeKey="parts-"+fileSignature
 const lastUpload=tvRead(resumeKey,null)
 const uploadId = lastUpload?.id || ((window.crypto && typeof window.crypto.randomUUID === "function")
@@ -6229,7 +6242,8 @@ description:d,
 videoWidth:mediaDimensions.width,
 videoHeight:mediaDimensions.height,
 aspectRatio:mediaDimensions.width&&mediaDimensions.height?mediaDimensions.width/mediaDimensions.height:null,
-isShort:mediaDimensions.height>mediaDimensions.width&&mediaDimensions.height/mediaDimensions.width>=1.15,
+isShort:mediaDimensions.width>0&&mediaDimensions.height>mediaDimensions.width,
+premiere:premiere.checked,automaticCaptions:captions,
 premiumOnly:videoAccess.value==="premium",
 playlistIds:Array.from(uploadPlaylistChoices.querySelectorAll(".upload-playlist-choice:checked")).map(input=>input.value),
 fileSignature,watchSeconds:0,
@@ -6372,7 +6386,7 @@ kidsLabel,
 previewTitle,
 previewVideo,
 scheduleLabel,
-schedule,
+schedule,vertical,premiereOption,ccOption,
 progress,
 progressText,
 note,
@@ -6981,6 +6995,12 @@ throw Error("Unavailable");
 }
 async function tvPlaybackHost(video,tickets){
  if(!video.driveFileId)return null
+ if(!video.premiumOnly){
+ const preferred=tvRead("play:"+video.driveFileId,null);
+ if(UPLOAD_SERVERS.includes(preferred))return preferred;
+ const warm=tvRead("lastVideoHost",null);
+ if(warm&&Date.now()-warm.at<120000&&UPLOAD_SERVERS.includes(warm.host))return warm.host;
+ }
  const ready=UPLOAD_SERVERS.filter(host=>!video.premiumOnly||tickets[host]).map(async host=>{
  const health=await tvProbe(host)
  if(!health||health.googleDriveConfigured===false)throw Error("Unavailable")
@@ -6993,6 +7013,7 @@ const fileId = String(video?.driveFileId || "").trim();
 
 const player = document.createElement("video");
 player.id = "video-player";
+if(fileId&&!video.premiumOnly&&!video.private&&!["private","unlisted"].includes(video.visibility))player.crossOrigin="anonymous";
 player.controls = true;
 player.playsInline = true;
 player.preload = "metadata";
@@ -7049,6 +7070,10 @@ addCandidate("stream server " + (index + 1), server + "/stream/" + encodeURIComp
 }
 
 const serverOrder = serverCandidates;
+if(!video.premiumOnly)player.addEventListener("loadeddata",()=>{
+const url=new URL(player.currentSrc||player.src,location.href);
+if(UPLOAD_SERVERS.includes(url.origin)&&url.pathname.startsWith("/stream/")){tvSave("play:"+fileId,url.origin);tvSave("lastVideoHost",{host:url.origin,at:Date.now()})}
+});
 
 let currentServerIndex = 0;
 let switching = false;
@@ -7381,7 +7406,7 @@ showMessage("Could not load video: "+e.message)
 return
 }
 
-if(video.scheduledAt&&Number(video.scheduledAt)>Date.now()&&video.ownerId!==currentUser?.uid){
+if(!video.premiere&&video.scheduledAt&&Number(video.scheduledAt)>Date.now()&&video.ownerId!==currentUser?.uid){
 return showMessage("This video has not been published yet.");
 }
 
@@ -7487,6 +7512,7 @@ await openVideo(video,key,true)
 )
 }
 
+if(video.premiere&&video.scheduledAt>Date.now())return tvPremiere(video,key,token);
 let premiumStreamTickets={};
 if(video.premiumOnly===true && video.driveFileId){
 try{
@@ -7558,9 +7584,13 @@ try{resume=JSON.parse(localStorage.getItem("thovid_continue_"+(currentUser?.uid|
 if(!resume)lowHost=await findLowHost(premiumStreamTickets,video.premiumOnly);
 if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return;
 }
-const readyHost=await tvPlaybackHost(video,premiumStreamTickets)
+const exhausted=tvPortrait(video)&&tvShortTime().used>=600000;
+const readyHost=exhausted?null:await tvPlaybackHost(video,premiumStreamTickets)
 if(token!==videoPageToken||!heading.isConnected||$("video-view").style.display!=="block")return
-const player=createPlayer(video,premiumStreamTickets,lowHost,readyHost);
+const player=exhausted?tvNode("video"):createPlayer(video,premiumStreamTickets,lowHost,readyHost);
+if(exhausted)player.id="video-player";
+tvAttachCaptions(player,video.automaticCaptions);
+tvPinned=video.pinnedCommentId||"";
 let videoAdsAllowed=!currentUser&& !isPremium;
 if(currentUser){
 // Never delay ordinary video playback for a sleeping Premium API host.
@@ -7789,24 +7819,28 @@ const recommendationColumn=document.createElement("aside");
 recommendationColumn.className="video-recommendation-column";
 recommendationColumn.innerHTML='<h2>Recommended</h2><div class="video-recommendation-list"><p class="empty">Loading recommendations...</p></div>';
 while(videoContent.firstChild)mainColumn.appendChild(videoContent.firstChild);
+const short=tvPortrait(video);
+videoContent.classList.toggle("tv-short",short);
+if(short)tvShortPlayer(player,video,key,mainColumn,heading,p,playerWrap,actions);
 pageLayout.append(mainColumn,recommendationColumn);
 videoContent.appendChild(pageLayout);
 // Re-check Premium before deciding whether to request a pre-roll.
 // A signed-in viewer whose Premium status was still loading previously skipped
 // ads for that entire video, even after the status request later succeeded.
-if(currentUser&&!premiumStatusKnown){
+if(!exhausted&&currentUser&&!premiumStatusKnown){
 await refreshPremiumStatus();
 if(token!==videoPageToken)return;
 videoAdsAllowed=premiumStatusKnown&&!isPremium;
 }
-await setupThoVidPreRoll(player,token,videoAdsAllowed,key);
+if(!exhausted)await setupThoVidPreRoll(player,token,videoAdsAllowed,key);
 if(token!==videoPageToken)return;
 
 (async()=>{
+if(short)return;
 const list=recommendationColumn.querySelector(".video-recommendation-list");
 try{
 const [allSnap,channelsSnap]=await Promise.all([
-get(ref(db,"videos")),
+tvCatalog().then(v=>({val:()=>v})),
 tvChannels()
 ]);
 if(token!==videoPageToken)return;
@@ -7872,6 +7906,12 @@ return
 }
 
 const v=snap.val();
+if((v.pinnedCommentId||"")!==tvPinned){
+tvPinned=v.pinnedCommentId||"";
+if(!v.commentsDisabled&&!v.madeForKids)loadComments(key);
+}
+const viewsNode=$("video-content").querySelector("[data-video-view-count]");
+if(viewsNode)viewsNode.textContent=Number(v.views||0).toLocaleString();
 const nextCollaborationSignature=JSON.stringify(getVideoCollaboratorIds(v));
 if(nextCollaborationSignature!==lastVideoCollaborationSignature){
 lastVideoCollaborationSignature=nextCollaborationSignature;
@@ -8140,19 +8180,26 @@ if(currentCommentsUnsubscribe){
 currentCommentsUnsubscribe()
 }
 
-currentCommentsUnsubscribe=onValue(
+let revision=0;
+const stop=onValue(
 query(ref(db,"videoComments/"+videoId),limitToLast(limit)),
-snap=>{
+async snap=>{
+const active=++revision;
 const list=$("comments-list");
 const count=$("comments-count");
 
 if(!list||!count)return;
 
 const data=snap.val()||{};
-
+const pin=tvPinned;
+const more=Object.keys(data).length>=limit;
+if(pin&&/^[-\w]+$/.test(pin)&&!data[pin]){
+try{data[pin]=(await get(ref(db,"videoComments/"+videoId+"/"+pin))).val()}catch{}
+if(active!==revision||!list.isConnected)return;
+}
 const keys=Object.keys(data)
 .filter(k=>data[k])
-.sort((a,b)=>currentCommentSort==="top"
+.sort((a,b)=>a===pin?-1:b===pin?1:currentCommentSort==="top"
 ?Number(data[b]?.likes||0)-Number(data[a]?.likes||0)||Number(data[b]?.createdAt||0)-Number(data[a]?.createdAt||0)
 :Number(data[b]?.createdAt||0)-Number(data[a]?.createdAt||0)
 );
@@ -8172,7 +8219,7 @@ list.appendChild(
 createComment(data[k],k,videoId)
 )
 })
-if(keys.length>=limit)list.append(tvButton("Load older comments",()=>loadComments(videoId,limit+12)));
+if(more)list.append(tvButton("Load older comments",()=>loadComments(videoId,limit+12)));
 },
 e=>{
 console.error(e);
@@ -8185,6 +8232,7 @@ list.innerHTML=
 }
 }
 )
+currentCommentsUnsubscribe=()=>{revision++;stop()};
 }
 
 function getUserChannel(uid){
@@ -8296,7 +8344,7 @@ return showMessage("Reply is too long.")
 send.disabled=true;
 
 try{
-const r=push(
+await tvPostLimit("post");const r=push(
 ref(db,"videoComments/"+videoId+"/"+id+"/replies")
 );
 
@@ -8384,6 +8432,7 @@ className:"site-box-danger",
 action:async()=>{
 try{
 await remove(ref(db,"videoComments/"+videoId+"/"+id));
+if(tvPinned===id&&currentUser?.uid===tvCommentOwner)await update(ref(db,"videos/"+videoId),{pinnedCommentId:null});
 closeSiteBox();
 showMessage("Comment, attachments and replies deleted.");
 }catch(error){closeSiteBox();showMessage("Comment deletion failed: "+error.message);}
@@ -8564,7 +8613,7 @@ const btn = $("post-comment-btn");
 if (btn) btn.disabled = true;
 
 try {
-const r = push(ref(db, "videoComments/" + videoId));
+await tvPostLimit("post");const r = push(ref(db, "videoComments/" + videoId));
 
 const label=btn?.textContent;
 let attachment;
@@ -8680,7 +8729,7 @@ return false;
 async function publishDueScheduledVideos(){
 if(!currentUser)return;
 try{
-const snap=await get(ref(db,"videos"));
+const snap=await get(query(ref(db,"videos"),orderByChild("ownerId"),equalTo(currentUser.uid)));
 const videos=snap.val()||{};
 const now=Date.now();
 for(const [id,v] of Object.entries(videos)){
@@ -8806,7 +8855,7 @@ const pic=$("channel-profile-pic");
 const name=$("channel-name");
 const likes=$("channel-likes");
 const likeBtn=$("like-channel");
-if($("thovid-channel-notify"))$("thovid-channel-notify").style.display="none";
+if(document.getElementById("thovid-channel-notify"))$("thovid-channel-notify").style.display="none";
 $("report-channel-btn").onclick=()=>openReport("channel",{channelId});
 const videosDiv=$("channel-videos");
 
@@ -8943,13 +8992,18 @@ return v&&
 );
 
 tvChannelTools(channelId,channels[channelId]||{},keys,videos,videosDiv);
-if(!keys.length){
+const grid=tvNode("div");grid.className="tv-grid";
+tvShortContext=keys.filter(k=>tvPortrait(videos[k])&&!(videos[k].scheduledAt>Date.now())&&!videos[k].private&&!["unlisted","private"].includes(videos[k].visibility));
+for(const k of tvShortContext)grid.append(createVideoElement(videos[k],k,channels));
+$("channel-shorts-panel").replaceChildren(tvNode("h3","ThoVid Shorts"),tvShortContext.length?grid:tvNode("p","No Shorts yet."));
+if(document.querySelector('[data-channel-tab="shorts"]').classList.contains("active"))tvRememberShorts(tvShortContext);
+if(!keys.some(k=>!tvPortrait(videos[k]))){
 videosDiv.innerHTML=
 '<p class="empty">This channel has no videos yet.</p>';
 return
 }
 
-keys.forEach(k=>{
+keys.filter(k=>!tvPortrait(videos[k])).forEach(k=>{
 videosDiv.appendChild(
 createVideoElement(videos[k],k)
 )
@@ -9291,12 +9345,14 @@ const error=new Error(data.error||"Game request failed (HTTP "+response.status+"
 error.status=response.status;
 // Retry unavailable/outdated hosts and rate limits. A real account,
 // permission, or validation error should be shown instead of hidden.
+if(response.status===429&&path.endsWith("/comments")){error.throttled=true;throw error}
 if([404,405,408,425,429,501].includes(response.status)||response.status>=500){
 lastError=error;continue;
 }
 throw error;
 }catch(error){
 lastError=error;
+if(error.throttled)throw error;
 if(error.status&&![404,405,408,425,429,501].includes(error.status)&&error.status<500)throw error;
 // Browser network/CORS failures and server errors move to the next host.
 }
@@ -9480,7 +9536,7 @@ $("game-dislike").onclick=async()=>{if(!currentThoVidGameId)return;try{const vot
 $("game-comment-submit").onclick=async()=>{
 const text=$("game-comment-input").value.trim();if(!currentThoVidGameId||!text)return showMessage("Write a comment first.");
 const button=$("game-comment-submit");button.disabled=true;
-try{await gameApi("/games/"+currentThoVidGameId+"/comments",{body:{text}});$("game-comment-input").value="";$("game-comment-status").textContent="Comment posted.";await loadGameComments(currentThoVidGameId);}
+try{await tvPostLimit("post");await gameApi("/games/"+currentThoVidGameId+"/comments",{body:{text}});$("game-comment-input").value="";$("game-comment-status").textContent="Comment posted.";await loadGameComments(currentThoVidGameId);}
 catch(e){$("game-comment-status").textContent=e.message;}
 finally{button.disabled=false;}
 };
@@ -9991,12 +10047,13 @@ return;
 
 try{
 setAuthLoading(true,"Signing you in... This may take a while.");
-await signInWithEmailAndPassword(
+const signed=await signInWithEmailAndPassword(
 auth,
 email,
 pass
 );
 
+void tvRecordLogin(signed.user);
 showMessage("Logged in successfully!")
 }catch(e){
 console.warn("ThoVid login failed:",e);
@@ -10266,23 +10323,26 @@ return {name,avatar};
 function thovidForumRole(){return isAdmin?"Developer":isModerator?"Moderator":"Member";}
 function thovidForumPath(group,post){return "/forums/group="+encodeURIComponent(group)+(post?"/post="+encodeURIComponent(post):"");}
 function thovidForumOpen(group=null,post=null,replace=false){
-$("tv-forum-search").value="";
+cleanupVideo();cleanupVideos();cleanupChannel();cleanupDashboard();
+window.thovidClosePanels?.();
+$("tv-forum-search").value="";$("tv-bookmarks").checked=false;
 if(thovidForumUnsub){thovidForumUnsub();thovidForumUnsub=null;}
 thovidForumCountsUnsubs.forEach(unsub=>unsub());thovidForumCountsUnsubs=[];
-if(!group){Object.keys(thovidForumGroups).forEach(key=>{const unsub=onValue(ref(db,"forums/groups/"+key+"/posts"),snap=>{const posts=snap.val()||{};const count=Object.keys(posts).filter(id=>posts[id]&&typeof posts[id]==="object").length;const el=document.querySelector('[data-forum-count="'+key+'"]');if(el)el.textContent=count+" "+(count===1?"post":"posts");},err=>console.warn("Forum post count unavailable for "+key+":",err));thovidForumCountsUnsubs.push(unsub);});}
+if(!group)document.querySelectorAll("[data-forum-count]").forEach(el=>el.textContent=tvRead("forum-count-"+el.dataset.forumCount,"Open discussions"));
 ["auth","app","user-area","channel-view","video-view","premium-view","games-view","game-player-view","playlist-view","settings-view","dashboard-view","trendly-view","live-stream-view"].forEach(id=>{const el=$(id);if(el)el.style.display="none";});
 $("forums-view").style.display="block";
 tvTop("forums-view");
-$("forums-groups").style.display=group?"none":"block";
+$("forums-groups").style.display=group?"none":"grid";
 $("forums-group-page").style.display=group?"block":"none";
 thovidForumGroup=group;
 if(group){
 $("forums-group-title").textContent=thovidForumGroups[group]||"Forum group";
 const form=$("forums-post-form");form.style.display=currentUser?"block":"none";
 $("forums-post-list").innerHTML='<p class="empty">Loading posts...</p>';
-if(thovidForumGroups[group]){
+if(Object.hasOwn(thovidForumGroups,group)){
 thovidForumUnsub=onValue(ref(db,"forums/groups/"+group+"/posts"),async snap=>{
 const rows=Object.entries(snap.val()||{}).filter(([,p])=>p&&typeof p==="object").sort((a,b)=>Number(b[1].createdAt||0)-Number(a[1].createdAt||0));
+tvSave("forum-count-"+group,rows.length+" posts last seen");
 const list=$("forums-post-list");list.replaceChildren();
 if(!rows.length){list.innerHTML='<p class="empty">No posts yet. Start the discussion.</p>';return;}
 for(const [postId,p] of rows){
@@ -10326,7 +10386,7 @@ if(currentUser){
 const replyForm=document.createElement("form");replyForm.className="forum-form";
 const area=document.createElement("textarea");area.rows=2;area.maxLength=2000;area.placeholder="Write a reply...";area.required=true;
 const send=document.createElement("button");send.type="submit";send.textContent="Reply";replyForm.append(area,send);
-replyForm.onsubmit=async e=>{e.preventDefault();const value=area.value.trim();if(!value)return;send.disabled=true;try{const rr=push(ref(db,"forums/groups/"+group+"/posts/"+postId+"/replies"));const profile=await thovidForumProfile();await set(rr,{text:value,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now()});if(p.authorUid&&p.authorUid!==currentUser.uid){await createNotification(p.authorUid,{title:"New forum reply",message:profile.name+" replied to your post: "+String(p.title||"Forum post"),type:"forum_reply",forumGroup:group,postId:postId});}area.value="";}catch(err){showMessage("Could not post reply. Check Firebase Database Rules: "+err.message);}finally{send.disabled=false;}};
+replyForm.onsubmit=async e=>{e.preventDefault();const value=area.value.trim();if(!value)return;send.disabled=true;try{await tvPostLimit("post");const rr=push(ref(db,"forums/groups/"+group+"/posts/"+postId+"/replies"));const profile=await thovidForumProfile();await set(rr,{text:value,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now()});if(p.authorUid&&p.authorUid!==currentUser.uid){await createNotification(p.authorUid,{title:"New forum reply",message:profile.name+" replied to your post: "+String(p.title||"Forum post"),type:"forum_reply",forumGroup:group,postId:postId});}area.value="";}catch(err){showMessage("Could not post reply. Check Firebase Database Rules: "+err.message);}finally{send.disabled=false;}};
 repliesBox.appendChild(replyForm);
 replyForm.prepend(tvButton("Quote post",()=>{area.value="> "+String(p.body||"").slice(0,350).replace(/\n/g,"\n> ")+"\n"+area.value;area.focus()}));
 }
@@ -10416,7 +10476,7 @@ return thovidOriginalSearchSite();
 }
 
 
-$("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return showMessage("Sign in to create a forum post.");const title=$("forums-post-title").value.trim(),body=$("forums-post-body").value.trim();if(!title||!body)return;const btn=$("forums-post-form").querySelector('button[type="submit"]');btn.disabled=true;try{const post=push(ref(db,"forums/groups/"+thovidForumGroup+"/posts"));const profile=await thovidForumProfile();await set(post,{title,body,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now(),replies:{}});$("forums-post-title").value="";$("forums-post-body").value="";}catch(err){showMessage("Could not publish post. Check Firebase Database Rules: "+err.message);}finally{btn.disabled=false;}});
+$("forums-post-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return showMessage("Sign in to create a forum post.");const title=$("forums-post-title").value.trim(),body=$("forums-post-body").value.trim();if(!title||!body)return;const btn=$("forums-post-form").querySelector('button[type="submit"]');btn.disabled=true;try{await tvPostLimit("post");const post=push(ref(db,"forums/groups/"+thovidForumGroup+"/posts"));const profile=await thovidForumProfile();await set(post,{title,body,authorUid:currentUser.uid,authorName:profile.name,authorAvatar:profile.avatar,authorRole:thovidForumRole(),createdAt:Date.now(),replies:{}});$("forums-post-title").value="";$("forums-post-body").value="";}catch(err){showMessage("Could not publish post. Check Firebase Database Rules: "+err.message);}finally{btn.disabled=false;}});
 
 /* Extend clean GitHub Pages URLs without disturbing existing channel/video routing. */
 const thovidBaseReadRoute=thovidReadIncomingRoute;
@@ -10435,7 +10495,7 @@ if(m){let group=m[1]||null,post=m[2]||null;try{group=group&&decodeURIComponent(g
 m=rawPath.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
 m=path.match(/^\/live(?:=([^/]+))?\/?$/);if(m){let id=m[1]||null;try{id=id&&decodeURIComponent(id)}catch{}return {type:"live",id};}
 const normalized=path.replace(/\/$/,"");
-const simple={"/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/settings":"settings","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
+const simple={"/shorts":"shorts","/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/settings":"settings","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
 if(simple[normalized])return {type:simple[normalized]};
 m=normalized.match(/^\/studios\/(overview|videos|editor|analytics|playlists|drafts|scheduled|profile|ads)$/);
 if(m)return {type:"studios",tab:m[1]};
@@ -10473,6 +10533,7 @@ history.replaceState({thovidRoute:true,type:route.type,id:route.id},"",cleanPath
 }
 if(route.type==="channel"&&route.id){$("forums-view").style.display="none";$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await openChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();}return;}
 if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await openVideo({id:route.id},route.id);return;}
+if(route.type==="shorts"){await tvEnterShorts();return;}
 if(route.type==="forums"){thovidForumOpen(route.group,route.post,true);return;}
 if(route.type==="whats-new"){openWhatsNew();return;}
 if(route.type==="search"){thovidOpenSearchRoute(route);return;}
@@ -11402,7 +11463,7 @@ studioLikes.textContent = likes.toLocaleString();
 const videosSnap=await get(ref(db,"videos"));
 
 const videos=videosSnap.val()||{};
-
+tvTrailerChoices(channel,videos);
 const mine=[];
 
 Object.entries(videos).forEach(([id,v])=>{
@@ -12027,13 +12088,16 @@ if(!channelSnap.exists()||channelSnap.val()?.ownerId!==currentUser.uid)return sh
 const postRef=push(ref(db,"communityPosts/"+currentChannelId));
 const choices=$("tv-choices").value.split("|").map(x=>x.trim()).filter(Boolean);
 if(choices.length&&(choices.length<2||choices.length>6||new Set(choices).size!==choices.length||choices.some(x=>x.length>70)))return showMessage("Enter 2–6 different choices of up to 70 characters.");
-await set(postRef,{...(choices.length?{choices}:{}),text:textValue,ownerId:currentUser.uid,channelId:currentChannelId,createdAt:Date.now()});
+await tvPostLimit("post");await set(postRef,{...(choices.length?{choices}:{}),text:textValue,ownerId:currentUser.uid,channelId:currentChannelId,createdAt:Date.now()});
 $("tv-choices").value="";tvMentions(textValue,{channelId:currentChannelId,postId:postRef.key}).catch(console.warn);
 $("community-post-text").value="";showMessage("Community post published.");
 }catch(e){console.error(e);showMessage("Could not publish post. Firebase Database Rules may need to allow channel owners to write communityPosts: "+e.message)}
 });
+tvInstallFeatures();
 document.querySelectorAll("[data-channel-tab]").forEach(button=>button.addEventListener("click",()=>{
 const tab=button.dataset.channelTab;
+$("channel-shorts-panel").style.display=tab==="shorts"?"block":"none";
+if(tab==="shorts")tvRememberShorts(tvShortContext);
 document.querySelectorAll("[data-channel-tab]").forEach(b=>b.classList.toggle("active",b===button));
 $("channel-videos-panel").style.display=tab==="videos"?"block":"none";
 $("channel-community-panel").style.display=tab==="community"?"block":"none";
@@ -12050,6 +12114,8 @@ let currentViewedChannelId=null;
 const originalOpenChannel= openChannel;
 openChannel=async function(channelId){
 currentViewedChannelId=channelId;
+$("channel-shorts-panel").style.display=$("channel-games-panel").style.display="none";
+$("channel-shorts-panel").replaceChildren();tvShortContext=[];
 document.querySelectorAll("[data-channel-tab]").forEach(b=>b.classList.toggle("active",b.dataset.channelTab==="videos"));
 $("channel-videos-panel").style.display="block";$("channel-community-panel").style.display="none";$("channel-playlists-panel").style.display="none";
 return originalOpenChannel(channelId);
@@ -12408,7 +12474,7 @@ function thovidToggleChatOverlay(){const layout=thovid$("live-theatre-layout"),p
 (function(){const panel=thovid$("live-chat-panel"),header=thovid$("live-chat-header"),layout=thovid$("live-theatre-layout");let drag=null;header.addEventListener("pointerdown",event=>{if(!layout.classList.contains("chat-overlay-mode")||event.target.closest("button,input,textarea"))return;const box=panel.getBoundingClientRect(),base=layout.getBoundingClientRect();drag={x:event.clientX,y:event.clientY,left:box.left-base.left,top:box.top-base.top};header.setPointerCapture?.(event.pointerId);event.preventDefault();});header.addEventListener("pointermove",event=>{if(!drag)return;const maxLeft=Math.max(0,layout.clientWidth-panel.offsetWidth),maxTop=Math.max(0,layout.clientHeight-panel.offsetHeight);panel.style.left=Math.max(0,Math.min(maxLeft,drag.left+event.clientX-drag.x))+"px";panel.style.top=Math.max(0,Math.min(maxTop,drag.top+event.clientY-drag.y))+"px";});const stop=()=>{drag=null;};header.addEventListener("pointerup",stop);header.addEventListener("pointercancel",stop);})();
 thovid$("live-chat-toggle").addEventListener("click",thovidToggleLiveChat);thovid$("live-chat-overlay-toggle").addEventListener("click",thovidToggleChatOverlay);
 thovid$("live-chat-form").addEventListener("submit",async e=>{e.preventDefault();const field=thovid$("live-chat-text"),msg=field.value.trim();if(!msg||!currentUser||!thovidLiveId||thovidLiveMadeForKids)return;
-try{const item=push(ref(db,"liveChats/"+thovidLiveId));await set(item,{uid:currentUser.uid,name:(currentUser.email||"Viewer").split("@")[0].slice(0,60),text:msg.slice(0,400),at:Date.now()});field.value="";}catch(err){showMessage("Chat could not send: "+err.message);}});
+try{await tvPostLimit("chat");const item=push(ref(db,"liveChats/"+thovidLiveId));await set(item,{uid:currentUser.uid,name:(currentUser.email||"Viewer").split("@")[0].slice(0,60),text:msg.slice(0,400),at:Date.now()});field.value="";}catch(err){showMessage("Chat could not send: "+err.message);}});
 let thovidDirectoryTimer=null,thovidDirectoryRows={};const thovidDirectoryOffline=new Set();
 function thovidDirectory(){
 thovidDirectoryUnsub?.();if(thovidDirectoryTimer)clearInterval(thovidDirectoryTimer);
@@ -13175,7 +13241,7 @@ void thovidOpenIncomingRoute();
 });
 
 /* Public bridge for standalone page scripts outside this Firebase module. */
-window.thovidPageData={
+window.thovidPageData={thumbnail:loadThumbnailWithServerFallback,
 channelArtworkImageUrl,
 suspendFeed(id){
 cleanupVideos();if(id!=="forums-view"){thovidForumCountsUnsubs.forEach(stop=>stop());thovidForumCountsUnsubs=[];}
@@ -13765,7 +13831,7 @@ b.onclick=()=>{pwEl("chat-input").value=msg;pwEl("chat-form").requestSubmit()};p
 }
 pwEl("chat-form").addEventListener("submit",async e=>{
 e.preventDefault();const message=String(pwEl("chat-input").value||"").trim();if(!message)return;
-try{await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/message",{method:"POST",body:JSON.stringify({message})});pwEl("chat-input").value="";}
+try{await tvPostLimit("chat");await partyWatchApi("/party-watch/"+thovidPartyRoomId+"/message",{method:"POST",body:JSON.stringify({message})});pwEl("chat-input").value="";}
 catch(error){pwStatus(error.message);}
 });
 pwEl("leave").onclick=async()=>{
@@ -14004,4 +14070,289 @@ function tvStreams(){
  setInterval(tick,1000)
 }
 
+// Portrait videos use the normal watch permissions, comment and vote handlers.
+function tvPortrait(v){
+return v.videoWidth>0&&v.videoHeight>0?Number(v.videoHeight)>Number(v.videoWidth):v.isShort===true;
+}
+let tvWatchRelease=null,tvPinned="",tvShortContext=[];
+async function tvCatalog(){
+if(tvCardsAt&&Date.now()-tvCardsAt<60000)return tvCards;
+const stamp=Number((await get(ref(db,"videoSummaryConfig/refreshed")).catch(()=>null))?.val());
+if(stamp>Date.now()-300000){
+const snap=await get(ref(db,"videoSummaries")).catch(()=>null);
+if(snap?.exists())return snap.val();
+}
+return (await get(ref(db,"videos"))).val()||{};
+}
+async function tvShortIds(channel){
+const [all,channels,safe]=await Promise.all([tvCatalog(),tvChannels(),isSafeSearchEnabled()]);
+const rows=channels.val()||{};
+return Object.keys(all).filter(id=>{
+const v=all[id];
+return v&&tvPortrait(v)&&(!channel||channel===v.channelId)&&!v.banned&&!v.terminated&&!v.private&&
+!["private","unlisted"].includes(v.visibility)&&!(v.scheduledAt>Date.now())&&
+(v.driveFileId||v.videoUrl||v.hasMedia)&&!tvBlocked(v.ownerId)&&!channelIsUnavailable(rows[v.channelId])&&!(safe&&videoHasModerationWarning(v));
+}).sort((a,b)=>videoPublishedTimestamp(all[b])-videoPublishedTimestamp(all[a]));
+}
+function tvRememberShorts(ids){
+try{sessionStorage.setItem("tv:shorts",JSON.stringify({ids,at:Date.now()}))}catch{}
+}
+async function tvEnterShorts(){
+const ids=await tvShortIds();
+if(!ids.length)return showMessage("No public ThoVid Shorts yet. Upload a video taller than it is wide.");
+tvRememberShorts(ids);
+await openVideo({},ids[0]);
+}
+function tvShortTime(){
+const now=new Date(),day=now.toLocaleDateString("sv-SE");
+const saved=tvRead("shortTime",{});
+return {day,used:saved.day===day?Math.max(0,Number(saved.used)||0):0};
+}
+function tvShortPlayer(player,video,key,main,heading,description,wrap,actions){
+const controls=tvNode("div"),time=tvNode("strong"),views=tvNode("span",Number(video.views||0).toLocaleString());
+views.dataset.videoViewCount="";
+controls.className="short-controls";
+let ids=[];
+const move=step=>{const next=ids[ids.indexOf(key)+step];if(next)return openVideo({},next)};
+const up=tvButton("↑ Up",()=>move(-1)),down=tvButton("↓ Down",()=>move(1));
+up.disabled=down.disabled=true;
+controls.append(up,tvNode("b","ThoVid Shorts"),time,down);
+const stats=tvNode("div");stats.append(views," views");
+description.className="short-description";
+description.title=description.textContent;
+description.tabIndex=0;
+description.onclick=()=>description.classList.toggle("expanded");
+description.onkeydown=e=>{if(e.key==="Enter")description.click()};
+main.prepend(controls,wrap,heading,description,stats,actions);
+actions.append(tvButton("Comments",()=>$("comments-section")?.scrollIntoView({block:"start"})));
+const configure=list=>{
+ids=list.includes(key)?list:[key,...list];
+const i=ids.indexOf(key);
+up.disabled=i<=0;down.disabled=i>=ids.length-1;
+};
+let saved;
+try{saved=JSON.parse(sessionStorage.getItem("tv:shorts"))}catch{}
+if(Array.isArray(saved?.ids)&&saved.ids.includes(key)&&Date.now()-saved.at<60000)configure(saved.ids);
+else tvShortIds().then(list=>{configure(list);tvRememberShorts(list)}).catch(e=>console.warn("Shorts list",e));
+let last=null,locked=false,disposed=false,day=tvShortTime().day;
+function tick(){
+if(disposed)return;
+const state=tvShortTime(),now=performance.now();
+if(last!==null){
+if(day===state.day)state.used+=Math.max(0,now-last);
+day=state.day;
+state.used=Math.min(600000,state.used);
+tvSave("shortTime",state);
+last=now;
+}
+const left=Math.ceil((600000-state.used)/1000);
+time.textContent=left>0?Math.floor(left/60)+":"+String(left%60).padStart(2,"0")+" left":"10 minutes used · back at midnight";
+if(left<=0){
+last=null;player.pause();player.controls=false;
+if(!locked){
+locked=true;player.hidden=true;wrap.classList.add("short-locked");
+if(player.src){player.tvDispose?.();player.removeAttribute("src");player.load()}
+}
+}else if(locked){if(!player.src){clearInterval(timer);void openVideo({},key);return}locked=false;player.hidden=false;player.controls=true;wrap.classList.remove("short-locked")}
+}
+const pause=()=>{tick();last=null};
+player.addEventListener("play",tick);
+player.addEventListener("playing",()=>{tick();if(!locked)last=performance.now()});
+for(const name of ["waiting","pause","ended","seeking"])player.addEventListener(name,pause);
+window.addEventListener("pagehide",pause);
+const timer=setInterval(tick,500);tick();
+tvWatchRelease=()=>{pause();disposed=true;clearInterval(timer);window.removeEventListener("pagehide",pause)};
+}
+function tvPremiere(v,key,token){
+cleanupVideo();closeProfileMenu();
+for(const id of ["app","channel-view","auth"])$(id).style.display="none";
+$("video-view").style.display="block";
+const host=tvNode("section"),clock=tvNode("strong"),messages=tvNode("div"),form=tvNode("form"),field=tvNode("input"),send=tvNode("button","Send");
+host.className="tv-premiere";messages.className="premiere-chat";messages.setAttribute("role","log");
+field.placeholder="Write in premiere chat";field.maxLength=400;field.required=true;
+form.append(field,send);host.append(tvNode("h2",v.title),tvNode("p","Premieres "+new Date(v.scheduledAt).toLocaleString()),clock);
+$("video-content").replaceChildren(host);
+let stop=()=>{},disposed=false,monitor=()=>{};
+if(!v.commentsDisabled&&!v.madeForKids){
+host.append(tvNode("h3","Premiere chat"));
+if(currentUser){
+host.append(messages,form);
+const path="liveChats/premiere_"+key;
+stop=onValue(query(ref(db,path),limitToLast(60)),s=>{
+messages.replaceChildren();
+for(const m of Object.values(s.val()||{}))if(m&&!tvBlocked(m.uid))messages.append(tvNode("p",m.name+" · "+m.text));
+messages.scrollTop=messages.scrollHeight;
+},()=>{messages.textContent="Chat is unavailable.";send.disabled=true});
+form.onsubmit=async e=>{
+e.preventDefault();const text=field.value.trim();
+if(!text||!currentUser||Date.now()>=v.scheduledAt)return;
+send.disabled=true;
+try{
+await tvPostLimit("chat");
+if(!disposed&&Date.now()<v.scheduledAt)await set(push(ref(db,path)),{uid:currentUser.uid,name:thovidForumName(),text,createdAt:Date.now()});
+field.value="";
+}catch(err){showMessage(err.message)}finally{send.disabled=false}
+};
+}else host.append(tvNode("p","Sign in to join the chat."));
+}
+function tick(){
+const s=Math.ceil((v.scheduledAt-Date.now())/1000);
+if(disposed||token!==videoPageToken||!host.isConnected||$("video-view").style.display==="none")return close();
+if(s<=0){close();void openVideo({},key);return}
+clock.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":");
+}
+const timer=setInterval(tick,500);
+monitor=onValue(ref(db,"videos/"+key),snapshot=>{
+const fresh=snapshot.val();
+if(disposed)return;
+if(!fresh||fresh.terminated||fresh.banned||!fresh.premiere||fresh.ownerId!==v.ownerId||fresh.premiumOnly!==v.premiumOnly||fresh.commentsDisabled!==v.commentsDisabled||fresh.madeForKids!==v.madeForKids){
+close();host.replaceChildren(tvNode("p","Premiere information changed."),tvButton("Check availability",()=>openVideo({},key)));return;
+}
+v.scheduledAt=fresh.scheduledAt||0;
+host.querySelector("p").textContent="Premieres "+new Date(v.scheduledAt).toLocaleString();
+tick();
+},()=>{close();host.textContent="This premiere is unavailable."});
+function close(){if(disposed)return;disposed=true;clearInterval(timer);stop();monitor()}
+tvWatchRelease=close;tick();
+}
+function tvPremiereList(videos,channels,safe){
+const host=$("tv-premieres");
+clearTimeout(host.refresh);host.replaceChildren();
+for(const [id,v] of Object.entries(videos).filter(([,v])=>v?.premiere&&v.scheduledAt>Date.now()&&!v.terminated&&!v.banned&&!v.private&&!["private","unlisted"].includes(v.visibility)&&!channelIsUnavailable(channels[v.channelId])&&!tvBlocked(v.ownerId)&&!(safe&&videoHasModerationWarning(v))).sort((a,b)=>a[1].scheduledAt-b[1].scheduledAt)){
+if(!host.childElementCount){
+host.append(tvNode("h2","Upcoming premieres"));
+host.refresh=setTimeout(()=>{if(host.offsetWidth)loadVideos()},Math.min(2147483647,v.scheduledAt-Date.now()+250));
+}
+host.append(tvButton(v.title+" · "+new Date(v.scheduledAt).toLocaleString(),()=>openVideo(v,id)));
+}
+}
+async function tvGenerateCaptions(file,status){
+status.textContent="Reading audio locally…";
+const context=new AudioContext({sampleRate:16000});
+let pcm;
+try{
+const decoded=await context.decodeAudioData(await file.arrayBuffer());
+pcm=new Float32Array(decoded.length);
+for(let ch=0;ch<decoded.numberOfChannels;ch++){
+const data=decoded.getChannelData(ch);
+for(let i=0;i<data.length;i++)pcm[i]+=data[i]/decoded.numberOfChannels;
+}
+}finally{await context.close()}
+status.textContent="Starting local speech recognition…";
+const worker=new Worker("/captions-worker.js",{type:"module"});
+try{
+return await new Promise((resolve,reject)=>{
+worker.onerror=e=>reject(Error(e.message||"Could not start local captions."));
+worker.onmessage=({data})=>{
+if(data.error)reject(Error(data.error));
+else if(data.cues)resolve(data.cues);
+else status.textContent=data.status;
+};
+worker.postMessage(pcm,[pcm.buffer]);
+});
+}finally{worker.terminate()}
+}
+function tvAttachCaptions(player,cues){
+if(!Array.isArray(cues)||!window.VTTCue)return;
+const track=player.addTextTrack("captions","English (automatic)","en");
+for(const row of cues){
+if(!Array.isArray(row))continue;
+const [start,end,text]=row;
+if(Number.isFinite(start)&&Number.isFinite(end)&&end>start&&typeof text==="string")track.addCue(new VTTCue(start,end,text.replaceAll("<","&lt;")));
+}
+track.mode="showing";
+}
+function tvTrailerChoices(channel,videos){
+const select=$("tv-trailer");
+select.replaceChildren(new Option("No trailer",""));
+for(const [id,v] of Object.entries(videos)){
+if(v&&v.channelId===currentChannelId&&v.ownerId===currentUser?.uid&&!v.banned&&!v.terminated&&!v.premiumOnly&&!v.private&&!["private","unlisted"].includes(v.visibility)&&!(v.scheduledAt>Date.now()))select.add(new Option(v.title,id));
+}
+select.value=channel.trailerId||"";
+select.dataset.channel=currentChannelId;
+}
+function tvLoginDevice(){
+const a=navigator.userAgent;
+return (/Edg/.test(a)?"Edge":/Firefox/.test(a)?"Firefox":/Chrome/.test(a)?"Chrome":/Safari/.test(a)?"Safari":"Browser")+" · "+(/Android/.test(a)?"Android":/iPhone|iPad/.test(a)?"iOS":/Windows/.test(a)?"Windows":/CrOS/.test(a)?"ChromeOS":/Mac/.test(a)?"macOS":/Linux/.test(a)?"Linux":"Other");
+}
+async function tvRecordLogin(user){
+const key="tv:login:"+user.uid,entry={time:Date.now(),device:tvLoginDevice()};
+try{localStorage.setItem(key,JSON.stringify([entry,...JSON.parse(localStorage.getItem(key)||"[]")].slice(0,20)))}catch{}
+try{
+const token=await user.getIdToken();
+await tvAccountLog(token,entry.device);
+}catch(e){console.warn("Login saved on this device only",e.message)}
+}
+async function tvAccountLog(token,device){
+for(const host of [UPLOAD_SERVERS[3],UPLOAD_SERVERS[4],UPLOAD_SERVERS[7]]){
+try{
+const res=await fetch(host+"/account/logins",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({device}),signal:AbortSignal.timeout(6000)});
+if(!res.ok)continue;
+const data=await res.json();
+if(Array.isArray(data.entries))return data.entries;
+}catch{}
+}
+throw Error("Account history unavailable.");
+}
+async function tvLoginList(){
+const user=currentUser,list=$("tv-logins");
+if(!user)return;
+function render(entries,where){
+if(currentUser?.uid!==user.uid)return;
+list.replaceChildren(tvNode("small",where));
+for(const entry of entries)list.append(tvNode("li",new Date(entry.time).toLocaleString()+" · "+entry.device));
+if(!entries.length)list.append(tvNode("p","New sign-ins will appear here."));
+}
+try{render(JSON.parse(localStorage.getItem("tv:login:"+user.uid)||"[]"),"This browser")}catch{}
+try{render(await tvAccountLog(await user.getIdToken()),"Last 20 successful sign-ins across devices")}catch{}
+}
+async function tvPostLimit(kind){
+if(!currentUser)throw Error("Sign in to post.");
+const chat=kind==="chat",now=Date.now(),cap=chat?20:6,gap=chat?1000:3000;
+const key="limit-"+(chat?"chat":"posts");
+const add=times=>{
+const recent=Object.values(times||{}).filter(t=>t>now-60000&&t<=now+60000);
+if(recent.length>=cap||now-recent.at(-1)<gap)return;
+return [...recent,now];
+};
+const next=add(tvRead(key));
+const error=Error("Posting too quickly. Please wait before posting again.");
+if(!next)throw error;
+tvSave(key,next);
+const result=await runTransaction(ref(db,"users/"+currentUser.uid+"/"+key),add,{applyLocally:false}).catch(e=>{
+if(/permission.denied/i.test(e.code||e.message))return {committed:true};
+throw e;
+});
+if(!result.committed)throw error;
+}
+function tvInstallFeatures(){
+const shorts=tvButton("▶ ThoVid Shorts",tvEnterShorts);
+shorts.id="thovid-sidebar-shorts";shorts.className="thovid-sidebar-link";
+$("thovid-sidebar-home").after(shorts);
+const upcoming=tvNode("section");upcoming.id="tv-premieres";$("live-directory").after(upcoming);
+const tab=tvNode("button","ThoVid Shorts");tab.type="button";tab.className="channel-tab";tab.dataset.channelTab="shorts";
+document.querySelector('[data-channel-tab="videos"]').after(tab);
+const panel=tvNode("section");panel.id="channel-shorts-panel";panel.style.display="none";$("channel-videos-panel").after(panel);
+const trailer=tvNode("fieldset"),select=tvNode("select");
+select.id="tv-trailer";select.setAttribute("aria-label","Channel trailer");
+trailer.append(tvNode("legend","Channel trailer"),select,tvButton("Save trailer",async()=>{
+if(!currentChannelId||select.dataset.channel!==currentChannelId)throw Error("Reload this channel profile first.");
+await update(ref(db,"channels/"+currentChannelId),{trailerId:select.value||null});
+tvChannelCache.clear();showMessage("Channel trailer saved.");
+}));
+$("studio-profile-save").after(trailer);
+const history=tvNode("details"),list=tvNode("ol");history.className="settings-group";list.id="tv-logins";
+history.append(tvNode("summary","Account security · Login history"),list);
+history.ontoggle=()=>{if(history.open)void tvLoginList();else list.replaceChildren()};
+$("settings-view").querySelector(".settings-group").after(history);
+const frame=$("game-frame"),expand=tvButton("Fullscreen",async()=>{
+if(document.fullscreenElement)return document.exitFullscreen();
+if(frame.requestFullscreen)return frame.requestFullscreen();
+if(frame.webkitRequestFullscreen)return frame.webkitRequestFullscreen();
+frame.classList.toggle("game-expanded");expand.classList.toggle("game-close");expand.textContent=frame.classList.contains("game-expanded")?"Exit fullscreen":"Fullscreen";
+});
+expand.id="game-fullscreen";frame.before(expand);
+}
+
 tvInit();tvTools();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/media-cache.js").catch(()=>{});

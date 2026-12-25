@@ -2470,3 +2470,32 @@ body.thovid-channel-active{min-height:100vh}
 #tv-insights,#mod-view section{overflow-wrap:anywhere}
 #thovid-live-page details,#thovid-live-page article{border:1px solid #bbb;padding:10px;margin:10px 0}
 #thovid-live-page input{max-width:100%;padding:7px;margin:5px 0}
+
+#tv-premieres:not(:empty),.tv-premiere,.short-controls,#tv-trailer,.short-description,#tv-logins{border:1px solid #bbb;padding:8px;margin:8px 0;box-sizing:border-box}
+#tv-premieres button,.short-controls button,#game-fullscreen,.tv-premiere button,#channel-shorts-panel button{padding:6px 10px;border:1px solid #999;border-radius:0;background:#eee;color:#111;cursor:pointer}
+#tv-premieres button{display:block;margin:5px 0;text-align:left}
+#video-content.tv-short .video-page-layout{display:block!important;max-width:520px;margin:auto}
+#video-content.tv-short .video-main-column{width:100%!important}
+#video-content.tv-short .video-recommendation-column{display:none!important}
+#video-content.tv-short .thovid-ad-player-wrap:not(:fullscreen){width:min(100%,36vh)!important;height:auto!important;aspect-ratio:9/16!important;max-height:64vh!important;background:#000;padding:0!important;margin:0 auto!important}
+#video-content.tv-short #video-player{width:100%!important;height:100%!important;object-fit:contain!important}
+#video-content.tv-short h2{font-size:18px;margin:8px 0;overflow-wrap:anywhere}
+.short-controls{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:14px}
+.short-controls button:disabled{opacity:.45;cursor:default}
+.short-controls strong{font-variant-numeric:tabular-nums}
+.short-description{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;cursor:pointer}
+.short-description.expanded{white-space:pre-wrap;overflow-wrap:anywhere}
+.short-description:empty{display:none}
+.short-locked:after{content:"Daily limit reached. Come back tomorrow.";position:absolute;inset:0;display:grid;place-items:center;color:white;background:#111;text-align:center;padding:16px;z-index:20}
+#channel-shorts-panel .tv-grid .thumbnail{aspect-ratio:9/16;object-fit:contain;background:black}
+.tv-premiere{width:min(680px,100%);margin:18px auto;padding:18px}
+.tv-premiere strong{display:block;background:#222;color:white;text-align:center;font: bold 36px monospace;padding:18px}
+.premiere-chat{height:200px;border:1px solid #bbb;overflow:auto;padding:8px;overflow-wrap:anywhere}
+.tv-premiere form{display:flex;margin:6px 0}
+.tv-premiere input{flex:1;min-width:0;padding:8px}
+#game-frame:fullscreen,#game-frame.game-expanded{width:100vw!important;height:100dvh!important;border:none!important;background:black}
+#game-frame.game-expanded{position:fixed;inset:0;z-index:50011}
+#game-fullscreen.game-close{position:fixed;top:6px;right:6px;z-index:50012}
+#tv-logins{padding-left:30px}
+#tv-trailer{max-width:95%}
+@media(max-width:630px){#channel-shorts-panel .tv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -11,7 +11,7 @@
 
 
 
-<link rel="stylesheet" href="/thovid.css"></head>
+<link rel="stylesheet" href="/thovid.css?v=165"></head>
 <body data-page="index"><template><section id="app" style="display:none">
 <div class="home-page-layout">
 <aside class="thovid-category-sidebar" id="thovid-left-sidebar" aria-label="ThoVid navigation">
@@ -138,7 +138,7 @@
 </section>
 
 </template><script src="/layout.js"></script>
-<script type="module" src="/thovid.js?v=164"></script>
+<script type="module" src="/thovid.js?v=165"></script>
 
 <footer id="site-footer"><hr style="margin:8px 0 5px 0">
 <p><a href="https://sites.google.com/view/thovid/volunteers" style="text-decoration:none;color:blue">ThoVid Volunteer application program</a></p>
@@ -380,7 +380,7 @@ back.textContent="← Back to Home";
 back.addEventListener("click",()=>$("thovid-sidebar-home").click());
 $("category-view-controls").prepend(back);
 $("recommended-heading").before(panels);
-const panelIds=pages.filter(id=>!["dashboard-view","channel-view","settings-view","live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
+const panelIds=pages.filter(id=>!["forums-view","dashboard-view","channel-view","settings-view","live-stream-view","video-view","mod-view","ban-view","game-player-view"].includes(id));
 const studio=$("dashboard-view");
 if(studio)document.body.append(studio);
 const channelPage=$("channel-view");if(channelPage)document.body.insertBefore(channelPage,studio||null);
@@ -485,7 +485,7 @@ const videos=videoSnap.val()||{},saved=savedSnap?.val()||{};
 const rows=Object.entries(videos).filter(([id,v])=>v&&!v.terminated&&!(v.banned&&v.ban)&&(kind==="liked"?!!v.likedBy?.[user.uid]:!!saved[id]));
 rows.sort((a,b)=>Number(b[1].publishedAt||Date.parse(b[1].uploaded)||0)-Number(a[1].publishedAt||Date.parse(a[1].uploaded)||0));host.replaceChildren();
 if(!rows.length){host.innerHTML='<p class="empty">'+(kind==="liked"?"You have not liked any videos yet.":"Your Watch Later list is empty. Use the Watch Later button on a video to save it here.")+'</p>';return}
-rows.forEach(([id,v])=>{const row=document.createElement("div");row.className="thovid-navigation-row";const img=document.createElement("img");img.alt="";img.src=v.thumbnail||v.thumbnailUrl||"";img.onerror=()=>{img.style.visibility="hidden"};const info=document.createElement("div");info.className="info";const title=document.createElement("div");title.className="title";title.textContent=v.title||"Untitled video";const meta=document.createElement("small");meta.textContent=Number(v.views||0).toLocaleString()+" views";info.append(title,meta);row.append(img,info);row.addEventListener("click",async()=>{try{const fresh=await window.thovidPageData.get("videos/"+id);if(!fresh.exists())return;hideAll();setUrl("/video="+encodeURIComponent(id));await window.thovidPageData.openVideo(fresh.val(),id)}catch(e){alert("Could not open video: "+e.message)}});host.append(row)});
+rows.forEach(([id,v])=>{const row=document.createElement("div");row.className="thovid-navigation-row";const img=document.createElement("img");img.alt="";img.loading="lazy";img.decoding="async";window.thovidPageData.thumbnail(img,v);const info=document.createElement("div");info.className="info";const title=document.createElement("div");title.className="title";title.textContent=v.title||"Untitled video";const meta=document.createElement("small");meta.textContent=Number(v.views||0).toLocaleString()+" views";info.append(title,meta);row.append(img,info);row.addEventListener("click",async()=>{try{const fresh=await window.thovidPageData.get("videos/"+id);if(!fresh.exists())return;hideAll();setUrl("/video="+encodeURIComponent(id));await window.thovidPageData.openVideo(fresh.val(),id)}catch(e){alert("Could not open video: "+e.message)}});host.append(row)});
 }catch(e){host.innerHTML='<p class="empty">Could not load videos: '+String(e.message||e)+'</p>'}
 }
 function openLiked(push=true){restoreLive();restoreNotifications();showPage("thovid-liked-page","/likedvideos","thovid-sidebar-liked",!push);void renderVideoList("thovid-liked-list","liked")}
