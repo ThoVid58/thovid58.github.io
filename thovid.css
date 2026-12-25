@@ -2498,39 +2498,39 @@ body.thovid-channel-active{min-height:100vh}
 #tv-logins{padding-left:30px}
 #tv-trailer{max-width:95%}
 
-#channel-videos,#channel-shorts-panel .tv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px;align-items:start}
-#channel-videos,#channel-shorts-panel .tv-grid{width:100%;max-width:none;margin-inline:auto}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video{text-align:center}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{justify-content:center}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .thumbnail{margin-inline:auto}
-#channel-view #channel-shorts-panel .thumbnail{max-width:146px}
 @media(min-width:701px){
-#channel-view #channel-videos .thumbnail{width:90%;max-width:360px}
 body:not(.thovid-theater-mode) #video-content:not(.tv-short) .thovid-ad-player-wrap:not(:fullscreen){width:88%;max-width:1200px;margin-inline:auto}
 }
-#channel-videos>.video,#channel-shorts-panel .video{display:block;width:100%;min-width:0;margin:0;padding:6px;overflow-wrap:anywhere}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video[hidden]{display:none!important}
 #channel-view .channel-tabs{display:flex;flex-wrap:wrap}
-#channel-videos,#channel-shorts-panel .tv-grid{height:auto;max-height:none;overflow:visible;grid-auto-flow:row;row-gap:18px}
-#channel-view :is(#channel-videos-panel,#channel-shorts-panel)>h3{border-bottom:1px solid #bbb;padding:8px 0;margin:12px 0}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:0}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video-info{width:100%;min-width:0}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{white-space:normal;overflow-wrap:anywhere}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .thumbnail{flex:none}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .edit-btn{margin-top:auto}
-#channel-videos>.video .thumbnail,#channel-shorts-panel .video .thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin:0}
-#channel-shorts-panel .video .thumbnail{aspect-ratio:9/16;object-fit:contain;background:#000}
+#channel-view #tv-channel-tools{border:0;padding:0;margin:14px 0}
+#channel-view :is(#channel-videos-panel,#channel-shorts-panel)>h3{font-size:18px;line-height:1.25;margin:20px 0 12px;padding:0;border:0}
+#channel-videos,#channel-shorts-panel .tv-grid{display:grid;width:100%;margin:0 auto;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))!important;gap:20px 14px;align-items:start}
+#channel-shorts-panel .tv-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,122px),1fr))!important;gap:18px 12px}
 #channel-videos>:not(.video){grid-column:1/-1}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video-title{white-space:normal;overflow-wrap:anywhere;font-size:14px;margin:5px 0}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{display:flex;flex-wrap:wrap;gap:4px;font-size:12px}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video{display:block;position:relative;width:100%;min-width:0;min-height:0;margin:0;padding:0;border:0!important;box-shadow:none!important;background:transparent!important;text-align:left}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video[hidden]{display:none!important}
+#channel-view .channel-preview{position:relative;aspect-ratio:16/9;overflow:hidden;background:#ddd;border-radius:5px}
+#channel-shorts-panel .channel-preview{aspect-ratio:9/16}
+#channel-view .channel-preview .thumbnail{display:block;width:100%;height:100%;margin:0;border:0;object-fit:cover}
+#channel-view .channel-length{position:absolute;right:4px;bottom:4px;background:#101010dc;color:#fff;padding:2px 4px;font:600 11px/1.2 Arial,sans-serif;border-radius:3px;font-variant-numeric:tabular-nums}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-info{margin:7px 0 0;padding:0;min-width:0}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;margin:0;font-size:14px;line-height:1.3;font-weight:600}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{display:block;font-size:12px;line-height:1.4;margin:3px 0 0;white-space:normal;overflow-wrap:anywhere;color:inherit;opacity:.72}
+#channel-view .channel-credits{display:flex;flex-wrap:wrap;gap:5px;font-size:12px;overflow-wrap:anywhere}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video:hover .video-title{text-decoration:underline}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .edit-btn{top:4px;right:4px;padding:4px 7px;border-radius:3px;background:#111d;color:white;border:none;font-size:12px}
+@media(max-width:700px){
+#channel-videos{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px 8px}
+#channel-shorts-panel .tv-grid{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))!important;gap:16px 8px}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-title{font-size:13px}
+#channel-view :is(#channel-videos,#channel-shorts-panel) .video-meta{font-size:11px}
+}
 .tv-ad>div{flex-wrap:wrap;gap:3px;padding:4px}
 .tv-ad>div a{overflow-wrap:anywhere;min-width:60px}
 .tv-ad video{height:0;object-fit:contain}
 #tv-upload-format{padding:6px;max-width:100%}
+@media(max-width:460px){#channel-shorts-panel .tv-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:650px){
-#channel-videos,#channel-shorts-panel .tv-grid{gap:5px}
-#channel-videos>.video,#channel-shorts-panel .video{padding:3px}
-#channel-view :is(#channel-videos,#channel-shorts-panel) .video-title{font-size:13px}
 #video-content.tv-short .thovid-ad-player-wrap:not(:fullscreen){width:min(100%,36dvh)!important;max-height:64dvh!important;touch-action:pan-x pinch-zoom}
 #video-content.tv-short .short-controls{font-size:13px;padding:4px;gap:4px}
 #video-content.tv-short .short-controls button{min-height:44px;min-width:44px;padding:4px 6px}

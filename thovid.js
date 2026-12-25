@@ -5518,6 +5518,36 @@ if(invite?.status==="accepted")ids.add(id);
 return [...ids].filter(id=>id&&id!==video?.channelId);
 }
 
+function tvChannelUpload(v,key,channels,channelId){
+const card=createVideoElement(v,key,channels);
+const image=card.querySelector(".thumbnail"),info=card.querySelector(".video-info");
+const title=info.querySelector(".video-title"),meta=info.querySelector(".video-meta");
+const links=[...meta.querySelectorAll(".channel-link")].filter((link,i)=>i>0||v.channelId!==channelId);
+const frame=tvNode("div");
+frame.className="channel-preview";
+image.before(frame);frame.append(image);
+const duration=Math.floor(Number(v.durationSeconds??v.duration));
+if(Number.isFinite(duration)&&duration>0){
+const hours=Math.floor(duration/3600),minutes=Math.floor(duration/60)%60;
+const stamp=tvNode("span",(hours?hours+":"+String(minutes).padStart(2,"0"):minutes)+":"+String(duration%60).padStart(2,"0"));
+stamp.className="channel-length";frame.append(stamp);
+}
+const views=Number(v.views)||0,when=v.endedAt||v.publishedAt||v.uploaded;
+const details=[views.toLocaleString()+(views===1?" view":" views")];
+if(v.scheduledAt>Date.now())details.unshift("Scheduled");
+else if(when)details.push((v.liveStream?"Streamed ":"")+thovidRelativeTime(when));
+if(v.madeForKids)details.push("Made for kids");
+meta.textContent=details.join(" · ");
+title.title=title.textContent;
+info.replaceChildren(title,meta);
+if(links.length){
+const contributors=tvNode("div");contributors.className="channel-credits";
+for(const link of links){link.style.marginLeft="0";contributors.append(link)}
+info.append(contributors);
+}
+return card;
+}
+
 function createVideoElement(v,key,channels){
 const div=document.createElement("div");
 div.className="video";
@@ -9079,7 +9109,7 @@ for(const id of tvRead("longShorts",[]))if(videos[id])videos[id].isShort=false;
 tvChannelTools(channelId,channels[channelId]||{},keys,videos,videosDiv);
 const grid=tvNode("div");grid.className="tv-grid";
 tvShortContext=keys.filter(k=>tvPortrait(videos[k])&&!(videos[k].scheduledAt>Date.now())&&!videos[k].private&&!["unlisted","private"].includes(videos[k].visibility));
-for(const k of tvShortContext)grid.append(createVideoElement(videos[k],k,channels));
+for(const k of tvShortContext)grid.append(tvChannelUpload(videos[k],k,channels,channelId));
 $("channel-shorts-panel").replaceChildren(tvNode("h3","ThoVid Shorts"),tvShortContext.length?grid:tvNode("p","No Shorts yet."));
 const activeTab=document.querySelector("[data-channel-tab].active")?.dataset.channelTab;
 if(activeTab==="shorts"||activeTab==="home"){
@@ -9095,7 +9125,7 @@ return
 }
 
 const cards=document.createDocumentFragment();
-for(const k of regular)cards.append(createVideoElement(videos[k],k,channels));
+for(const k of regular)cards.append(tvChannelUpload(videos[k],k,channels,channelId));
 videosDiv.append(cards);
 
 }catch(e){
