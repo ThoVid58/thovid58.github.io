@@ -39,6 +39,18 @@ main{width:100%;margin:0}.intro{display:flex;align-items:center;justify-content:
 [hidden]{display:none!important}#earthTools{padding:6px 9px;font-size:12px}#earthError{font-size:12px;color:#942000}.actions{align-items:center}
 #country{margin-bottom:5px}.pager{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:6px 0}.pager button{padding:3px 10px}button:disabled{opacity:.5;cursor:default}#locate{width:100%;background:#065fd4;color:white;border-color:#065fd4}#earthTools button{margin:2px}#zoomValue{display:inline-block;min-width:42px;text-align:center}.side section:last-child{order:-1}.side{display:flex;flex-direction:column}.map-card{align-self:start}#mapWrap{height:clamp(390px,70vh,840px)}
 @media(max-width:850px){.side{display:grid}#mapWrap{height:440px}}@media(max-width:620px){#mapWrap{height:380px}}
+#legend{gap:6px;border-bottom:1px solid #ddd;background:#f6f6f6;padding:5px 8px}
+#legend button{display:inline-flex;align-items:center;gap:6px;font-weight:bold;padding:6px 8px}
+#legend .line,#legend .dash{width:27px;border-top-width:3px}
+#legend .line{border-color:#08794e}#legend .dash{border-color:#ac6100}
+#legend button[aria-pressed=true]{background:#fff;border-color:#888}
+#legend button[aria-pressed=false]{text-decoration:line-through;color:#666}
+#legend button[aria-pressed=false] i{opacity:.3}
+#legend.globe button[aria-pressed=true]{color:white;background:#10263a;border-color:#10263a}
+#legend.globe .line{border-color:#4cffa6}#legend.globe .dash{border-color:#ffce42}
+#follow[aria-pressed=false]{background:#065fd4;color:#fff}
+#earthTools{border-top:1px solid #ddd}
+@media(max-width:540px){#legend>span,.toolbar>strong{display:none}#legend{gap:4px}#legend button,.toolbar button{padding:7px 5px;font-size:12px}#legend .line,#legend .dash{width:16px}.actions{gap:5px}}
 </style>
 </head>
 <body>
@@ -52,7 +64,7 @@ main{width:100%;margin:0}.intro{display:flex;align-items:center;justify-content:
 <div class="stat gifts"><label>Presents Delivered</label><strong id="giftCount">0</strong></div>
 </section>
 <div class="layout">
-<section class="map-card" aria-label="Santa's map"><div class="toolbar"><strong>Santa’s flight map</strong><div class="actions"><button class="btn" id="follow" aria-pressed="true">Follow Santa</button><button class="btn" id="showRoute" aria-pressed="true">Show route</button><button class="btn" id="worldView">World view</button><button class="btn" id="globeView" aria-pressed="false">3D satellite</button><span id="earthError" role="status"></span></div></div><div class="map-wrap" id="mapWrap"><canvas id="fallbackMap" aria-label="Illustrated map of Santa's journey"></canvas><div id="map" hidden></div><div class="fallback-notice" id="mapNotice">Illustrated world map</div></div><div id="earthTools" hidden><button id="earthPlus" class="btn" aria-label="Zoom globe in">+</button> <button id="earthMinus" class="btn" aria-label="Zoom globe out">−</button> <strong id="zoomValue">1×</strong> <button class="btn" id="names" aria-pressed="true">Labels</button> <button class="btn" id="street">Street map here</button> Drag to rotate · Scroll or pinch to zoom · Blue Marble imagery</div><div class="map-legend" id="legend"><span><i class="dot"></i> Santa’s position</span><span><i class="line"></i> Travelled route</span><span><i class="dash"></i> Upcoming route</span></div></section>
+<section class="map-card" aria-label="Santa's map"><div class="toolbar"><strong>Santa’s flight map</strong><div class="actions"><button class="btn" id="follow" aria-pressed="true">Follow Santa</button><button class="btn" id="worldView">World view</button><button class="btn" id="flip" hidden>Other side</button><button class="btn" id="globeView" aria-pressed="false">3D satellite</button><span id="earthError" role="status"></span></div></div><div class="map-legend" id="legend"><span>Route</span><button class="btn" id="past" aria-pressed="true"><i class="line"></i>Completed</button><button class="btn" id="future" aria-pressed="true"><i class="dash"></i>Upcoming</button><button class="btn" id="allLines">Show both</button></div><div class="map-wrap" id="mapWrap"><canvas id="fallbackMap" aria-label="Illustrated map of Santa's journey"></canvas><div id="map" hidden></div><div class="fallback-notice" id="mapNotice">Illustrated world map</div></div><div id="earthTools" hidden><button id="earthPlus" class="btn" aria-label="Zoom globe in">+</button> <button id="earthMinus" class="btn" aria-label="Zoom globe out">−</button> <strong id="zoomValue">1×</strong> <button class="btn" id="names" aria-pressed="true">Labels</button> <button class="btn" id="street">Street map here</button> Drag to rotate · Scroll or pinch to zoom · Blue Marble imagery</div></section>
 <aside class="side">
 <section class="panel"><h2>Flight report</h2><div class="mission-row"><span>Stops visited</span><strong id="stops">0</strong></div><div class="mission-row"><span>Distance travelled</span><strong id="distance">0 km</strong></div><div class="mission-row"><span>Journey progress</span><strong id="progressText">0%</strong></div><div class="progress" role="progressbar" aria-label="Journey progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressBar"></div></div></section>
 <section class="panel"><h2>Santa’s recent stops</h2><ul class="timeline" id="history"><li>No stops yet.</li></ul></section>
@@ -101,13 +113,29 @@ function radians(n){return n*Math.PI/180}
 function km(a,b){const dLat=radians(b.lat-a.lat),dLon=radians(b.lon-a.lon);const c=Math.sin(dLat/2)**2+Math.cos(radians(a.lat))*Math.cos(radians(b.lat))*Math.sin(dLon/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,c)))}
 const distances=[0];for(let i=1;i<route.length;i++)distances.push(distances[i-1]+km(route[i-1],route[i]));
 function interpolate(a,b,t){const d=radians(1),f=p=>[Math.cos(p.lat*d)*Math.cos(p.lon*d),Math.cos(p.lat*d)*Math.sin(p.lon*d),Math.sin(p.lat*d)];const x=f(a),y=f(b),omega=Math.acos(Math.max(-1,Math.min(1,x.reduce((n,v,i)=>n+v*y[i],0))));if(omega<1e-8)return {lat:a.lat,lon:a.lon};const s=Math.sin(omega);const z=x.map((v,i)=>(Math.sin((1-t)*omega)*v+Math.sin(t*omega)*y[i])/s);return {lat:Math.atan2(z[2],Math.hypot(z[0],z[1]))/d,lon:Math.atan2(z[1],z[0])/d}}
+// Cache great-circle samples for every leg, including the homeward trip.
+function sampleLeg(a,b){
+ const count=Math.max(1,Math.ceil(km(a,b)/110)),points=[];
+ for(let j=1;j<count;j++)points.push(interpolate(a,b,j/count));
+ points.push(b);return points;
+}
+const track=[route[0]],offsets=[0];
+for(let j=1;j<route.length;j++){
+ track.push(...sampleLeg(route[j-1],route[j]));offsets.push(track.length-1);
+}
+function segments(s,done){
+ if(done&&(s.i===route.length-1||s.e===0))return track.slice(0,offsets[s.i]+1);
+ if(done)return track.slice(0,offsets[s.i]+1).concat(sampleLeg(s.last,s.pos));
+ if(s.i===route.length-1)return [];
+ return [s.e===0?s.last:s.pos,...sampleLeg(s.pos,s.next),...track.slice(offsets[s.i+1]+1)];
+}
 function season(now){let y=new Date(now).getUTCFullYear(),start=Date.UTC(y,11,24,9);if(now>start+duration+7*DAY)start=Date.UTC(y+1,11,24,9);return start}
 const monrovia=route.findIndex(p=>p.name==="Monrovia");
 const demo=new URLSearchParams(location.search).get("demo")==="1";
 const demoEpoch=Date.now(),demoOffset=route[monrovia+1].h*HOUR-21000;
 function state(now){const start=season(now),elapsed=demo?demoOffset+(now-demoEpoch):now-start, e=Math.max(0,Math.min(duration,elapsed));let i=0,hi=route.length;while(i+1<hi){const mid=(i+hi)>>1;if(route[mid].h*HOUR<=e)i=mid;else hi=mid}const last=route[i],next=route[Math.min(i+1,route.length-1)];const f=i===route.length-1?1:(e-last.h*HOUR)/((next.h-last.h)*HOUR);const pos=interpolate(last,next,f);return {start,elapsed,e,i,last,next,f,pos,gifts:Math.floor(TOTAL_GIFTS*Math.min(1,e/(25.5*HOUR))),distance:distances[i]+(i<route.length-1?km(last,next)*f:0),mode:elapsed<0?"waiting":elapsed>=duration?"complete":"flight"}}
 function timeLeft(ms){let s=Math.max(0,Math.ceil(ms/1000-1e-8));if(s<60)return s+" second"+(s===1?"":"s");const m=Math.floor(s/60),h=Math.floor(m/60),d=Math.floor(h/24);return [d?d+"d":"",h%24?h%24+"h":"",m%60?m%60+"m":"",!d?s%60+"s":""].filter(Boolean).join(" ")}
-let current=state(Date.now()), follow=true, showRoute=true, map=null, marker=null, travelled=null, planned=null, stopLayer=null, lastMapIndex=-1,lastHistoryIndex=-1, mapFailed=false, programmatic=false;
+let current=state(Date.now()), follow=true, showPast=true, showFuture=true, map=null, marker=null, travelled=null, planned=null, stopLayer=null, lastMapIndex=-1,lastHistoryIndex=-1, mapFailed=false, programmatic=false;
 const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const choices=route.slice(1,-1).map((p,i)=>({p,index:i+1,key:norm(title(p)),name:norm(p.name)})).sort((a,b)=>a.name.localeCompare(b.name));
 const countries=new Map();
@@ -194,7 +222,16 @@ ctx.strokeStyle="#7eabb966";ctx.lineWidth=.6;
 for(let lon=-180;lon<=180;lon+=30){const p=project(lon,0);ctx.beginPath();ctx.moveTo(p.x,0);ctx.lineTo(p.x,h);ctx.stroke()}
 for(let lat=-60;lat<=60;lat+=30){const p=project(0,lat);ctx.beginPath();ctx.moveTo(0,p.y);ctx.lineTo(w,p.y);ctx.stroke()}
 ctx.fillStyle="#dbe5bb";ctx.strokeStyle="#9cb58b";ctx.lineWidth=1;for(const shape of continents){ctx.beginPath();shape.forEach(([x,y],i)=>{const p=project(x,y);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.closePath();ctx.fill();ctx.stroke()}
-if(showRoute){for(let i=Math.max(0,s.i-80);i<Math.min(route.length-1,s.i+80);i++){ctx.strokeStyle=i<s.i?"#287954":"#526d81";ctx.lineWidth=i<s.i?2:1;ctx.setLineDash(i<s.i?[]:[4,4]);ctx.beginPath();let prev=null;for(let k=0;k<=12;k++){const pt=interpolate(route[i],route[i+1],k/12),p=project(pt.lon,pt.lat);if(prev&&Math.abs(p.x-prev.x)<w/2)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);prev=p}ctx.stroke()}ctx.setLineDash([])}
+for(const done of [false,true]){
+ if(!(done?showPast:showFuture))continue;
+ ctx.beginPath();let prev=null;
+ for(const pt of segments(s,done)){
+ const q=project(pt.lon,pt.lat);
+ if(prev&&Math.abs(q.x-prev.x)<w/2)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y);
+ prev=q;
+ }
+ ctx.strokeStyle=done?"#08794e":"#ac6100";ctx.setLineDash(done?[]:[6,4]);ctx.lineWidth=1.6;ctx.stroke();ctx.setLineDash([]);
+}
 for(const [i,p] of route.entries()){const q=project(p.lon,p.lat);ctx.fillStyle=i<=s.i?"#287954":"#72949a";ctx.beginPath();ctx.arc(q.x,q.y,2,0,Math.PI*2);ctx.fill()}
 const p=project(s.pos.lon,s.pos.lat);p.y=Math.max(23,p.y);ctx.fillStyle="#fff";ctx.strokeStyle="#c00";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,21,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.font="26px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎅",p.x,p.y+1);ctx.font="bold 12px Arial";const label=title(s.last),tw=ctx.measureText(label).width+14,lx=Math.min(w-tw-4,Math.max(4,p.x-tw/2)),ly=Math.min(h-25,p.y+27);ctx.fillStyle="#fff";ctx.fillRect(lx,ly,tw,23);ctx.fillStyle="#111";ctx.fillText(label,lx+tw/2,ly+12)
 }
@@ -246,22 +283,32 @@ function drawGlobe(s){
  const a=p.lat*rad,d=p.lon*rad-lon,c=Math.cos(a),b=Math.sin(a),q=c*Math.cos(d);
  return [cx+R*c*Math.sin(d),cy-R*(ca*b-sa*q),sa*b+ca*q];
  }
- function line(points,color,dashed){
+ function drawTrack(done){
  ctx.beginPath();let prev=null;
- for(const point of points){
- const p=project(point);
- if(p[2]>0){if(prev&&prev[2]>0)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1])}
+ for(const pt of segments(s,done)){
+ const p=project(pt);
+ if(prev&&(prev[2]>=0||p[2]>=0)){
+ let a=prev,b=p;
+ // Cut each crossing at the horizon so the far side never draws through Earth.
+ if((a[2]<0)!==(b[2]<0)){
+ const t=a[2]/(a[2]-b[2]),edge=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
+ if(a[2]<0)a=edge;else b=edge;
+ }
+ if(prev[2]<0)ctx.moveTo(a[0],a[1]);
+ ctx.lineTo(b[0],b[1]);
+ }else if(p[2]>=0)ctx.moveTo(p[0],p[1]);
  prev=p;
  }
- ctx.setLineDash(dashed?[4,5]:[]);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+ const width=globeZoom<1.7?1.55:2.35;
+ ctx.lineJoin="round";ctx.lineCap="round";
+ ctx.setLineDash([]);ctx.strokeStyle="#061322c9";ctx.lineWidth=width+1.5;ctx.stroke();
+ ctx.strokeStyle=done?"#4cffa6":"#ffce42";ctx.lineWidth=width;
+ ctx.setLineDash(done?[]:globeZoom<2?[4,3]:[7,5]);ctx.stroke();ctx.setLineDash([]);
  }
- if(showRoute){
- const start=Math.max(0,s.i-16),end=Math.min(route.length-1,s.i+17);
- const before=route.slice(start,s.i+1),after=[s.pos];
- for(let j=1;j<=40;j++)before.push(interpolate(s.last,s.pos,j/40));
- for(let j=1;j<=40;j++)after.push(interpolate(s.pos,s.next,j/40));
- line(before,"#61ffb8",false);line(after.concat(route.slice(s.i+2,end+1)),"#fff",true);
- }
+ ctx.save();
+ if(showFuture)drawTrack(false);
+ if(showPast)drawTrack(true);
+ ctx.restore();
  const pin=project(s.pos),dest=project(s.next);
  if(showNames){
  ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";
@@ -291,8 +338,8 @@ function drawGlobe(s){
  }
  if(target&&!follow)place(target,"focus");
  if(s.mode==="flight")place(s.next,"focus");
- for(const p of labels)if(globeZoom>=1.5||p.weight>=8)place(p,"country");
- for(const p of anchors)place(p,"city");
+ for(const p of labels)if(globeZoom>=1.5||p.weight>=20)place(p,"country");
+ if(globeZoom>=1.25)for(const p of anchors)place(p,"city");
  if(globeZoom>1.35)for(let j=1;j<=stopCount;j++)place(route[j],"city");
  ctx.restore();
  }
@@ -310,7 +357,7 @@ function switchView(on){
  $("globeView").setAttribute("aria-pressed",on);
  $("globeView").textContent=on?"2D map":"3D satellite";
  $("earthTools").hidden=!on;
- $("legend").hidden=on;
+ $("legend").className=on?"map-legend globe":"map-legend";$("flip").hidden=!on;
  canvas.style.touchAction=on?"none":"auto";
  canvas.style.cursor=on?"grab":"default";
  if(on){$("map").hidden=true;$("mapNotice").hidden=true;requestGlobe()}
@@ -371,7 +418,7 @@ canvas.addEventListener("pointermove",e=>{
 });
 for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(pointers.delete(e.pointerId))resetDrag()});
 if("ResizeObserver" in window)new ResizeObserver(()=>{drawFallback(current);if(map&&!mapFailed)map.invalidateSize({pan:false})}).observe($("mapWrap"));
-function syncButtons(){$("follow").setAttribute("aria-pressed",follow);$("showRoute").setAttribute("aria-pressed",showRoute)}
+function syncButtons(){$("follow").setAttribute("aria-pressed",follow);$("past").setAttribute("aria-pressed",showPast);$("future").setAttribute("aria-pressed",showFuture);$("follow").textContent=follow?"Follow Santa":"Find Santa"}
 // Mercator maps stop at 85 degrees. The globe tracks the true pole.
 function clipped(p){return [Math.max(-85,Math.min(85,p.lat)),p.lat===90?(p.h===0?route[1].lon:route[stopCount].lon):p.lon]}
 function paths(points){
@@ -389,12 +436,33 @@ function paths(points){
  if(segment.length)result.push(segment);
  return result;
 }
-function updateMap(s){if(globe){requestGlobe();return}if(!map||mapFailed)return;const pos=clipped(s.pos.lat===90?s.last:s.pos);marker.setLatLng(pos);if(lastMapIndex!==s.i){lastMapIndex=s.i;stopLayer.clearLayers();for(let i=Math.max(1,s.i-35);i<Math.min(route.length-1,s.i+36);i++){const p=route[i];L.circleMarker(clipped(p),{radius:3,color:i<=s.i?"#287954":"#66818e",fillOpacity:.85,weight:1}).bindTooltip(title(p)).addTo(stopLayer)}planned.setLatLngs(paths(route.slice(s.i+1)))}travelled.setLatLngs(paths([...route.slice(0,s.i+1),s.pos]));if(showRoute){planned.setLatLngs(paths([s.pos,...route.slice(s.i+1)]));if(!map.hasLayer(travelled))travelled.addTo(map);if(!map.hasLayer(planned))planned.addTo(map)}else{map.removeLayer(travelled);map.removeLayer(planned)}if(follow){programmatic=true;map.panTo(pos,{animate:false});programmatic=false}}
+function updateMap(s){if(globe){requestGlobe();return}if(!map||mapFailed)return;const pos=clipped(s.pos.lat===90?s.last:s.pos);marker.setLatLng(pos);if(lastMapIndex!==s.i){lastMapIndex=s.i;stopLayer.clearLayers();for(let i=Math.max(1,s.i-35);i<Math.min(route.length-1,s.i+36);i++){const p=route[i];L.circleMarker(clipped(p),{radius:3,color:i<=s.i?"#287954":"#66818e",fillOpacity:.85,weight:1}).bindTooltip(title(p)).addTo(stopLayer)}}
+for(const [layer,enabled,done] of [[travelled,showPast,true],[planned,showFuture,false]]){
+ if(!enabled){if(map.hasLayer(layer))map.removeLayer(layer);continue}
+ layer.setLatLngs(paths(segments(s,done)));
+ if(!map.hasLayer(layer))layer.addTo(map)
+}
+if(follow){programmatic=true;map.panTo(pos,{animate:false});programmatic=false}}
 function updateMapVisibility(){if(globe){$("map").hidden=true;return}const show=map&&!mapFailed;$("map").hidden=!show;$("mapNotice").hidden=!!show;$("mapNotice").textContent="Illustrated world map • detailed map unavailable";if(show){map.invalidateSize({pan:false});updateMap(current)}drawFallback(current)}
-function setupMap(){if(!window.L)return;try{$("map").hidden=false;map=L.map("map",{worldCopyJump:true,zoomControl:true,minZoom:2}).setView(clipped(current.pos),4);let errors=0,loaded=0;const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"});tiles.on("tileload",()=>loaded++);tiles.on("tileerror",()=>{if(++errors>=5&&loaded===0){mapFailed=true;updateMapVisibility()}});tiles.addTo(map);marker=L.marker(clipped(current.pos),{icon:L.divIcon({className:"santa-marker",html:'<div class="santa-pin" aria-label="Santa">🎅</div>',iconSize:[46,46],iconAnchor:[23,23]}),zIndexOffset:1000}).addTo(map).bindTooltip("Santa",{direction:"top",offset:[0,-25]});travelled=L.polyline([],{color:"#287954",weight:3}).addTo(map);planned=L.polyline([],{color:"#526d81",weight:2,dashArray:"5 7",opacity:.8}).addTo(map);stopLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{if(!programmatic){follow=false;syncButtons()}});map.on("zoomstart",()=>{if(!programmatic){follow=false;syncButtons()}});updateMapVisibility()}catch(e){mapFailed=true;updateMapVisibility()}}
-$("follow").onclick=()=>{follow=!follow;if(follow){target=null;if(focusMarker)focusMarker.remove()}syncButtons();updateMap(current);drawFallback(current)};
-$("showRoute").onclick=()=>{showRoute=!showRoute;syncButtons();updateMap(current);drawFallback(current)};
-$("worldView").onclick=()=>{follow=false;syncButtons();if(globe){globeZoom=1;viewLat=15;viewLon=current.pos.lon;requestGlobe();return}updateMapVisibility();if(map&&!mapFailed){programmatic=true;map.setView([20,0],2,{animate:false});programmatic=false}};
+function setupMap(){if(!window.L)return;try{$("map").hidden=false;map=L.map("map",{worldCopyJump:true,zoomControl:true,minZoom:2}).setView(clipped(current.pos),4);let errors=0,loaded=0;const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"});tiles.on("tileload",()=>loaded++);tiles.on("tileerror",()=>{if(++errors>=5&&loaded===0){mapFailed=true;updateMapVisibility()}});tiles.addTo(map);marker=L.marker(clipped(current.pos),{icon:L.divIcon({className:"santa-marker",html:'<div class="santa-pin" aria-label="Santa">🎅</div>',iconSize:[46,46],iconAnchor:[23,23]}),zIndexOffset:1000}).addTo(map).bindTooltip("Santa",{direction:"top",offset:[0,-25]});travelled=L.polyline([],{color:"#08794e",weight:3}).addTo(map);planned=L.polyline([],{color:"#ac6100",weight:2.5,dashArray:"6 5",opacity:.95}).addTo(map);stopLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{if(!programmatic){follow=false;syncButtons()}});map.on("zoomstart",()=>{if(!programmatic){follow=false;syncButtons()}});updateMapVisibility()}catch(e){mapFailed=true;updateMapVisibility()}}
+$("follow").onclick=()=>{follow=!follow;if(follow){target=null;if(focusMarker)focusMarker.remove();if(globe)globeZoom=1}syncButtons();updateMap(current);drawFallback(current)};
+function refreshLines(){syncButtons();updateMap(current);if(!globe&&(!map||mapFailed))drawFallback(current)}
+$("past").onclick=()=>{showPast=!showPast;refreshLines()};
+$("future").onclick=()=>{showFuture=!showFuture;refreshLines()};
+$("allLines").onclick=()=>{showPast=showFuture=true;refreshLines()};
+function overview(flip){
+ follow=false;target=null;if(focusMarker)focusMarker.remove();syncButtons();
+ if(globe){
+ globeZoom=1;
+ if(flip){viewLat=-viewLat;viewLon=(viewLon+360)%360-180}
+ else{viewLat=current.pos.lat;viewLon=current.pos.lon}
+ requestGlobe();return;
+ }
+ updateMapVisibility();
+ if(map&&!mapFailed){programmatic=true;map.setView([20,0],2,{animate:false});programmatic=false}
+}
+$("worldView").onclick=()=>overview(false);
+$("flip").onclick=()=>overview(true);
 render(current);setInterval(()=>render(state(Date.now())),1000);
 const lib=document.createElement("script");lib.src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";lib.integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";lib.crossOrigin="anonymous";lib.onload=setupMap;document.head.append(lib);
 </script>
