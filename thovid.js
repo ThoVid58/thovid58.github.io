@@ -1649,6 +1649,13 @@ panel.style.display === "block" ? "none" : "block";
 };
 
 
+// Keep the notification controls inside the watch overlay on standalone links.
+if(document.body.dataset.page==="watch"){
+const panel=$("notifications-panel");
+panel.style.maxHeight="55dvh";
+panel.style.overflowY="auto";
+$("back-to-app").after($("notifications-btn"),panel);
+}
 // Close the notification panel.
 $("notifications-close").onclick = () => {
 $("notifications-panel").style.display = "none";
