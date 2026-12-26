@@ -214,6 +214,12 @@ return frame;
 function seriesCount(n){return n+" episode"+(n===1?"":"s")}
 
 const firebaseApp=initializeApp(firebaseConfig),auth=getAuth(firebaseApp),db=getDatabase(firebaseApp);
+function seriesSlug(text){
+return String(text||"").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").slice(0,50).replace(/^-+|-+$/g,"")||"show";
+}
+function seriesURL(channelId,id,item){
+return location.origin+"/series/"+seriesSlug(item.slug||item.name)+"/"+encodeURIComponent(channelId)+"/"+encodeURIComponent(id);
+}
 const params=new URLSearchParams(location.search);
 const channelId=params.get("channel"),seriesId=params.get("id");
 const body=document.getElementById("show"),message=document.getElementById("message");
@@ -221,7 +227,7 @@ const channelLink=document.getElementById("channel"),copy=document.getElementByI
 let currentUser=null,generation=0;
 function showMessage(text){message.textContent=text;message.scrollIntoView({block:"nearest"})}
 copy.onclick=async()=>{
-const link=location.origin+"/series.html?"+new URLSearchParams({channel:channelId,id:seriesId});
+const link=location.href;
 try{
 await navigator.clipboard.writeText(link);
 copy.textContent="Copied!";
@@ -305,6 +311,7 @@ return v&&v.channelId===channelId&&v.ownerId===channel.ownerId&&v.seriesId===ser
 !v.terminated&&!(v.banned&&banIsActive(v.ban))&&!(safe&&videoHasModerationWarning(v))&&
 (owner||(!v.private&&!["private","unlisted"].includes(v.visibility)&&!(Number(v.scheduledAt)>Date.now())));
 }).sort((a,b)=>(Date.parse(videos[b].uploaded||"")||0)-(Date.parse(videos[a].uploaded||"")||0)).reverse();
+history.replaceState(null,"",seriesURL(channelId,seriesId,item));
 document.title=item.name+" · ThoVid";
 message.textContent="";copy.hidden=false;
 showSeriesDetail(channel,item,videos,episodes,owner);

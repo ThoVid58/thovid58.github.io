@@ -6604,10 +6604,37 @@ dialog.onclose=()=>dialog.remove();
 dialog.showModal();
 return {dialog,body,footer,notice};
 }
+function seriesSlug(text){
+return String(text||"").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").slice(0,50).replace(/^-+|-+$/g,"")||"show";
+}
+function seriesURL(channelId,id,item){
+return location.origin+"/series/"+seriesSlug(item.slug||item.name)+"/"+encodeURIComponent(channelId)+"/"+encodeURIComponent(id);
+}
+function seriesCopyButton(url){
+return tvButton("Copy link",async button=>{
+try{
+await navigator.clipboard.writeText(url);
+button.textContent="Copied!";
+setTimeout(()=>button.textContent="Copy link",1800);
+}catch{prompt("Copy this series link",url)}
+});
+}
 function seriesForm(channelId,done,id="",item={}){
 const {dialog,body,footer,notice}=seriesDialog(id?"Edit series":"Create series");
 const name=tvNode("input"),description=tvNode("textarea");
 name.maxLength=100;name.value=item.name||"";
+const path=channelPlaylistPath(channelId);
+const target=id?ref(db,path+"/"+id):push(ref(db,path));
+const slug=tvNode("input"),previewURL=tvNode("small");
+slug.maxLength=50;slug.value=item.slug||"";
+const link=()=>seriesURL(channelId,target.key,{name:name.value,slug:slug.value.trim()});
+function previewLink(){
+slug.placeholder=seriesSlug(name.value);
+previewURL.textContent=link();
+}
+name.oninput=slug.oninput=previewLink;previewLink();
+const linkField=labeledField("Custom link name",slug);
+linkField.append(previewURL);previewURL.style.overflowWrap="anywhere";
 description.maxLength=1000;description.rows=4;description.value=item.description||"";
 const upload=tvNode("input"),preview=tvNode("img"),art=tvNode("div");
 upload.type="file";upload.accept="image/jpeg,image/png,image/webp";upload.required=!validPoster(item.poster);
@@ -6625,7 +6652,7 @@ poster=await prepareSeriesPoster(upload.files[0]);preview.src=poster;preview.hid
 }catch(e){upload.value="";notice.textContent="Cannot use that poster. "+e.message}
 finally{upload.disabled=save.disabled=false}
 };
-body.append(labeledField("Series name",name),art,labeledField("Description (optional)",description),tvNode("small","Your poster, title and description are public."));
+body.append(labeledField("Series name",name),linkField,art,labeledField("Description (optional)",description),tvNode("small","Your poster, title and description are public."));
 name.focus();
 const save=tvButton(id?"Save changes":"Create series",async()=>{
 const title=name.value.trim();
@@ -6636,13 +6663,17 @@ dialog.oncancel=e=>e.preventDefault();
 try{
 const uid=currentUser?.uid;
 if(!uid||uid!==(await get(ref(db,"channels/"+channelId+"/ownerId"))).val()||(id&&item.ownerId!==uid))throw Error("Only the channel owner can change this series.");
-const path=channelPlaylistPath(channelId);
-const target=id?ref(db,path+"/"+id):push(ref(db,path));
-const data={name:title,poster,description:description.value.trim(),updatedAt:Date.now()};
+const data={name:title,slug:seriesSlug(slug.value.trim()||title),poster,description:description.value.trim(),updatedAt:Date.now()};
 if(id)await update(target,data);
 else await set(target,{...data,kind:"series",visibility:"public",ownerId:uid,createdAt:data.updatedAt});
-dialog.close();
 done(target.key,title);
+const url=seriesURL(channelId,target.key,data);
+const open=tvNode("a","Open series");
+open.href=url;open.target="_blank";open.rel="noopener";
+const field=tvNode("input");field.readOnly=true;field.value=url;field.onclick=()=>field.select();
+dialog.querySelector("h2").textContent=id?"Series updated":"Series created";
+body.replaceChildren(labeledField("Your series link",field),open);
+footer.replaceChildren(seriesCopyButton(url),tvButton("Done",()=>dialog.close()));
 }catch(e){notice.textContent="Could not save series. "+e.message}
 finally{footer.firstChild.disabled=upload.disabled=false;dialog.oncancel=null}
 });
@@ -6761,13 +6792,14 @@ const episodes=keys.filter(k=>videos[k].channelId===channelId&&videos[k].ownerId
 const entry=tvNode("article");
 entry.dataset.search=[item.name,...episodes.map(k=>videos[k].title)].join(" ").toLowerCase();
 const open=tvNode("a");open.className="tv-show-card";
-open.href="/series.html?"+new URLSearchParams({channel:channelId,id});
+open.href=seriesURL(channelId,id,item);
 open.append(seriesCover(item,videos[episodes[0]]),tvNode("strong",item.name),tvNode("small",seriesCount(episodes.length)));
 entry.append(open);
-if(owner){
 const actions=tvNode("div");
-actions.append(tvButton("Add video",()=>addSeriesVideo(ctx,id,rows)),tvButton("Edit series",()=>seriesForm(channelId,()=>refreshSeries(channelId),id,item)));
+actions.append(seriesCopyButton(open.href));
 entry.append(actions);
+if(owner){
+actions.append(tvButton("Add video",()=>addSeriesVideo(ctx,id,rows)),tvButton("Edit series",()=>seriesForm(channelId,()=>refreshSeries(channelId),id,item)));
 }
 grid.append(entry);
 }
@@ -6780,7 +6812,8 @@ function installSeries(){
 const tab=tvNode("button","Series");tab.type="button";tab.dataset.channelTab="series";tab.className="channel-tab";
 document.querySelector('[data-channel-tab="playlists"]').after(tab);
 const panel=tvNode("section");panel.id="channel-series-panel";panel.style.display="none";
-$("channel-shorts-panel").after(panel);
+const shorts=$("channel-shorts-panel");
+$("channel-videos-panel").after(shorts,panel);
 const style=tvNode("style",`
 .tv-series-dialog::backdrop{background:#0008}
 dialog.tv-series-dialog{width:480px;max-width:94vw;max-height:88dvh;overflow:auto;color:inherit}

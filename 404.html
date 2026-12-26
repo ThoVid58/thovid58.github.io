@@ -8,6 +8,11 @@
 <script>
 (function(){
   var path=location.pathname||"/";
+  var show=path.match(/^\/series\/[a-z0-9-]+\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/?$/);
+  if(show){
+    location.replace("/series.html?channel="+show[1]+"&id="+show[2]);
+    return;
+  }
   // Preserve the requested deep-link path when GitHub Pages serves this 404.
   // index.html resolves the route, then replaces this temporary URL with the
   // canonical /video=ID, /channel=ID, or other supported custom route.
