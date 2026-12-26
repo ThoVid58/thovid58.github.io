@@ -6,62 +6,72 @@
 <title>Series · ThoVid</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#12141a;color:#fafafa;font:16px Arial,sans-serif}
-header{background:#0b0d12;border-bottom:1px solid #ffffff26}
-nav,main{max-width:1120px;margin:auto}
-nav{display:flex;align-items:center;gap:18px;padding:14px 4%}
+html{min-height:100%;background:#fff}
+body{margin:0;min-height:100vh;background:#fff;color:#111;font:15px Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid #ccc}
+nav{display:flex;width:100%;align-items:center;gap:16px;padding:9px 18px;min-height:58px}
 a{color:inherit;text-decoration:none;overflow-wrap:anywhere}
 a:hover{text-decoration:underline}
-nav a:first-child{font-size:24px;font-weight:bold;letter-spacing:-1px}
-#channel{font-size:14px;min-width:0}
-button{font:inherit;cursor:pointer;border:1px solid #ffffff50;background:#292c34;padding:9px 14px;color:white}
-button:disabled{opacity:.65;cursor:default}
-button:hover:not(:disabled){filter:brightness(.9)}
+nav a:first-child{display:inline-flex;align-items:center;gap:7px;font-size:24px;font-weight:bold;flex-shrink:0}
+nav a:first-child img{width:36px;height:36px;object-fit:contain}
+#channel{font-size:14px;color:#333;min-width:0}
+button{font:inherit;cursor:pointer;border:1px solid #bbb;border-radius:0;background:#fff;padding:8px 12px;color:#111}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:hover:not(:disabled){background:#eee}
+a:focus-visible,button:focus-visible{outline:2px solid #065fd4;outline-offset:2px}
 #copy{margin-left:auto;white-space:nowrap;font-size:14px}
-#message{padding:16px 6%;line-height:1.5}
+main,#show{width:100%;max-width:none}
+#message{padding:16px 18px;line-height:1.5}
 #message:empty{display:none}
-#message input{width:100%;padding:8px}
-@media(max-width:600px){nav{gap:10px}#copy{padding:8px}nav a:first-child{font-size:20px}}
-.tv-poster{display:grid;place-items:center;position:relative;aspect-ratio:2/3;width:100%;overflow:hidden;color:white;background:linear-gradient(145deg,#142843,#67315d 80%,#bc5740);margin-bottom:4px}
+#message input{width:100%;padding:8px;border:1px solid #bbb}
+.tv-show-hero{display:grid;grid-template-columns:clamp(150px,19vw,228px) minmax(0,1fr);gap:24px;align-items:start;padding:22px 18px;background:#fff;border-bottom:1px solid #ccc}
+.tv-poster{display:grid;place-items:center;position:relative;aspect-ratio:2/3;width:100%;overflow:hidden;border:1px solid #ccc;color:#333;background:#eee}
 .tv-poster strong{font-size:20px;text-align:center;padding:10px;overflow-wrap:anywhere;max-width:100%}
-.tv-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .22s}
-.tv-show-hero{display:grid;grid-template-columns:27% minmax(0,1fr);gap:5%;align-items:center;position:relative;isolation:isolate;overflow:hidden;padding:37px 6%;background:linear-gradient(120deg,#2e344c,#12141a)}
-.tv-show-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px);opacity:.38;z-index:-2}
-.tv-show-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#12141a,transparent 85%),linear-gradient(95deg,transparent,#10121a99);z-index:-1}
-.tv-show-hero .tv-poster{box-shadow:0 10px 30px #0008}
-.tv-show-hero h1{font-size:clamp(26px,4vw,44px);line-height:1.04;margin:12px 0;letter-spacing:-.03em;overflow-wrap:anywhere}
-.tv-show-hero small{font-weight:bold;letter-spacing:.2em;color:#ffb799}
-.tv-show-hero strong{font-size:14px;overflow-wrap:anywhere}
-.tv-show-hero p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;color:#e1e2e8}
-.tv-show button.tv-show-play{background:#fff!important;color:#101217!important;border:0;font-size:16px;font-weight:bold;padding:12px 20px;display:block;margin:16px 0 0}
-.tv-show-list{padding:0 6% 24px}
-.tv-show-list h3{font-size:22px;margin:0 0 14px}
-.tv-episode{border-top:1px solid #ffffff30;padding:12px 0;display:flex;align-items:center;gap:8px}
-.tv-show .tv-episode button{background:transparent!important;color:#eee!important;border:0;padding:0;margin:0;white-space:normal}
-.tv-show button.tv-watch-episode{display:grid;grid-template-columns:28% minmax(0,1fr);align-items:center;gap:4%;text-align:left;flex:1;min-width:0}
+.tv-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tv-show-hero>div{min-width:0;padding:5px 0}
+.tv-show-hero h1{font-size:clamp(26px,3vw,36px);line-height:1.15;margin:8px 0 10px;overflow-wrap:anywhere}
+.tv-show-hero small{font-weight:bold;font-size:12px;color:#666}
+.tv-show-hero strong{font-size:14px;color:#555;overflow-wrap:anywhere}
+.tv-show-hero p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:15px 0;color:#333}
+.tv-show button.tv-show-play{background:#065fd4;color:#fff;border:1px solid #065fd4;font-size:15px;font-weight:bold;padding:10px 18px;display:block;margin:18px 0 0}
+.tv-show button.tv-show-play:hover{background:#004bb5}
+.tv-show-list{padding:16px 18px 28px;width:100%}
+.tv-show-list h3{font-size:20px;margin:0 0 12px}
+.tv-episode{border:1px solid #ddd;padding:10px;display:flex;align-items:center;gap:12px;margin-bottom:8px;background:#fff}
+.tv-episode:hover{background:#f7f7f7}
+.tv-show button.tv-watch-episode{display:grid;grid-template-columns:clamp(130px,20vw,242px) minmax(0,1fr);align-items:start;gap:16px;text-align:left;flex:1;min-width:0;background:transparent;border:0;padding:0;white-space:normal;color:#111}
+.tv-show button.tv-watch-episode:hover{background:transparent}
 .tv-watch-episode>span:first-child{position:relative}
-.tv-watch-episode img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover}
-.tv-watch-episode>span:first-child small{position:absolute;right:4px;bottom:4px;background:#000c;padding:2px 4px}
-.tv-watch-episode>span+span{display:grid;gap:5px;overflow-wrap:anywhere}
-.tv-watch-episode>span+span small{color:#ffb799;font-size:13px;font-weight:bold}
+.tv-watch-episode img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;background:#eee;border:1px solid #ddd}
+.tv-watch-episode>span:first-child small{position:absolute;right:5px;bottom:5px;background:#111d;color:#fff;padding:3px 5px;font-size:12px}
+.tv-watch-episode>span+span{display:grid;gap:7px;overflow-wrap:anywhere;padding:4px 0}
+.tv-watch-episode>span+span small{color:#555;font-size:13px;font-weight:bold}
 .tv-watch-episode strong{font-size:17px}
 .tv-watch-episode:hover strong{text-decoration:underline}
-.tv-watch-episode span span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#bec1cd;font-size:14px;line-height:1.4}
-.tv-show .tv-episode button+button{font-size:12px;text-decoration:underline;padding:6px}
+.tv-watch-episode span span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#555;font-size:14px;line-height:1.4}
+.tv-show .tv-episode button+button{font-size:12px;flex-shrink:0}
 @media(max-width:600px){
-.tv-show-hero{grid-template-columns:1fr;gap:10px;padding:24px 5%;text-align:center}
-.tv-show-hero .tv-poster{width:122px;margin:auto}
-.tv-show button.tv-show-play{width:100%}
-.tv-episode{flex-direction:column;align-items:stretch}
-.tv-show button.tv-watch-episode{grid-template-columns:36% minmax(0,1fr)}
+nav{gap:9px;padding:8px 10px;flex-wrap:wrap}
+nav a:first-child{font-size:20px}
+nav a:first-child img{width:29px;height:29px}
+#copy{padding:7px;font-size:12px}
+#channel{font-size:12px;flex:1}
+.tv-show-hero{grid-template-columns:108px minmax(0,1fr);gap:12px;padding:12px 10px}
+.tv-show-hero h1{font-size:24px;margin:5px 0 7px}
+.tv-show-hero p{font-size:13px}
+.tv-show button.tv-show-play{font-size:13px;padding:8px 10px}
+.tv-show-list{padding:12px 10px 20px}
+.tv-episode{flex-wrap:wrap;padding:7px}
+.tv-show button.tv-watch-episode{grid-template-columns:38% minmax(0,1fr);gap:9px;flex-basis:100%}
+.tv-watch-episode>span+span{gap:4px;padding:0}
 .tv-watch-episode strong{font-size:15px}
-.tv-show-list{padding:0 5% 18px}
+.tv-watch-episode span span{font-size:13px;-webkit-line-clamp:2}
+.tv-show .tv-episode button+button{margin-left:auto}
 }
-
 </style>
 </head>
 <body>
-<header><nav><a href="/">ThoVid</a><a id="channel" hidden></a><button type="button" id="copy" hidden>Copy link</button></nav></header>
+<header><nav><a href="/"><img src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png" alt="" onerror="this.hidden=true">ThoVid</a><a id="channel" hidden></a><button type="button" id="copy" hidden>Copy link</button></nav></header>
 <main class="tv-show">
 <div id="message" role="status">Loading series…</div>
 <div id="show"></div>
@@ -207,6 +217,9 @@ if(validPoster(item.poster)){
 img.onerror=()=>img.remove();img.src=item.poster;
 }else if(episode?.thumbnail||episode?.thumbnailFileId){
 loadThumbnailWithServerFallback(img,episode);
+const fallbackError=img.onerror;
+img.onerror=function(){fallbackError?.call(this);if(this.src===NO_THUMBNAIL)this.remove()};
+if(img.src===NO_THUMBNAIL)return frame;
 }else return frame;
 frame.append(img);
 return frame;
@@ -242,11 +255,8 @@ body.replaceChildren();
 const hero=tvNode("div"),info=tvNode("div");
 hero.className="tv-show-hero";
 const cover=seriesCover(item,videos[episodes[0]]);
-const artwork=cover.querySelector("img");
-if(artwork){
-const backdrop=artwork.cloneNode();backdrop.className="tv-show-backdrop";backdrop.loading="eager";hero.append(backdrop);
-}
-info.append(tvNode("small","THOVID SERIES"),tvNode("h1",item.name),tvNode("strong",channel.name+"  ·  "+seriesCount(episodes.length)));
+
+info.append(tvNode("small","Series"),tvNode("h1",item.name),tvNode("strong",channel.name+"  ·  "+seriesCount(episodes.length)));
 if(item.description)info.append(tvNode("p",item.description));
 const play=key=>{
 location.assign("/watch.html?"+new URLSearchParams({route:"/video="+key,from:"Series"}));
