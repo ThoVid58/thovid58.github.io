@@ -7497,10 +7497,11 @@ $("search-back-btn").style.display!=="none" &&
 $("search-results").children.length>0;
 }
 
+const feed=video[tvFeedStep];
 const token=++videoPageToken;
 
 try{
-const snap=await get(ref(db,"videos/"+key));
+const snap=feed?.snapshot||await get(ref(db,"videos/"+key));
 
 if(token!==videoPageToken)return;
 
@@ -7694,7 +7695,7 @@ $("video-content").appendChild(kidsInfo);
 let lowHost=null;
 const net=navigator.connection
 const autoLow=net&&(net.saveData||["slow-2g","2g"].includes(net.effectiveType)||net.downlink>0&&net.downlink<1.6)
-if(video.driveFileId&&(tvRead("saver",false)||autoLow)){
+if(video.driveFileId&&(!tvPortrait(video)||tvShortTime().used>=600000)&&(tvRead("saver",false)||autoLow)){
 let resume=false;
 try{resume=JSON.parse(localStorage.getItem("thovid_continue_"+(currentUser?.uid||"guest"))||"{}")[key]?.time>5}catch{}
 if(!resume)lowHost=await findLowHost(premiumStreamTickets,video.premiumOnly);
@@ -7927,7 +7928,7 @@ recommendationColumn.className="video-recommendation-column";
 recommendationColumn.innerHTML='<h2>Recommended</h2><div class="video-recommendation-list"><p class="empty">Loading recommendations...</p></div>';
 while(videoContent.firstChild)mainColumn.appendChild(videoContent.firstChild);
 // Links open a normal watch page after the daily Shorts allowance.
-const short=tvPortrait(video)&&tvShortTime().used<600000;
+const short=tvPortrait(video)&&(Boolean(feed)||tvShortTime().used<600000);
 document.body.classList.toggle("watching-short",short);
 if(short){
 $("user-area").style.display=currentUser?"flex":"none";
@@ -7938,13 +7939,25 @@ $("nav-channels").removeAttribute("aria-hidden");$("nav-channels").tabIndex=0;
 }
 videoContent.classList.toggle("tv-short",short);
 if(short){
+player.dataset.shortKey=key;
 tvShortPlayer(player,video,key,mainColumn,heading,p,playerWrap,actions);
+let rejected=false;
 const verifyDuration=()=>{
-if(player.duration>60&&Number.isFinite(player.duration)&&!player.tvLow?.()&&isThisVideoActive()){
-tvSave("longShorts",[...new Set([...tvRead("longShorts",[]),key])]);void openVideo({},key,true);
+if(!rejected&&player.duration>60&&Number.isFinite(player.duration)&&token===videoPageToken){
+rejected=true;
+player.pause();
+if(feed){
+player.hidden=true;player.controls=false;
+player.addEventListener("play",()=>player.pause());
+}
+tvSave("longShorts",[...new Set([...tvRead("longShorts",[]),key])]);
+if(feed){
+tvRememberShorts(feed.ids.filter(id=>id!==key));
+void tvAdvance(feed.ids,key,feed.step,feed.previous);
+}else void openVideo({},key,true);
 }
 };
-if(player.readyState&&player.duration>60&&Number.isFinite(player.duration)&&!player.tvLow?.())return verifyDuration();
+if(player.duration>60&&Number.isFinite(player.duration))return verifyDuration();
 player.addEventListener("durationchange",verifyDuration);
 }else{
 const count=tvNode("span",Number(video.views||0).toLocaleString());
@@ -7962,7 +7975,7 @@ const adStarted=await Promise.race([setupThoVidPreRoll(player,token,allowed,key)
 clearTimeout(deadline);
 if(token!==videoPageToken)return;
 player.controls=true;
-if(short&&!adStarted&&!window.thovidPartyActive?.())void tvPlayInline(player);
+if(short&&!player.hidden&&!adStarted&&!window.thovidPartyActive?.())void tvPlayInline(player);
 
 (async()=>{
 if(short)return;
@@ -10728,7 +10741,12 @@ history.replaceState({thovidRoute:true,type:route.type,id:route.id},"",cleanPath
 }
 }
 if(route.type==="channel"&&route.id){$("forums-view").style.display="none";$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await openChannel(route.id);if(route.subpage){const tab=route.subpage==="playlist"?"playlists":"community";document.querySelector('[data-channel-tab="'+tab+'"]')?.click();}return;}
-if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";await openVideo({id:route.id},route.id);return;}
+if(route.type==="video"&&route.id){$("auth").style.display="none";$("app").style.display="none";$("user-area").style.display="none";const first=tvReadFeed();
+if(first.entry===route.id&&first.ids.includes(route.id)&&tvShortTime().used<600000){
+tvRememberShorts(first.ids);
+await tvAdvance(first.ids,route.id,1,null);
+}else await openVideo({id:route.id},route.id);
+return;}
 if(route.type==="shorts"){await tvEnterShorts();return;}
 if(route.type==="forums"){thovidForumOpen(route.group,route.post,true);return;}
 if(route.type==="whats-new"){openWhatsNew();return;}
@@ -14275,7 +14293,7 @@ function tvStreams(){
 function tvPortrait(v){
 if(!v||v.isShort===false)return false;
 const seconds=Number(v.durationSeconds??v.duration);
-if(seconds>60||seconds<=0||(!Number.isFinite(seconds)&&v.isShort!==true))return false;
+if(!Number.isFinite(seconds)||seconds<=0||seconds>60||Number(v.duration)>60)return false;
 return v.videoWidth>0&&v.videoHeight>0?Number(v.videoHeight)>Number(v.videoWidth):v.isShort===true;
 }
 let tvWatchRelease=null,tvPinned="",tvShortContext=[];
@@ -14297,7 +14315,7 @@ const [all,channels,safe]=await Promise.all([tvCatalog(),tvChannels(),isSafeSear
 const rows=channels.val()||{},longIds=new Set(tvRead("longShorts",[]));
 // Older summary servers omit the creator's format choice and length.
 // Fetch just these fields for portrait candidates, without requesting media.
-const missing=Object.entries(all).filter(([id,v])=>v?.hasMedia&&v.videoHeight>v.videoWidth&&v.isShort==null&&!longIds.has(id));
+const missing=Object.entries(all).filter(([id,v])=>v?.hasMedia&&v.videoHeight>v.videoWidth&&v.isShort!==false&&(v.isShort==null||v.durationSeconds==null&&v.duration==null)&&!longIds.has(id));
 let cursor=0;
 async function completeCard(){
 while(cursor<missing.length){
@@ -14325,8 +14343,16 @@ for(let i=fresh.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[fresh
 if(fresh.length>1&&fresh[0]===last)[fresh[0],fresh[1]]=[fresh[1],fresh[0]];
 return fresh;
 }
-function tvRememberShorts(ids){
-try{sessionStorage.setItem("tv:shorts",JSON.stringify({ids,at:Date.now()}))}catch{}
+const tvFeedStep=Symbol("shorts");
+function tvReadFeed(){
+try{
+const saved=JSON.parse(sessionStorage.getItem("tv:shorts"));
+if(Array.isArray(saved?.ids)&&Date.now()-saved.at<3600000)return saved;
+}catch{}
+return {ids:[]};
+}
+function tvRememberShorts(ids,entry=null){
+try{sessionStorage.setItem("tv:shorts",JSON.stringify({ids,entry,at:Date.now()}))}catch{}
 }
 async function tvEnterShorts(){
 if(tvShortTime().used>=600000){
@@ -14335,8 +14361,40 @@ return showMessage("You’ve used your 10 minutes of Shorts today. The feed reop
 }
 const ids=tvShuffleShorts(await tvShortIds());
 if(!ids.length)return showMessage("No public ThoVid Shorts yet. Upload a portrait clip of 60 seconds or less.");
-tvRememberShorts(ids);
-await openVideo({},ids[0]);
+tvRememberShorts(ids,ids[0]);
+if(document.body.dataset.page==="watch")await tvAdvance(ids,ids[0],1,null);
+else await openVideo({},ids[0]);
+}
+// Check the full record before changing the URL or dismantling the current player.
+// Pass the same snapshot to the normal access checks to avoid a second download.
+async function tvAdvance(ids,start,step,previous){
+const token=videoPageToken;
+const rejected=new Set(tvRead("longShorts",[]));
+const candidates=step>0?ids.slice(ids.indexOf(start)):ids.slice(0,ids.indexOf(start)+1).reverse();
+if(previous&&!candidates.includes(previous))candidates.push(previous);
+for(const id of candidates){
+if(!id||rejected.has(id))continue;
+if(id===previous&&$("video-player")?.dataset.shortKey===id){
+tvRememberShorts(ids.filter(k=>!rejected.has(k)));
+return false;
+}
+let snapshot;
+try{snapshot=await get(ref(db,"videos/"+id))}catch{continue}
+if(token!==videoPageToken||tvShortTime().used>=600000)return;
+const v=snapshot.val();
+if(!tvPortrait(v)||v.private||["private","unlisted"].includes(v.visibility)||v.banned||v.terminated||v.scheduledAt>Date.now()||!(v.videoUrl||v.driveFileId)){
+rejected.add(id);continue;
+}
+const valid=ids.filter(k=>!rejected.has(k));
+tvRememberShorts(valid);
+await openVideo({shortStep:true,[tvFeedStep]:{snapshot,ids:valid,step,previous}},id);
+return true;
+}
+if(token===videoPageToken){
+cleanupVideo();$("video-content").replaceChildren(tvNode("p","No more Shorts available. Use Back to return."));
+$("video-view").style.display="block";
+}
+return false;
 }
 function tvShortTime(){
 const now=new Date(),day=now.toLocaleDateString("sv-SE");
@@ -14355,7 +14413,10 @@ const next=ids[ids.indexOf(key)+step];
 if(!next)return;
 moving=true;
 try{
-await openVideo({shortStep:true},next);
+if(await tvAdvance(ids,next,step,key)===false){
+configure(tvReadFeed().ids);
+return;
+}
 const controls=$("video-content").querySelector(".short-controls");
 if(controls&&controls.getBoundingClientRect().top>innerHeight*.25)controls.scrollIntoView({block:"start"});
 }finally{moving=false}
@@ -14376,8 +14437,7 @@ ids=list.includes(key)?list:[key,...list];
 const i=ids.indexOf(key);
 up.disabled=locked||i<=0;down.disabled=locked||i>=ids.length-1;
 };
-let saved;
-try{saved=JSON.parse(sessionStorage.getItem("tv:shorts"))}catch{}
+const saved=tvReadFeed();
 if(Array.isArray(saved?.ids)&&saved.ids.includes(key)&&Date.now()-saved.at<3600000)configure(saved.ids);
 else tvShortIds().then(list=>{configure([key,...tvShuffleShorts(list.filter(id=>id!==key))]);tvRememberShorts(ids)}).catch(e=>console.warn("Shorts list",e));
 player.addEventListener("playing",()=>tvSave("shortSeen",[...tvRead("shortSeen",[]).filter(id=>id!==key),key].slice(-2000)),{once:true});
