@@ -2574,3 +2574,27 @@ body.watching-short{padding-inline:4px!important}
 .short-controls{scroll-margin-top:6px}
 }
 #video-content.tv-short .short-stage :is(.short-reactions,.short-navigation) button{margin:0!important;padding:2px 0!important;width:100%;box-sizing:border-box;font-size:12px;white-space:normal}
+
+body[data-page=watch] #video-view{position:relative!important;inset:auto!important;z-index:auto!important;overflow:visible!important;width:100%;padding:8px 0!important;box-sizing:border-box}
+body[data-page=watch] :is(header,#masthead-bar-contents,#site-legal-links){visibility:visible!important}
+body[data-page=watch] #nav-channels{display:inline-block!important}
+#video-content:not(.tv-short) :is(.video-page-layout,.video-main-column,.thovid-ad-player-wrap:not(:fullscreen)){margin-inline:0!important;padding-inline:0!important;justify-self:start}
+#video-content:not(.tv-short) .video-main-column{width:100%;min-width:0}
+.short-details{min-width:0;overflow-wrap:anywhere}
+.short-details .video-channel-card,.short-details .video-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.short-details .short-description:empty{display:none}
+@media(min-width:960px){
+body.watching-short #video-content.tv-short .video-page-layout{max-width:none;width:100%;margin:0!important}
+body.watching-short #video-content.tv-short .video-main-column{
+--clip:min(21vw,42vh);--stage:calc(var(--clip) + 164px);
+display:grid!important;grid-template-columns:minmax(0,0.88fr) var(--stage) minmax(0,1.12fr);grid-template-rows:auto 1fr;gap:12px;align-items:start;padding:0 1vw;box-sizing:border-box}
+.short-stage{grid-column:2;grid-row:1/3;grid-template-columns:70px var(--clip) 70px;gap:12px}
+body.watching-short #video-content.tv-short .short-stage .thovid-ad-player-wrap:not(:fullscreen){width:100%!important;max-height:none!important;aspect-ratio:9/16!important}
+.short-controls{grid-column:3;grid-row:1;margin:12px 0 0;flex-wrap:nowrap}
+.short-details{grid-column:1;grid-row:1/3;align-self:end;max-height:calc(var(--clip)*16/9);overflow:auto;padding:0 6px}
+.discussion-open .short-details{grid-column:3;grid-row:2;max-height:calc(var(--clip)*16/9 - 78px)}
+body.watching-short #short-discussion{position:relative;inset:auto;grid-column:1;grid-row:1/3;align-self:stretch;width:100%;height:calc(var(--clip)*16/9);padding:8px;box-shadow:none;border:0;border-top:1px solid #888;z-index:auto}
+#short-discussion *{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.short-details .video-actions button{margin:0}
+.short-details .video-channel-card>*{max-width:100%;min-width:0}
+}

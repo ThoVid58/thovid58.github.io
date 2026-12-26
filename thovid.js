@@ -7930,7 +7930,7 @@ while(videoContent.firstChild)mainColumn.appendChild(videoContent.firstChild);
 // Links open a normal watch page after the daily Shorts allowance.
 const short=tvShortCandidate(video)&&(Boolean(feed)||tvShortTime().used<600000);
 document.body.classList.toggle("watching-short",short);
-if(short){
+if(document.body.dataset.page==="watch"||short){
 $("user-area").style.display=currentUser?"flex":"none";
 $("main-navigation").style.display="flex";
 $("masthead-bar-contents").style.display="flex";
@@ -14498,7 +14498,7 @@ configure(tvReadFeed().ids);
 return;
 }
 const controls=$("video-content").querySelector(".short-controls");
-if(controls&&controls.getBoundingClientRect().top>innerHeight*.25)controls.scrollIntoView({block:"start"});
+if(controls&&matchMedia("(max-width: 959px)").matches&&controls.getBoundingClientRect().top>innerHeight*.25)controls.scrollIntoView({block:"start"});
 }finally{moving=false}
 };
 const up=tvNode("button","↑ Up"),down=tvNode("button","↓ Down");
@@ -14515,7 +14515,7 @@ toggle.setAttribute("aria-controls",panel.id);toggle.setAttribute("aria-expanded
 const comments=main.querySelector("#comments-section");
 panel.append(close,comments);main.append(panel);
 function showDiscussion(open){
-panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));
+main.classList.toggle("discussion-open",open);panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));
 if(open)(panel.querySelector("#comment-input")||close).focus({preventScroll:true});
 else toggle.focus({preventScroll:true});
 }
@@ -14531,12 +14531,15 @@ description.title=description.textContent;
 description.tabIndex=0;
 description.onclick=()=>description.classList.toggle("expanded");
 description.onkeydown=e=>{if(e.key==="Enter")description.click()};
-main.prepend(controls,stage,heading,description,stats,actions);
+const details=tvNode("section");details.className="short-details";
+details.append(heading,description,stats,actions);
+for(const child of [...main.children])if(child!==panel)details.append(child);
+main.prepend(controls,stage,details);
 if(matchMedia("(max-width: 760px), (pointer: coarse)").matches){
 player.muted=true;player.playsInline=true;player.setAttribute("webkit-playsinline","");
 player.preload="auto";
 if(!player.readyState&&player.paused)player.load();
-requestAnimationFrame(()=>{if(stage.isConnected)controls.scrollIntoView({block:"start"})});
+requestAnimationFrame(()=>{if(stage.isConnected&&innerWidth<960)controls.scrollIntoView({block:"start"})});
 }
 const configure=list=>{
 ids=list.includes(key)?list:[key,...list];
