@@ -7971,7 +7971,13 @@ loadError.hidden=false;loadError.textContent="This Short could not be checked. P
 loadError.append(tvButton("Retry",()=>openVideo({},key,true)));
 }
 };
+const start=tvNode("button","Tap to load");
+start.className="short-start";start.type="button";start.hidden=true;
+playerWrap.append(start);
+const hint=setTimeout(()=>{if(player.readyState<1)start.hidden=false},2400);
+start.onclick=()=>{player.muted=true;player.load();start.hidden=true};
 const actual=await tvAwaitShortMetadata(player,token);
+clearTimeout(hint);start.remove();
 if(token!==videoPageToken||tvShortTime().used>=600000)return;
 if(actual!=="valid"){reject(actual==="invalid");return}
 verified=true;
@@ -7992,7 +7998,14 @@ const adStarted=await Promise.race([setupThoVidPreRoll(player,token,allowed,key)
 clearTimeout(deadline);
 if(token!==videoPageToken)return;
 player.controls=true;
-if(short&&!player.hidden&&tvShortTime().used<600000&&!adStarted&&!window.thovidPartyActive?.())void tvPlayInline(player);
+if(short&&!player.hidden&&tvShortTime().used<600000&&!adStarted&&!window.thovidPartyActive?.()){
+void tvPlayInline(player).then(()=>{
+if(!player.isConnected||!player.paused||player.hidden)return;
+const play=tvButton("Tap to play",()=>tvPlayInline(player));
+play.className="short-start";playerWrap.append(play);
+player.addEventListener("playing",()=>play.remove(),{once:true});
+});
+}
 
 (async()=>{
 if(short)return;
@@ -14436,7 +14449,7 @@ return false;
 function tvActualShort(player){
 if(player.readyState<1)return "pending";
 const seconds=player.duration,w=player.videoWidth,h=player.videoHeight;
-if(seconds>60||w>0&&h>0&&h<=w)return "invalid";
+if(Number.isFinite(seconds)&&seconds>60||w>0&&h>0&&h<=w)return "invalid";
 if(Number.isFinite(seconds)&&seconds>0&&w>0&&h>w)return "valid";
 return "pending";
 }
@@ -14491,15 +14504,40 @@ if(controls&&controls.getBoundingClientRect().top>innerHeight*.25)controls.scrol
 const up=tvNode("button","↑ Up"),down=tvNode("button","↓ Down");
 up.type=down.type="button";up.onclick=()=>move(-1);down.onclick=()=>move(1);
 up.disabled=down.disabled=true;
-controls.append(up,tvNode("b","ThoVid Shorts"),time,down);
+controls.append(tvNode("b","ThoVid Shorts"),time);
+const stage=tvNode("div"),left=tvNode("div"),right=tvNode("div");
+stage.className="short-stage";left.className="short-reactions";right.className="short-navigation";
+right.append(up,down);
+const panel=tvNode("aside"),close=tvNode("button","Close ×"),toggle=tvNode("button","Comment");
+panel.id="short-discussion";panel.hidden=true;panel.setAttribute("aria-label","Comments");
+toggle.type=close.type="button";
+toggle.setAttribute("aria-controls",panel.id);toggle.setAttribute("aria-expanded","false");
+const comments=main.querySelector("#comments-section");
+panel.append(close,comments);main.append(panel);
+function showDiscussion(open){
+panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));
+if(open)(panel.querySelector("#comment-input")||close).focus({preventScroll:true});
+else toggle.focus({preventScroll:true});
+}
+toggle.onclick=()=>showDiscussion(panel.hidden);
+close.onclick=()=>showDiscussion(false);
+const escape=e=>{if(e.key==="Escape"&&!panel.hidden)showDiscussion(false)};
+document.addEventListener("keydown",escape);
+for(const id of ["like-video-btn","video-like-count","dislike-video-btn","video-dislike-count"])left.append(actions.querySelector("#"+id));
+left.append(toggle);stage.append(left,wrap,right);
 const stats=tvNode("div");stats.append(views," views");
 description.className="short-description";
 description.title=description.textContent;
 description.tabIndex=0;
 description.onclick=()=>description.classList.toggle("expanded");
 description.onkeydown=e=>{if(e.key==="Enter")description.click()};
-main.prepend(controls,wrap,heading,description,stats,actions);
-actions.append(tvButton("Comments",()=>$("comments-section")?.scrollIntoView({block:"start"})));
+main.prepend(controls,stage,heading,description,stats,actions);
+if(matchMedia("(max-width: 760px), (pointer: coarse)").matches){
+player.muted=true;player.playsInline=true;player.setAttribute("webkit-playsinline","");
+player.preload="auto";
+if(!player.readyState&&player.paused)player.load();
+requestAnimationFrame(()=>{if(stage.isConnected)controls.scrollIntoView({block:"start"})});
+}
 const configure=list=>{
 ids=list.includes(key)?list:[key,...list];
 const i=ids.indexOf(key);
@@ -14510,7 +14548,8 @@ if(Array.isArray(saved?.ids)&&saved.ids.includes(key)&&Date.now()-saved.at<36000
 else tvShortIds().then(list=>{if($("video-player")!==player||player.hidden)return;configure([key,...tvShuffleShorts(list.filter(id=>id!==key))]);tvRememberShorts(ids)}).catch(e=>console.warn("Shorts list",e));
 player.addEventListener("playing",()=>tvSave("shortSeen",[...tvRead("shortSeen",[]).filter(id=>id!==key),key].slice(-2000)),{once:true});
 let touch;
-wrap.addEventListener("touchstart",e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true});
+wrap.addEventListener("touchcancel",()=>{touch=null},{passive:true});
+wrap.addEventListener("touchstart",e=>{touch=e.touches.length===1&&e.touches[0].clientY<wrap.getBoundingClientRect().bottom-42?e.touches[0]:null},{passive:true});
 wrap.addEventListener("touchend",e=>{
 if(!touch||wrap.querySelector(".tv-ad")||document.fullscreenElement||!e.changedTouches.length)return;
 const end=e.changedTouches[0],dy=touch.clientY-end.clientY,dx=touch.clientX-end.clientX;
@@ -14543,7 +14582,7 @@ player.addEventListener("playing",()=>{tick();if(!locked)last=performance.now()}
 for(const name of ["waiting","pause","ended","seeking"])player.addEventListener(name,pause);
 window.addEventListener("pagehide",pause);
 const timer=setInterval(tick,500);tick();
-tvWatchRelease=()=>{pause();disposed=true;clearInterval(timer);window.removeEventListener("pagehide",pause)};
+tvWatchRelease=()=>{document.removeEventListener("keydown",escape);pause();disposed=true;clearInterval(timer);window.removeEventListener("pagehide",pause)};
 }
 function tvPremiere(v,key,token){
 cleanupVideo();closeProfileMenu();

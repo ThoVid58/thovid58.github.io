@@ -2548,3 +2548,29 @@ body[data-page=forums] .forum-post:has(.forum-excerpt){cursor:pointer}
 .forum-post h3 a{color:inherit;text-decoration:none}
 .forum-post h3 a:hover{text-decoration:underline}
 body[data-page=forums] #forums-group-title{overflow-wrap:anywhere}
+
+.short-stage{display:grid;grid-template-columns:70px minmax(0,1fr) 70px;align-items:center;gap:8px}
+.short-reactions,.short-navigation{display:flex;flex-direction:column;gap:6px;min-width:0;text-align:center;font-size:12px}
+.short-reactions span{margin-bottom:6px;overflow-wrap:anywhere}
+.short-stage button:not(.tv-ad button),#short-discussion>button{border:1px solid #999;background:#eee;color:#151515;border-radius:0;padding:4px 2px;min-height:44px;font:600 13px Arial;cursor:pointer;touch-action:manipulation}
+.short-stage button:disabled{opacity:.45;cursor:default}
+.short-stage button:active{background:#ccc}
+.short-stage .short-start{position:absolute;top:45%;left:50%;transform:translateX(-50%);z-index:3;min-width:108px}
+#video-content.tv-short .short-stage .thovid-ad-player-wrap:not(:fullscreen){position:relative;width:min(100%,36dvh)!important;min-width:0!important;touch-action:pan-x pinch-zoom}
+#video-content.tv-short .short-stage #video-player{touch-action:pan-x pinch-zoom;min-width:0!important}
+#short-discussion[hidden]{display:none!important}
+#short-discussion{position:fixed;right:0;top:0;bottom:0;width:min(390px,94vw);height:100vh;height:100dvh;box-sizing:border-box;padding:12px 14px calc(20px + env(safe-area-inset-bottom));background:#fff;color:#111;overflow:auto;overscroll-behavior:contain;z-index:49000;border-left:1px solid #999;box-shadow:-3px 0 12px #0002;overflow-wrap:anywhere}
+#short-discussion>button{position:sticky;top:0;float:right;z-index:2;padding:5px 12px}
+#short-discussion #comments-section{margin:0;padding:0;border:0}
+#short-discussion :is(textarea,input,img,select){max-width:100%;box-sizing:border-box}
+#short-discussion textarea{font-size:16px}
+body.dark-mode #short-discussion{background:#181818;color:white}
+@media(max-width:600px){
+body.watching-short{padding-inline:4px!important}
+#video-content.tv-short .video-page-layout,#video-content.tv-short .video-main-column,#video-content.tv-short{padding-inline:0!important;box-sizing:border-box;max-width:100%!important;min-width:0!important}
+.short-stage{grid-template-columns:60px minmax(0,1fr) 60px;gap:4px}
+.short-stage :is(.short-reactions,.short-navigation) button{font-size:12px;padding:2px 0}
+.short-stage .short-reactions span{font-size:11px}
+.short-controls{scroll-margin-top:6px}
+}
+#video-content.tv-short .short-stage :is(.short-reactions,.short-navigation) button{margin:0!important;padding:2px 0!important;width:100%;box-sizing:border-box;font-size:12px;white-space:normal}
