@@ -993,13 +993,14 @@ search.oninput=()=>{
 const term=search.value.trim().toLowerCase();
 let count=0;
 const tab=document.querySelector("[data-channel-tab].active")?.dataset.channelTab;
-const cards=tab==="series"?[...$("channel-series-panel").querySelectorAll(".tv-episodes>div")]:[...host.querySelectorAll(".video")];
+const cards=tab==="series"?[]:[...host.querySelectorAll(".video")];
+if(tab==="home"||tab==="series")cards.push(...$("channel-series-panel").querySelectorAll(".tv-shows article"));
 if(tab==="home")cards.push(...$("channel-shorts-panel").querySelectorAll(".video"));
 for(const card of cards){
-card.hidden=!card.textContent.toLowerCase().includes(term);
+card.hidden=!(card.dataset.search||card.textContent.toLowerCase()).includes(term);
 if(!card.hidden)count++;
 }
-status.textContent=term?(count?count+" matching video"+(count===1?"":"s"):"No matching videos"):"";
+status.textContent=term?(count?count+" result"+(count===1?"":"s"):"No results"):"";
 };
 pane.append(search,status);
 }
@@ -6557,7 +6558,28 @@ if(event.key==="Escape")closeUploadOptions();
 
 // A series has public channel metadata. Membership lives on the video so a
 // scheduled upload, edit or deletion needs only one video write.
-let seriesContext=null;
+// Crop once on the creator's device and keep the public artwork small.
+async function prepareSeriesPoster(file){
+if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type)||file.size>12*1024*1024)throw Error("Choose a JPG, PNG or WebP image up to 12 MB.");
+const image=await createImageBitmap(file);
+try{
+const w=Math.min(image.width,image.height*2/3),h=w*1.5;
+if(w<120)throw Error("Choose a larger picture, at least 120 × 180 pixels.");
+const canvas=tvNode("canvas");canvas.width=400;canvas.height=600;
+const ctx=canvas.getContext("2d");
+ctx.fillStyle="#151922";ctx.fillRect(0,0,400,600);
+ctx.drawImage(image,(image.width-w)/2,(image.height-h)/2,w,h,0,0,400,600);
+for(const quality of [.84,.72,.56,.4,.25]){
+const url=canvas.toDataURL("image/webp",quality);
+if(url.length<95000)return url;
+}
+throw Error("Try a simpler or smaller picture.");
+}finally{image.close()}
+}
+function validPoster(value){
+return typeof value==="string"&&value.length<95000&&/^data:image\/(webp|png|jpeg);base64,/.test(value);
+}
+let seriesContext=null,seriesLoadFailed=false;
 async function readSeries(channelId){
 const snap=await get(ref(db,channelPlaylistPath(channelId)));
 return Object.entries(snap.val()||{}).filter(([,item])=>item?.kind==="series")
@@ -6587,25 +6609,42 @@ const {dialog,body,footer,notice}=seriesDialog(id?"Edit series":"Create series")
 const name=tvNode("input"),description=tvNode("textarea");
 name.maxLength=100;name.value=item.name||"";
 description.maxLength=1000;description.rows=4;description.value=item.description||"";
-body.append(labeledField("Series name",name),labeledField("Description (optional)",description),tvNode("small","Series names and descriptions are public on your channel."));
+const upload=tvNode("input"),preview=tvNode("img"),art=tvNode("div");
+upload.type="file";upload.accept="image/jpeg,image/png,image/webp";upload.required=!validPoster(item.poster);
+let poster=validPoster(item.poster)?item.poster:"";
+preview.alt="Poster";preview.hidden=!poster;if(poster)preview.src=poster;
+art.className="tv-poster-input";
+const label=labeledField("Series poster (required)",upload);
+label.append(tvNode("small","JPG, PNG or WebP · 2:3 portrait. Other shapes are cropped to the center."));
+art.append(preview,label);
+upload.onchange=async()=>{
+if(!upload.files.length)return;
+upload.disabled=save.disabled=true;notice.textContent="Preparing preview…";
+try{
+poster=await prepareSeriesPoster(upload.files[0]);preview.src=poster;preview.hidden=false;notice.textContent="";
+}catch(e){upload.value="";notice.textContent="Cannot use that poster. "+e.message}
+finally{upload.disabled=save.disabled=false}
+};
+body.append(labeledField("Series name",name),art,labeledField("Description (optional)",description),tvNode("small","Your poster, title and description are public."));
 name.focus();
 const save=tvButton(id?"Save changes":"Create series",async()=>{
 const title=name.value.trim();
 if(!title){notice.textContent="Enter a series name.";name.focus();return}
-footer.firstChild.disabled=true;
+if(!poster){notice.textContent="Choose a series poster first.";upload.focus();return}
+footer.firstChild.disabled=upload.disabled=true;
 dialog.oncancel=e=>e.preventDefault();
 try{
 const uid=currentUser?.uid;
 if(!uid||uid!==(await get(ref(db,"channels/"+channelId+"/ownerId"))).val()||(id&&item.ownerId!==uid))throw Error("Only the channel owner can change this series.");
 const path=channelPlaylistPath(channelId);
 const target=id?ref(db,path+"/"+id):push(ref(db,path));
-const data={name:title,description:description.value.trim(),updatedAt:Date.now()};
+const data={name:title,poster,description:description.value.trim(),updatedAt:Date.now()};
 if(id)await update(target,data);
 else await set(target,{...data,kind:"series",visibility:"public",ownerId:uid,createdAt:data.updatedAt});
 dialog.close();
 done(target.key,title);
 }catch(e){notice.textContent="Could not save series. "+e.message}
-finally{footer.firstChild.disabled=false;dialog.oncancel=null}
+finally{footer.firstChild.disabled=upload.disabled=false;dialog.oncancel=null}
 });
 save.className="site-box-primary";footer.append(save);
 name.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)save.click()};
@@ -6650,6 +6689,7 @@ return {box,channelId,get value(){return selected||null}};
 }
 function refreshSeries(channelId,key,changes){
 if(seriesContext?.channelId!==channelId)return;
+if(!key)seriesContext.catalog=null;
 if(key&&seriesContext.videos[key])Object.assign(seriesContext.videos[key],changes);
 if($("channel-series-panel").style.display==="block")void renderSeries();
 }
@@ -6684,50 +6724,112 @@ if(!list.childElementCount)list.append(tvNode("p","No matching videos to add."))
 }
 search.oninput=render;render();
 }
+function seriesCover(item,episode){
+const frame=tvNode("span");frame.className="tv-poster";
+const img=tvNode("img");img.alt="";img.loading="lazy";
+const fallback=tvNode("strong",item.name);frame.append(fallback);
+if(validPoster(item.poster)){
+img.onerror=()=>img.remove();img.src=item.poster;
+}else if(episode?.thumbnail||episode?.thumbnailFileId){
+loadThumbnailWithServerFallback(img,episode);
+}else return frame;
+frame.append(img);
+return frame;
+}
+function seriesCount(n){return n+" episode"+(n===1?"":"s")}
+function showSeriesDetail(ctx,item,episodes,owner){
+const {channelId,channels,videos}=ctx;
+const {dialog,body,footer}=seriesDialog(item.name);
+dialog.classList.add("tv-show");
+dialog.querySelector("h2").remove();
+const close=footer.firstChild;close.textContent="×";close.setAttribute("aria-label","Close show");
+close.className="tv-show-close";dialog.prepend(close);footer.remove();
+const hero=tvNode("div"),info=tvNode("div");
+hero.className="tv-show-hero";
+const cover=seriesCover(item,videos[episodes[0]]);
+const artwork=cover.querySelector("img");
+if(artwork){
+const backdrop=artwork.cloneNode();backdrop.className="tv-show-backdrop";backdrop.loading="eager";hero.append(backdrop);
+}
+info.append(tvNode("small","THOVID SERIES"),tvNode("h2",item.name),tvNode("strong",channels[channelId].name+"  ·  "+seriesCount(episodes.length)));
+if(item.description)info.append(tvNode("p",item.description));
+const play=key=>{
+dialog.close();
+openVideo(videos[key],key);
+};
+const first=episodes.find(key=>!(Number(videos[key].scheduledAt)>Date.now()));
+if(first){
+const start=tvButton("▶  Play episode "+(episodes.indexOf(first)+1),()=>play(first));
+start.className="tv-show-play";info.append(start);
+}
+hero.append(cover,info);
+const list=tvNode("div");list.className="tv-show-list";list.append(tvNode("h3","Episodes"));
+if(!episodes.length)list.append(tvNode("p",owner?"Use Add video on the series card to publish your first episode.":"No episodes available yet."));
+episodes.forEach((key,i)=>{
+const video=videos[key],row=tvNode("div"),watch=tvButton("",()=>play(key));
+row.className="tv-episode";watch.className="tv-watch-episode";
+const picture=tvNode("span"),image=tvNode("img"),text=tvNode("span");
+image.alt="";loadThumbnailWithServerFallback(image,video);picture.append(image);
+const seconds=Math.floor(Number(video.durationSeconds||video.duration));
+if(Number.isFinite(seconds)&&seconds>0)picture.append(tvNode("small",Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")));
+const scheduled=Number(video.scheduledAt)>Date.now();
+watch.disabled=scheduled;
+text.append(tvNode("small","Episode "+(i+1)+(scheduled?" · Scheduled":video.premiumOnly?" · Premium":"")),tvNode("strong",video.title||"Untitled"));
+if(video.description)text.append(tvNode("span",String(video.description).slice(0,260)));
+watch.append(picture,text);row.append(watch);
+if(owner)row.append(tvButton("Remove from series",async()=>{
+if(!confirm('Remove “'+video.title+'” from this series? The video will stay on your channel.'))return;
+const result=await runTransaction(ref(db,"videos/"+key+"/seriesId"),value=>value===video.seriesId||value===null?null:undefined);
+if(!result.committed){showMessage("This episode changed. Refresh your channel.");return}
+dialog.close();refreshSeries(channelId,key,{seriesId:null});
+}));
+list.append(row);
+});
+body.append(hero,list);close.focus();
+}
 async function renderSeries(){
 const panel=$("channel-series-panel"),ctx=seriesContext;
 const content=tvNode("div","Loading series…");panel.replaceChildren(content);
-if(!ctx)return;
+const retry=()=>{content.replaceChildren(tvNode("p","Series could not be loaded."),tvButton("Try again",()=>openChannel(currentViewedChannelId)))};
+if(!ctx){if(seriesLoadFailed)retry();return}
 const {channelId,channels,keys,videos}=ctx;
 const uid=channels[channelId]?.ownerId;
 const owner=uid&&uid===currentUser?.uid;
 try{
-const rows=(await readSeries(channelId)).filter(([,item])=>item.ownerId===uid);
+const rows=(await (ctx.catalog??=readSeries(channelId))).filter(([,item])=>item.ownerId===uid);
 if(!content.isConnected||ctx!==seriesContext)return;
 const header=tvNode("div");header.className="tv-series-bar";
 header.append(tvNode("h3","Series"));
-if(owner)header.append(tvButton("Create series",()=>seriesForm(channelId,renderSeries)));
+const home=!!document.querySelector('[data-channel-tab="home"].active');
+if(home&&rows.length)header.append(tvButton("View all ›",()=>document.querySelector('[data-channel-tab="series"]').click()));
+if(owner)header.append(tvButton("Create series",()=>seriesForm(channelId,()=>refreshSeries(channelId))));
 content.replaceChildren(header);
 if(!rows.length)content.append(tvNode("p","No series yet."));
+const grid=tvNode("div");grid.className="tv-shows"+(home?" tv-show-shelf":"");
 for(const [id,item] of rows){
 const episodes=keys.filter(k=>videos[k].channelId===channelId&&videos[k].ownerId===uid&&videos[k].seriesId===id).reverse();
-const section=tvNode("section"),bar=tvNode("div"),grid=tvNode("div");
-bar.className="tv-series-bar";grid.className="tv-episodes";
-bar.append(tvNode("h3",item.name),tvNode("small",episodes.length+(episodes.length===1?" video":" videos")));
-if(owner)bar.append(tvButton("Add video",()=>addSeriesVideo(ctx,id,rows)),tvButton("Edit series",()=>seriesForm(channelId,renderSeries,id,item)));
-section.append(bar);
-if(item.description)section.append(tvNode("p",item.description));
-if(!episodes.length)section.append(tvNode("p",owner?"Choose this series when uploading or editing a video.":"No videos available yet."));
-for(const key of episodes){
-const entry=tvNode("div"),v=videos[key];
-entry.append(createVideoElement(v,key,channels));
-if(owner)entry.append(tvButton("Remove from series",async()=>{
-if(!confirm('Remove “'+v.title+'” from this series? The video will stay on your channel.'))return;
-const result=await runTransaction(ref(db,"videos/"+key+"/seriesId"),value=>value===id||value===null?null:undefined);
-if(!result.committed)throw Error("This video changed. Please refresh the channel.");
-refreshSeries(channelId,key,{seriesId:null});
-}));
+const entry=tvNode("article");
+entry.dataset.search=[item.name,...episodes.map(k=>videos[k].title)].join(" ").toLowerCase();
+const open=tvButton("",()=>showSeriesDetail(ctx,item,episodes,owner));open.className="tv-show-card";
+open.append(seriesCover(item,videos[episodes[0]]),tvNode("strong",item.name),tvNode("small",seriesCount(episodes.length)));
+entry.append(open);
+if(owner){
+const actions=tvNode("div");
+actions.append(tvButton("Add video",()=>addSeriesVideo(ctx,id,rows)),tvButton("Edit series",()=>seriesForm(channelId,()=>refreshSeries(channelId),id,item)));
+entry.append(actions);
+}
 grid.append(entry);
 }
-section.append(grid);content.append(section);
-}
-}catch(e){content.textContent="Could not load series. "+e.message}
+content.append(grid);
+const search=document.querySelector('#tv-channel-tools input[type="search"]');
+if(search?.value)search.oninput();
+}catch(e){ctx.catalog=null;console.warn("Channel series:",e);retry()}
 }
 function installSeries(){
 const tab=tvNode("button","Series");tab.type="button";tab.dataset.channelTab="series";tab.className="channel-tab";
 document.querySelector('[data-channel-tab="playlists"]').after(tab);
 const panel=tvNode("section");panel.id="channel-series-panel";panel.style.display="none";
-$("channel-playlists-panel").after(panel);
+$("channel-videos-panel").before(panel);
 const style=tvNode("style",`
 .tv-series-dialog::backdrop{background:#0008}
 dialog.tv-series-dialog{width:480px;max-width:94vw;max-height:88dvh;overflow:auto;color:inherit}
@@ -6739,11 +6841,64 @@ dialog.tv-series-dialog{width:480px;max-width:94vw;max-height:88dvh;overflow:aut
 .tv-series-picker,.tv-series-bar,.tv-edit-nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .tv-series-picker{padding:10px 0;border-block:1px solid #aaa7;margin:12px 0}
 .tv-series-picker span,.tv-series-bar h3{flex:1 1 110px;overflow-wrap:anywhere}
-#channel-series-panel section{border-top:1px solid #aaa8;padding-bottom:16px}
-#channel-series-panel p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}
-.tv-episodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(215px,100%),1fr));gap:16px}
-.tv-episodes .video{position:relative;width:100%;margin:0 0 6px}
-.tv-episodes .thumbnail{width:100%;aspect-ratio:16/9;object-fit:cover}
+#channel-series-panel{margin:6px 0 24px;min-width:0}
+.tv-series-bar h3{font-size:19px;margin:14px 0}
+.tv-shows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:22px 14px}
+.tv-shows article{min-width:0}
+.tv-shows article>div{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.tv-shows article>div button{font-size:12px;margin:0;padding:5px}
+.tv-shows button.tv-show-card{display:grid;width:100%;margin:0;padding:0;gap:5px;background:transparent!important;text-align:left;white-space:normal;border:0;color:inherit!important;grid-template-columns:minmax(0,1fr)}
+.tv-show-card strong{font-size:16px;overflow-wrap:anywhere}
+.tv-show-card small{font-size:13px;opacity:.8}
+.tv-poster{display:grid;place-items:center;position:relative;aspect-ratio:2/3;width:100%;overflow:hidden;color:white;background:linear-gradient(145deg,#142843,#67315d 80%,#bc5740);margin-bottom:4px}
+.tv-poster strong{font-size:20px;text-align:center;padding:10px;overflow-wrap:anywhere;max-width:100%}
+.tv-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .22s}
+.tv-show-card:hover img,.tv-show-card:focus-visible img{transform:scale(1.04)}
+.tv-show-card:hover>strong{text-decoration:underline}
+.tv-show-shelf{display:flex;overflow-x:auto;padding:3px 2px 10px;scroll-snap-type:x proximity}
+.tv-show-shelf article{flex:0 0 clamp(155px,17vw,200px);scroll-snap-align:start}
+.tv-poster-input{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
+.tv-poster-input label{min-width:0;overflow-wrap:anywhere}
+.tv-poster-input img{width:84px;height:126px;background:#222;object-fit:cover}
+.tv-series-dialog [role=alert]{color:#c13a22;margin-top:6px}
+body dialog.site-box.tv-show{width:880px;max-height:92dvh;background:#12141a!important;color:#f8f9fb!important;border:1px solid #454950!important;padding:0;overscroll-behavior:contain}
+.tv-show::backdrop{background:#05060cce}
+.tv-show [role=alert]:empty{display:none}
+.tv-show button.tv-show-close{position:absolute;top:12px;right:12px;z-index:3;width:36px;height:36px;border-radius:50%;font-size:25px;background:#16171edd!important;color:white!important;padding:0;border:1px solid #ffffff55}
+.tv-show-hero{display:grid;grid-template-columns:27% minmax(0,1fr);gap:5%;align-items:center;position:relative;isolation:isolate;overflow:hidden;padding:37px 6%;background:linear-gradient(120deg,#2e344c,#12141a)}
+.tv-show-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px);opacity:.38;z-index:-2}
+.tv-show-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#12141a,transparent 85%),linear-gradient(95deg,transparent,#10121a99);z-index:-1}
+.tv-show-hero .tv-poster{box-shadow:0 10px 30px #0008}
+.tv-show-hero h2{font-size:clamp(26px,4vw,44px);line-height:1.04;margin:12px 0;letter-spacing:-.03em;overflow-wrap:anywhere}
+.tv-show-hero small{font-weight:bold;letter-spacing:.2em;color:#ffb799}
+.tv-show-hero strong{font-size:14px;overflow-wrap:anywhere}
+.tv-show-hero p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;color:#e1e2e8}
+.tv-show button.tv-show-play{background:#fff!important;color:#101217!important;border:0;font-size:16px;font-weight:bold;padding:12px 20px;display:block;margin:16px 0 0}
+.tv-show-list{padding:0 6% 24px}
+.tv-show-list h3{font-size:22px;margin:0 0 14px}
+.tv-episode{border-top:1px solid #ffffff30;padding:12px 0;display:flex;align-items:center;gap:8px}
+.tv-show .tv-episode button{background:transparent!important;color:#eee!important;border:0;padding:0;margin:0;white-space:normal}
+.tv-show button.tv-watch-episode{display:grid;grid-template-columns:28% minmax(0,1fr);align-items:center;gap:4%;text-align:left;flex:1;min-width:0}
+.tv-watch-episode>span:first-child{position:relative}
+.tv-watch-episode img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover}
+.tv-watch-episode>span:first-child small{position:absolute;right:4px;bottom:4px;background:#000c;padding:2px 4px}
+.tv-watch-episode>span+span{display:grid;gap:5px;overflow-wrap:anywhere}
+.tv-watch-episode>span+span small{color:#ffb799;font-size:13px;font-weight:bold}
+.tv-watch-episode strong{font-size:17px}
+.tv-watch-episode:hover strong{text-decoration:underline}
+.tv-watch-episode span span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#bec1cd;font-size:14px;line-height:1.4}
+.tv-show .tv-episode button+button{font-size:12px;text-decoration:underline;padding:6px}
+@media(max-width:600px){
+.tv-shows{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+.tv-show-shelf article{flex-basis:46%}
+.tv-show-hero{grid-template-columns:1fr;gap:10px;padding:24px 5%;text-align:center}
+.tv-show-hero .tv-poster{width:122px;margin:auto}
+.tv-show button.tv-show-play{width:100%}
+.tv-episode{flex-direction:column;align-items:stretch}
+.tv-show button.tv-watch-episode{grid-template-columns:36% minmax(0,1fr)}
+.tv-watch-episode strong{font-size:15px}
+.tv-show-list{padding:0 5% 18px}
+}
 .site-box.tv-edit{width:740px;max-height:92dvh;display:flex;flex-direction:column}
 .tv-edit-nav{padding-bottom:10px;border-bottom:1px solid #aaa7}
 .tv-edit-body{overflow:auto;padding:12px 4px;min-height:0}
@@ -9426,6 +9581,8 @@ videosDiv.append(cards);
 }catch(e){
 console.error(e);
 
+if(token!==videoPageToken)return;
+if(!seriesContext){seriesLoadFailed=true;void renderSeries()}
 videosDiv.innerHTML=
 '<p class="empty">Could not load videos.</p>'
 }
@@ -12577,8 +12734,9 @@ tvInstallFeatures();
 installSeries();
 document.querySelectorAll("[data-channel-tab]").forEach(button=>button.addEventListener("click",()=>{
 const tab=button.dataset.channelTab;
-$("channel-series-panel").style.display=tab==="series"?"block":"none";
-if(tab==="series")void renderSeries();
+const showCatalog=tab==="series"||tab==="home";
+$("channel-series-panel").style.display=showCatalog?"block":"none";
+if(showCatalog)void renderSeries();
 const search=$("tv-channel-tools")?.querySelector('input[type="search"]');
 if(search){search.value="";search.oninput()}
 $("channel-shorts-panel").style.display=tab==="shorts"||(tab==="home"&&tvShortContext.length)?"block":"none";
@@ -12599,9 +12757,9 @@ let currentViewedChannelId=null;
 const originalOpenChannel= openChannel;
 openChannel=async function(channelId){
 currentViewedChannelId=channelId;
-seriesContext=null;
-$("channel-series-panel").style.display="none";
-$("channel-series-panel").replaceChildren();
+seriesContext=null;seriesLoadFailed=false;
+$("channel-series-panel").style.display="block";
+$("channel-series-panel").textContent="Loading series…";
 $("channel-shorts-panel").style.display=$("channel-games-panel").style.display="none";
 $("channel-shorts-panel").replaceChildren();tvShortContext=[];
 document.querySelectorAll("[data-channel-tab]").forEach(b=>b.classList.toggle("active",b.dataset.channelTab==="home"));
