@@ -6737,56 +6737,6 @@ frame.append(img);
 return frame;
 }
 function seriesCount(n){return n+" episode"+(n===1?"":"s")}
-function showSeriesDetail(ctx,item,episodes,owner){
-const {channelId,channels,videos}=ctx;
-const {dialog,body,footer}=seriesDialog(item.name);
-dialog.classList.add("tv-show");
-dialog.querySelector("h2").remove();
-const close=footer.firstChild;close.textContent="×";close.setAttribute("aria-label","Close show");
-close.className="tv-show-close";dialog.prepend(close);footer.remove();
-const hero=tvNode("div"),info=tvNode("div");
-hero.className="tv-show-hero";
-const cover=seriesCover(item,videos[episodes[0]]);
-const artwork=cover.querySelector("img");
-if(artwork){
-const backdrop=artwork.cloneNode();backdrop.className="tv-show-backdrop";backdrop.loading="eager";hero.append(backdrop);
-}
-info.append(tvNode("small","THOVID SERIES"),tvNode("h2",item.name),tvNode("strong",channels[channelId].name+"  ·  "+seriesCount(episodes.length)));
-if(item.description)info.append(tvNode("p",item.description));
-const play=key=>{
-dialog.close();
-openVideo(videos[key],key);
-};
-const first=episodes.find(key=>!(Number(videos[key].scheduledAt)>Date.now()));
-if(first){
-const start=tvButton("▶  Play episode "+(episodes.indexOf(first)+1),()=>play(first));
-start.className="tv-show-play";info.append(start);
-}
-hero.append(cover,info);
-const list=tvNode("div");list.className="tv-show-list";list.append(tvNode("h3","Episodes"));
-if(!episodes.length)list.append(tvNode("p",owner?"Use Add video on the series card to publish your first episode.":"No episodes available yet."));
-episodes.forEach((key,i)=>{
-const video=videos[key],row=tvNode("div"),watch=tvButton("",()=>play(key));
-row.className="tv-episode";watch.className="tv-watch-episode";
-const picture=tvNode("span"),image=tvNode("img"),text=tvNode("span");
-image.alt="";loadThumbnailWithServerFallback(image,video);picture.append(image);
-const seconds=Math.floor(Number(video.durationSeconds||video.duration));
-if(Number.isFinite(seconds)&&seconds>0)picture.append(tvNode("small",Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")));
-const scheduled=Number(video.scheduledAt)>Date.now();
-watch.disabled=scheduled;
-text.append(tvNode("small","Episode "+(i+1)+(scheduled?" · Scheduled":video.premiumOnly?" · Premium":"")),tvNode("strong",video.title||"Untitled"));
-if(video.description)text.append(tvNode("span",String(video.description).slice(0,260)));
-watch.append(picture,text);row.append(watch);
-if(owner)row.append(tvButton("Remove from series",async()=>{
-if(!confirm('Remove “'+video.title+'” from this series? The video will stay on your channel.'))return;
-const result=await runTransaction(ref(db,"videos/"+key+"/seriesId"),value=>value===video.seriesId||value===null?null:undefined);
-if(!result.committed){showMessage("This episode changed. Refresh your channel.");return}
-dialog.close();refreshSeries(channelId,key,{seriesId:null});
-}));
-list.append(row);
-});
-body.append(hero,list);close.focus();
-}
 async function renderSeries(){
 const panel=$("channel-series-panel"),ctx=seriesContext;
 const content=tvNode("div","Loading series…");panel.replaceChildren(content);
@@ -6810,7 +6760,8 @@ for(const [id,item] of rows){
 const episodes=keys.filter(k=>videos[k].channelId===channelId&&videos[k].ownerId===uid&&videos[k].seriesId===id).reverse();
 const entry=tvNode("article");
 entry.dataset.search=[item.name,...episodes.map(k=>videos[k].title)].join(" ").toLowerCase();
-const open=tvButton("",()=>showSeriesDetail(ctx,item,episodes,owner));open.className="tv-show-card";
+const open=tvNode("a");open.className="tv-show-card";
+open.href="/series.html?"+new URLSearchParams({channel:channelId,id});
 open.append(seriesCover(item,videos[episodes[0]]),tvNode("strong",item.name),tvNode("small",seriesCount(episodes.length)));
 entry.append(open);
 if(owner){
@@ -6829,7 +6780,7 @@ function installSeries(){
 const tab=tvNode("button","Series");tab.type="button";tab.dataset.channelTab="series";tab.className="channel-tab";
 document.querySelector('[data-channel-tab="playlists"]').after(tab);
 const panel=tvNode("section");panel.id="channel-series-panel";panel.style.display="none";
-$("channel-videos-panel").before(panel);
+$("channel-shorts-panel").after(panel);
 const style=tvNode("style",`
 .tv-series-dialog::backdrop{background:#0008}
 dialog.tv-series-dialog{width:480px;max-width:94vw;max-height:88dvh;overflow:auto;color:inherit}
@@ -6847,7 +6798,7 @@ dialog.tv-series-dialog{width:480px;max-width:94vw;max-height:88dvh;overflow:aut
 .tv-shows article{min-width:0}
 .tv-shows article>div{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
 .tv-shows article>div button{font-size:12px;margin:0;padding:5px}
-.tv-shows button.tv-show-card{display:grid;width:100%;margin:0;padding:0;gap:5px;background:transparent!important;text-align:left;white-space:normal;border:0;color:inherit!important;grid-template-columns:minmax(0,1fr)}
+.tv-shows a.tv-show-card{text-decoration:none;display:grid;width:100%;margin:0;padding:0;gap:5px;background:transparent!important;text-align:left;white-space:normal;border:0;color:inherit!important;grid-template-columns:minmax(0,1fr)}
 .tv-show-card strong{font-size:16px;overflow-wrap:anywhere}
 .tv-show-card small{font-size:13px;opacity:.8}
 .tv-poster{display:grid;place-items:center;position:relative;aspect-ratio:2/3;width:100%;overflow:hidden;color:white;background:linear-gradient(145deg,#142843,#67315d 80%,#bc5740);margin-bottom:4px}
@@ -6861,43 +6812,9 @@ dialog.tv-series-dialog{width:480px;max-width:94vw;max-height:88dvh;overflow:aut
 .tv-poster-input label{min-width:0;overflow-wrap:anywhere}
 .tv-poster-input img{width:84px;height:126px;background:#222;object-fit:cover}
 .tv-series-dialog [role=alert]{color:#c13a22;margin-top:6px}
-body dialog.site-box.tv-show{width:880px;max-height:92dvh;background:#12141a!important;color:#f8f9fb!important;border:1px solid #454950!important;padding:0;overscroll-behavior:contain}
-.tv-show::backdrop{background:#05060cce}
-.tv-show [role=alert]:empty{display:none}
-.tv-show button.tv-show-close{position:absolute;top:12px;right:12px;z-index:3;width:36px;height:36px;border-radius:50%;font-size:25px;background:#16171edd!important;color:white!important;padding:0;border:1px solid #ffffff55}
-.tv-show-hero{display:grid;grid-template-columns:27% minmax(0,1fr);gap:5%;align-items:center;position:relative;isolation:isolate;overflow:hidden;padding:37px 6%;background:linear-gradient(120deg,#2e344c,#12141a)}
-.tv-show-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px);opacity:.38;z-index:-2}
-.tv-show-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#12141a,transparent 85%),linear-gradient(95deg,transparent,#10121a99);z-index:-1}
-.tv-show-hero .tv-poster{box-shadow:0 10px 30px #0008}
-.tv-show-hero h2{font-size:clamp(26px,4vw,44px);line-height:1.04;margin:12px 0;letter-spacing:-.03em;overflow-wrap:anywhere}
-.tv-show-hero small{font-weight:bold;letter-spacing:.2em;color:#ffb799}
-.tv-show-hero strong{font-size:14px;overflow-wrap:anywhere}
-.tv-show-hero p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;color:#e1e2e8}
-.tv-show button.tv-show-play{background:#fff!important;color:#101217!important;border:0;font-size:16px;font-weight:bold;padding:12px 20px;display:block;margin:16px 0 0}
-.tv-show-list{padding:0 6% 24px}
-.tv-show-list h3{font-size:22px;margin:0 0 14px}
-.tv-episode{border-top:1px solid #ffffff30;padding:12px 0;display:flex;align-items:center;gap:8px}
-.tv-show .tv-episode button{background:transparent!important;color:#eee!important;border:0;padding:0;margin:0;white-space:normal}
-.tv-show button.tv-watch-episode{display:grid;grid-template-columns:28% minmax(0,1fr);align-items:center;gap:4%;text-align:left;flex:1;min-width:0}
-.tv-watch-episode>span:first-child{position:relative}
-.tv-watch-episode img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover}
-.tv-watch-episode>span:first-child small{position:absolute;right:4px;bottom:4px;background:#000c;padding:2px 4px}
-.tv-watch-episode>span+span{display:grid;gap:5px;overflow-wrap:anywhere}
-.tv-watch-episode>span+span small{color:#ffb799;font-size:13px;font-weight:bold}
-.tv-watch-episode strong{font-size:17px}
-.tv-watch-episode:hover strong{text-decoration:underline}
-.tv-watch-episode span span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#bec1cd;font-size:14px;line-height:1.4}
-.tv-show .tv-episode button+button{font-size:12px;text-decoration:underline;padding:6px}
 @media(max-width:600px){
 .tv-shows{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
 .tv-show-shelf article{flex-basis:46%}
-.tv-show-hero{grid-template-columns:1fr;gap:10px;padding:24px 5%;text-align:center}
-.tv-show-hero .tv-poster{width:122px;margin:auto}
-.tv-show button.tv-show-play{width:100%}
-.tv-episode{flex-direction:column;align-items:stretch}
-.tv-show button.tv-watch-episode{grid-template-columns:36% minmax(0,1fr)}
-.tv-watch-episode strong{font-size:15px}
-.tv-show-list{padding:0 5% 18px}
 }
 .site-box.tv-edit{width:740px;max-height:92dvh;display:flex;flex-direction:column}
 .tv-edit-nav{padding-bottom:10px;border-bottom:1px solid #aaa7}
