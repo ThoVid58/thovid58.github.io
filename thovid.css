@@ -2498,8 +2498,16 @@ body.thovid-channel-active{min-height:100vh}
 #tv-logins{padding-left:30px}
 #tv-trailer{max-width:95%}
 
-@media(min-width:701px){
-body:not(.thovid-theater-mode) #video-content:not(.tv-short) .thovid-ad-player-wrap:not(:fullscreen){width:88%;max-width:1200px;margin-inline:auto}
+/* Regular watch pages fill both columns, leaving only a narrow gutter. */
+body:not(.thovid-theater-mode) #video-content:not(.tv-short) .thovid-ad-player-wrap:not(:fullscreen){
+width:100%;max-width:none;margin:0;
+}
+@media(min-width:851px){
+body:not(.thovid-theater-mode) #video-content:not(.tv-short) .video-page-layout{
+display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,27%);gap:12px;align-items:start;width:100%;min-width:0;
+}
+body:not(.thovid-theater-mode) #video-content:not(.tv-short) .video-recommendation-column{width:100%;min-width:0;box-sizing:border-box}
+body:not(.thovid-theater-mode) #video-content:not(.tv-short) .video-recommendation-item{width:100%;box-sizing:border-box}
 }
 #channel-view .channel-tabs{display:flex;flex-wrap:wrap}
 #channel-view #tv-channel-tools{border:0;padding:0;margin:14px 0}
