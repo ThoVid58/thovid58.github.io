@@ -5538,7 +5538,7 @@ function tvChannelUpload(v,key,channels,channelId){
 const card=createVideoElement(v,key,channels);
 const image=card.querySelector(".thumbnail"),info=card.querySelector(".video-info");
 const title=info.querySelector(".video-title"),meta=info.querySelector(".video-meta");
-const links=[...meta.querySelectorAll(".channel-link")].filter((link,i)=>i>0||v.channelId!==channelId);
+const links=[...meta.querySelectorAll(".channel-link")];
 const frame=tvNode("div");
 frame.className="channel-preview";
 image.before(frame);frame.append(image);
@@ -5553,14 +5553,17 @@ const details=[views.toLocaleString()+(views===1?" view":" views")];
 if(v.scheduledAt>Date.now())details.unshift("Scheduled");
 else if(when)details.push((v.liveStream?"Streamed ":"")+thovidRelativeTime(when));
 if(v.madeForKids)details.push("Made for kids");
-meta.textContent=details.join(" · ");
+const likes=Math.max(0,Number(v.likes)||0),dislikes=Math.max(0,Number(v.dislikes)||0);
+const reactions=[likes.toLocaleString()+(likes===1?" like":" likes"),dislikes.toLocaleString()+(dislikes===1?" dislike":" dislikes")];
+meta.replaceChildren(tvNode("div",details.join(" · ")),tvNode("div",reactions.join(" · ")));
 title.title=title.textContent;
-info.replaceChildren(title,meta);
+info.replaceChildren(title);
 if(links.length){
 const contributors=tvNode("div");contributors.className="channel-credits";
 for(const link of links){link.style.marginLeft="0";contributors.append(link)}
 info.append(contributors);
 }
+info.append(meta);
 return card;
 }
 
@@ -5611,13 +5614,16 @@ uploadedDate.textContent=v.liveStream
 ? "Live streamed "+thovidRelativeTime(v.endedAt||v.publishedAt||v.uploaded||Date.now())
 : formatUploadedDate(v.uploaded);
 
-const channel=document.createElement("span");
+const channel=document.createElement(v.channelId?"a":"span");
 channel.className="channel-link";
+if(v.channelId)channel.href="/channel="+encodeURIComponent(v.channelId);
 channel.textContent=String(channels?.[v.channelId]?.name||v.channelName||"Channel");
 if(v.channelId&&!channels?.[v.channelId]){void get(ref(db,"channels/"+v.channelId+"/name")).then(snap=>{if(snap.exists()&&channel.isConnected)channel.textContent=String(snap.val()||v.channelName||"Channel")}).catch(()=>{});}
 
 channel.onclick=e=>{
 e.stopPropagation();
+if(v.channelId&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0))return;
+e.preventDefault();
 stopVideoPlayback();
 
 if(v.channelId){
@@ -5631,11 +5637,12 @@ showMessage("This video has no channel.")
 meta.appendChild(channel);
 getVideoCollaboratorIds(v).forEach(collaboratorId=>{
 if(!collaboratorId||collaboratorId===v.channelId)return;
-const collaboratorLink=document.createElement("span");
+const collaboratorLink=document.createElement("a");
 collaboratorLink.className="channel-link";
+collaboratorLink.href="/channel="+encodeURIComponent(collaboratorId);
 collaboratorLink.textContent=channels?.[collaboratorId]?.name||"Collaborator";
 collaboratorLink.style.marginLeft="7px";
-collaboratorLink.onclick=e=>{e.stopPropagation();stopVideoPlayback();openChannel(collaboratorId)};
+collaboratorLink.onclick=e=>{e.stopPropagation();if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();stopVideoPlayback();openChannel(collaboratorId)};
 if(!channels?.[collaboratorId])void get(ref(db,"channels/"+collaboratorId+"/name")).then(snap=>{if(snap.exists()&&collaboratorLink.isConnected)collaboratorLink.textContent=String(snap.val()||"Collaborator")}).catch(()=>{});
 meta.appendChild(collaboratorLink);
 });
