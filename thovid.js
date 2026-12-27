@@ -13,7 +13,7 @@ import{getDatabase,ref,set,push,onValue,update,get,remove,runTransaction,query,o
 
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
 
-// ThoVid media server failover: one primary plus seven backups.
+// ThoVid media server failover: one primary plus eight backups.
 // The shared list feeds uploads, media, livestreams, games, Premium and other APIs.
 // Every host must run a compatible backend version and share Firebase/Drive credentials.
 const UPLOAD_SERVERS=[
@@ -24,7 +24,8 @@ const UPLOAD_SERVERS=[
 "https://thovidserver5.onrender.com",   // Backup (Server 5)
 "https://thovidserver6.onrender.com",   // Backup (Server 6)
 "https://thovidsevrer7.onrender.com",   // Backup (Server 7)
-"https://thovidsever8.onrender.com"     // Backup (Server 8)
+"https://thovidsever8.onrender.com",     // Backup (Server 8)
+"https://thovidserver9.onrender.com"    // Backup (Server 9)
 ].map(url=>url.replace(/\/+$/, ""));
 
 const thovidServerRows = () => UPLOAD_SERVERS.map((url,index)=>({
@@ -15020,7 +15021,7 @@ await tvAccountLog(token,entry.device);
 }catch(e){console.warn("Login saved on this device only",e.message)}
 }
 async function tvAccountLog(token,device){
-for(const host of [UPLOAD_SERVERS[3],UPLOAD_SERVERS[4],UPLOAD_SERVERS[7]]){
+for(const host of UPLOAD_SERVERS){
 try{
 const res=await fetch(host+"/account/logins",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({device}),signal:AbortSignal.timeout(6000)});
 if(!res.ok)continue;

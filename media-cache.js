@@ -1,7 +1,7 @@
 // Save completed small public MP4s only. Never fetch extra bytes to fill the cache.
 // Larger videos, premium playback and nonzero starts use normal HTTP range caching.
 const storeName="thovid-public-mp4-v1",maxBytes=12*1024*1024;
-const hosts=new Set(["thovid-server","thoserver-2","thovidserver-3","thovidserver4","thovidserver5","thovidserver6","thovidsevrer7","thovidsever8"].map(name=>name+".onrender.com"));
+const hosts=new Set(["thovid-server","thoserver-2","thovidserver-3","thovidserver4","thovidserver5","thovidserver6","thovidsevrer7","thovidsever8","thovidserver9"].map(name=>name+".onrender.com"));
 self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",event=>{
 const r=event.request,url=new URL(r.url);
