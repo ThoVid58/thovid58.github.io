@@ -5554,16 +5554,20 @@ if(v.scheduledAt>Date.now())details.unshift("Scheduled");
 else if(when)details.push((v.liveStream?"Streamed ":"")+thovidRelativeTime(when));
 if(v.madeForKids)details.push("Made for kids");
 const likes=Math.max(0,Number(v.likes)||0),dislikes=Math.max(0,Number(v.dislikes)||0);
-const reactions=[likes.toLocaleString()+(likes===1?" like":" likes"),dislikes.toLocaleString()+(dislikes===1?" dislike":" dislikes")];
-meta.replaceChildren(tvNode("div",details.join(" · ")),tvNode("div",reactions.join(" · ")));
+
+meta.textContent=details.join(" · ");
+const votes=tvNode("div","Likes "+likes.toLocaleString()+" · Dislikes "+dislikes.toLocaleString());
+votes.className="tv-channel-votes";
+info.style.cssText="display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px;height:auto!important;max-height:none!important;overflow:visible!important";
+votes.style.cssText="display:block!important;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere";
 title.title=title.textContent;
 info.replaceChildren(title);
 if(links.length){
 const contributors=tvNode("div");contributors.className="channel-credits";
-for(const link of links){link.style.marginLeft="0";contributors.append(link)}
+for(const link of links){link.style.cssText="display:inline-block!important;min-width:0;white-space:normal;overflow-wrap:anywhere;text-decoration:underline";contributors.append(link)}
 info.append(contributors);
 }
-info.append(meta);
+info.append(meta,votes);
 return card;
 }
 
@@ -6730,7 +6734,7 @@ function refreshSeries(channelId,key,changes){
 if(seriesContext?.channelId!==channelId)return;
 if(!key)seriesContext.catalog=null;
 if(key&&seriesContext.videos[key])Object.assign(seriesContext.videos[key],changes);
-if($("channel-series-panel").style.display==="block")void renderSeries();
+void renderSeries();
 }
 function addSeriesVideo(ctx,id,rows){
 const {channelId,keys,videos,channels}=ctx;
@@ -6776,6 +6780,32 @@ frame.append(img);
 return frame;
 }
 function seriesCount(n){return n+" episode"+(n===1?"":"s")}
+function seriesVisibility(hasSeries){
+const tab=document.querySelector('[data-channel-tab="series"]'),panel=$("channel-series-panel");
+tab.hidden=!hasSeries;
+tab.style.setProperty("display",hasSeries?"inline-block":"none","important");
+if(!hasSeries&&tab.classList.contains("active"))document.querySelector('[data-channel-tab="home"]').click();
+panel.hidden=!hasSeries;
+panel.style.display=hasSeries&&document.querySelector('[data-channel-tab="home"].active,[data-channel-tab="series"].active')?"block":"none";
+}
+async function deleteChannelSeries(ctx,id,item){
+const {channelId}=ctx,uid=currentUser?.uid;
+if(!uid||item.ownerId!==uid||ctx!==seriesContext)throw Error("Only the channel owner can delete this series.");
+if(!confirm('Delete “'+item.name+'”? All videos will stay on your channel.'))return;
+const path=channelPlaylistPath(channelId)+"/"+id;
+const [owner,record,snapshot]=await Promise.all([get(ref(db,"channels/"+channelId+"/ownerId")),get(ref(db,path)),get(ref(db,"videos"))]);
+const current=record.val();
+if(ctx!==seriesContext||currentUser?.uid!==uid||owner.val()!==uid||current?.kind!=="series"||current.ownerId!==uid||current.name!==item.name)throw Error("Series changed. Refresh the channel and try again.");
+const edits={[path]:null},keys=[];
+for(const [key,v] of Object.entries(snapshot.val()||{})){
+if(v?.ownerId===uid&&v.channelId===channelId&&v.seriesId===id){
+edits["videos/"+key+"/seriesId"]=null;keys.push(key);
+}
+}
+await update(ref(db),edits);
+for(const key of keys)if(ctx.videos[key]?.seriesId===id)delete ctx.videos[key].seriesId;
+if(ctx===seriesContext)refreshSeries(channelId);
+}
 async function renderSeries(){
 const panel=$("channel-series-panel"),ctx=seriesContext;
 const content=tvNode("div","Loading series…");panel.replaceChildren(content);
@@ -6787,13 +6817,15 @@ const owner=uid&&uid===currentUser?.uid;
 try{
 const rows=(await (ctx.catalog??=readSeries(channelId))).filter(([,item])=>item.ownerId===uid);
 if(!content.isConnected||ctx!==seriesContext)return;
+seriesVisibility(rows.length>0);
+if(!rows.length){content.replaceChildren();return}
 const header=tvNode("div");header.className="tv-series-bar";
 header.append(tvNode("h3","Series"));
 const home=!!document.querySelector('[data-channel-tab="home"].active');
 if(home&&rows.length)header.append(tvButton("View all ›",()=>document.querySelector('[data-channel-tab="series"]').click()));
 if(owner)header.append(tvButton("Create series",()=>seriesForm(channelId,()=>refreshSeries(channelId))));
 content.replaceChildren(header);
-if(!rows.length)content.append(tvNode("p","No series yet."));
+
 const grid=tvNode("div");grid.className="tv-shows"+(home?" tv-show-shelf":"");
 for(const [id,item] of rows){
 const episodes=keys.filter(k=>videos[k].channelId===channelId&&videos[k].ownerId===uid&&videos[k].seriesId===id).reverse();
@@ -6807,7 +6839,7 @@ const actions=tvNode("div");
 actions.append(seriesCopyButton(open.href));
 entry.append(actions);
 if(owner){
-actions.append(tvButton("Add video",()=>addSeriesVideo(ctx,id,rows)),tvButton("Edit series",()=>seriesForm(channelId,()=>refreshSeries(channelId),id,item)));
+actions.append(tvButton("Add video",()=>addSeriesVideo(ctx,id,rows)),tvButton("Edit series",()=>seriesForm(channelId,()=>refreshSeries(channelId),id,item)),tvButton("Delete series",()=>deleteChannelSeries(ctx,id,item)));
 }
 grid.append(entry);
 }
@@ -6817,7 +6849,7 @@ if(search?.value)search.oninput();
 }catch(e){ctx.catalog=null;console.warn("Channel series:",e);retry()}
 }
 function installSeries(){
-const tab=tvNode("button","Series");tab.type="button";tab.dataset.channelTab="series";tab.className="channel-tab";
+const tab=tvNode("button","Series");tab.type="button";tab.hidden=true;tab.style.setProperty("display","none","important");tab.dataset.channelTab="series";tab.className="channel-tab";
 document.querySelector('[data-channel-tab="playlists"]').after(tab);
 const panel=tvNode("section");panel.id="channel-series-panel";panel.style.display="none";
 const shorts=$("channel-shorts-panel");
@@ -9513,7 +9545,7 @@ return v&&
 
 for(const id of keys)if(tvShortWasRejected(id,videos[id]))videos[id].isShort=false;
 seriesContext={channelId,keys,videos,channels};
-if($("channel-series-panel").style.display==="block")void renderSeries();
+void renderSeries();
 tvChannelTools(channelId,channels[channelId]||{},keys,videos,videosDiv);
 const grid=tvNode("div");grid.className="tv-grid";
 tvShortContext=keys.filter(k=>tvShortCandidate(videos[k])&&!(videos[k].scheduledAt>Date.now())&&!videos[k].private&&!["unlisted","private"].includes(videos[k].visibility));
@@ -12692,14 +12724,15 @@ tvInstallFeatures();
 installSeries();
 document.querySelectorAll("[data-channel-tab]").forEach(button=>button.addEventListener("click",()=>{
 const tab=button.dataset.channelTab;
-const showCatalog=tab==="series"||tab==="home";
+const showCatalog=(tab==="series"||tab==="home")&&!$("channel-series-panel").hidden;
 $("channel-series-panel").style.display=showCatalog?"block":"none";
-if(showCatalog)void renderSeries();
+
 const search=$("tv-channel-tools")?.querySelector('input[type="search"]');
 if(search){search.value="";search.oninput()}
 $("channel-shorts-panel").style.display=tab==="shorts"||(tab==="home"&&tvShortContext.length)?"block":"none";
 if(tab==="shorts"||tab==="home")tvRememberShorts(tvShortContext);
 document.querySelectorAll("[data-channel-tab]").forEach(b=>b.classList.toggle("active",b===button));
+if(showCatalog)void renderSeries();
 $("channel-videos-panel").style.display=tab==="videos"||(tab==="home"&&(!tvShortContext.length||$("channel-videos").querySelector(".video")))?"block":"none";
 $("channel-community-panel").style.display=tab==="community"?"block":"none";
 $("channel-playlists-panel").style.display=tab==="playlists"?"block":"none";
@@ -12716,7 +12749,7 @@ const originalOpenChannel= openChannel;
 openChannel=async function(channelId){
 currentViewedChannelId=channelId;
 seriesContext=null;seriesLoadFailed=false;
-$("channel-series-panel").style.display="block";
+seriesVisibility(false);
 $("channel-series-panel").textContent="Loading series…";
 $("channel-shorts-panel").style.display=$("channel-games-panel").style.display="none";
 $("channel-shorts-panel").replaceChildren();tvShortContext=[];
