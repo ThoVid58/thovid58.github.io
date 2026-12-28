@@ -23,7 +23,18 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),ba
 const feed=$('feed'),form=$('editor'),blocks=$('blocks'),types=['Paragraph','Heading','Quote','Image','Video','Link'];
 let admin=false,stories=[],editing=null,stop=()=>{},loaded=false;
 const regions=['World','Africa','Asia','Europe','North America','Central America & Caribbean','South America','Middle East','Oceania','Antarctica'];
-const topics=['General','Local','Politics','Business','Economy','Technology','Science','Health','Environment','Weather','Education','Crime & Justice','Sports','Entertainment','Culture','Travel','Human Interest'];
+const topicGroups={
+ 'General news':['General','Breaking News','Local','Human Interest','Investigations','Opinion & Analysis'],
+ 'Politics & world affairs':['Politics','Government','Elections','Diplomacy & International Relations','War & Conflict','Defense & Security','Human Rights','Immigration & Refugees'],
+ 'Crime & public safety':['Crime & Justice','Courts & Law','Public Safety','Emergencies','Disasters'],
+ 'Business & economy':['Business','Economy','Finance & Markets','Jobs & Employment','Housing & Real Estate','Trade & Industry','Energy','Consumer Affairs','Agriculture & Food'],
+ 'Science & technology':['Technology','Artificial Intelligence','Cybersecurity','Science','Space & Astronomy','Research & Innovation'],
+ 'Health & environment':['Health','Medicine & Healthcare','Mental Health','Environment','Climate Change','Weather','Wildlife & Nature'],
+ 'Society & infrastructure':['Education','Community','Social Issues','Transportation','Infrastructure','Religion & Belief'],
+ 'Arts & lifestyle':['Entertainment','Culture','Arts & Literature','Music','Film & Television','Gaming','Travel','Food & Lifestyle','Fashion'],
+ 'Sports':['Sports','Football & Soccer','Basketball','Hockey','Baseball','Motorsports','Olympics','Esports']
+};
+const topics=Object.values(topicGroups).flat();
 function articleRegion(s){
  const value=s?.region==='Canada'?'North America':s?.region;
  const old=s?.category==='Canada'?'North America':s?.category;
@@ -33,7 +44,13 @@ function articleTopic(s){
  return topics.includes(s?.topic)?s.topic:topics.includes(s?.category)?s.category:'General';
 }
 for(const id of ['region','article-region'])for(const name of regions)$(id).add(new Option(name,name));
-for(const id of ['topic','category'])for(const name of topics)$(id).add(new Option(name,name));
+for(const id of ['topic','category']){
+ for(const [label,names] of Object.entries(topicGroups)){
+  const group=document.createElement('optgroup');group.label=label;
+  for(const name of names)group.append(new Option(name,name));
+  $(id).append(group);
+ }
+}
 const initialFilters=new URLSearchParams(location.search);
 if(regions.includes(initialFilters.get('region')))$('region').value=initialFilters.get('region');
 if(topics.includes(initialFilters.get('topic')))$('topic').value=initialFilters.get('topic');
