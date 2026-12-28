@@ -18,7 +18,7 @@
 @media(max-width:800px){#feed.article-view{grid-template-columns:minmax(0,1fr)}#feed.article-view>.latest-articles{grid-column:1}}
 #feed>.feed-heading{grid-column:1/-1;margin:0 0 -5px;font:bold 24px Arial;border-bottom:3px solid #ad131b;padding:0 0 8px}
 #feed:not(.article-view)>.feed-empty{grid-column:1/-1;margin:0;color:#555}
-</style>
+button.danger{color:#a6101a;border-color:#b84646;background:white}button.danger:hover:not(:disabled){background:#fff0ef}</style>
 <header><div><a href="/"><img width="34" height="34" alt="" src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png">ThoVid</a><a href="/">Home</a><a href="/whats-new">What’s New</a><div class="account-tools"><span id="account-state" role="status">Guest</span><a id="account-login" href="/?route=%2Flogin&amp;globalReportReturn=1">Log In / Sign Up</a><button id="account-logout" type="button" hidden>Log Out</button></div></div></header>
 <main><h1><a href="/globalreport/">Global <span>Report</span></a></h1>
 <nav><a href="/globalreport/">Latest news</a><select id="region" aria-label="Region"><option value="">All regions</option></select><select id="topic" aria-label="Topic"><option value="">All topics</option></select><input id="search" type="search" placeholder="Search articles" aria-label="Search articles"><button hidden id="create" class="primary">New article</button></nav>
@@ -28,16 +28,17 @@
 <div class="row"><label>Region <select id="article-region" required></select></label><label>Topic <select id="category" required></select></label></div>
 <label>Summary<textarea id="summary" maxlength="600" rows="2"></textarea></label>
 <div id="blocks"></div><div class="row" id="add"></div><hr>
-<div class="row"><button class="primary" id="save">Publish</button><button type="button" id="cancel">Cancel</button></div><p role="alert" id="error"></p></form>
+<div class="row"><button class="primary" id="save">Publish</button><button type="button" id="cancel">Cancel</button><button type="button" id="delete-article" class="danger" hidden>Delete article</button></div><p role="alert" id="error"></p></form>
 <div id="feed"></div><footer>ThoVid Global Report · Times shown in your local time zone</footer></main>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js';
-import {getDatabase,ref,onValue,push,set,serverTimestamp} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js';
+import {getDatabase,ref,onValue,push,set,remove,serverTimestamp} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js';
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),base=ref(db,'siteContent/globalReport'),$=id=>document.getElementById(id);
 const feed=$('feed'),form=$('editor'),blocks=$('blocks'),types=['Paragraph','Heading','Quote','Image','Video','Link'];
 let admin=false,stories=[],editing=null,stop=()=>{},loaded=false;
+const deleting=new Set();
 const regions=['World','Africa','Asia','Europe','North America','Central America & Caribbean','South America','Middle East','Oceania','Antarctica'];
 const topicGroups={
  'General news':['General','Breaking News','Local','Human Interest','Investigations','Opinion & Analysis'],
@@ -146,7 +147,11 @@ function render(){
  el(box,'small','By ThoVid · '+date(s.publishedAt)+(s.updatedAt?' · Updated '+date(s.updatedAt):''));
  if(s.summary)el(box,'p',s.summary).style.fontWeight=id?'bold':'normal';
  if(id)s.blocks.forEach(b=>body(box,b));else el(box,'a','Read article →').href=href;
- if(admin)button(el(box,'p'),'Edit article',()=>edit(s))
+ if(admin){
+  const actions=el(box,'div','','row');
+  const editBtn=button(actions,'Edit article',()=>edit(s));editBtn.disabled=deleting.has(s.id);
+  const deleteBtn=button(actions,deleting.has(s.id)?'Deleting…':'Delete article',()=>deleteArticle(s));deleteBtn.className='danger';deleteBtn.disabled=deleting.has(s.id);
+ }
  }
  if(!found)el(feed,id?'article':'p',id?'Article unavailable.':stories.length?'No matching articles.':'No articles published yet.',id?'':'feed-empty');
  if(id)renderLatest(id);
@@ -236,25 +241,49 @@ function block(b){
  t.oninput=()=>{data.text=t.value.trim();t.setCustomValidity(t.required&&!data.text?'Enter text':'')};t.oninput();box.data=data
 }
 for(const type of types)button($('add'),'+ '+type,()=>block({type}));
+async function deleteArticle(s){
+ if(!admin||!auth.currentUser||!s?.id||deleting.has(s.id)||$('save').disabled)return;
+ if(!confirm('Permanently delete "'+s.title+'"? This removes the article from Global Report.'))return;
+ if(!admin||!auth.currentUser)return;
+ deleting.add(s.id);
+ const inEditor=!form.hidden&&editing?.id===s.id;
+ if(inEditor){$('save').disabled=true;$('cancel').disabled=true;$('delete-article').disabled=true;$('error').textContent='Deleting article…'}
+ render();
+ try{
+  await remove(ref(db,'siteContent/globalReport/'+s.id));
+  stories=stories.filter(story=>story.id!==s.id);
+  if(new URLSearchParams(location.search).get('article')===s.id){location.replace(newsListUrl());return}
+  if(inEditor){editing=null;form.hidden=true;feed.hidden=false;blocks.replaceChildren()}
+  $('msg').textContent='Article deleted.';
+ }catch(err){
+  $(inEditor?'error':'msg').textContent='Could not delete article. '+err.message;
+ }finally{
+  deleting.delete(s.id);
+  if(inEditor){$('save').disabled=false;$('cancel').disabled=false;$('delete-article').disabled=false}
+  render();
+ }
+}
 function edit(s){
- if(!admin)return;editing=s;form.hidden=false;feed.hidden=true;blocks.replaceChildren();
+ if(!admin||deleting.has(s?.id))return;editing=s;form.hidden=false;feed.hidden=true;blocks.replaceChildren();
+ $('delete-article').hidden=!s;$('delete-article').disabled=false;
  $('mode').textContent=s?'Edit article':'New article';$('save').textContent=s?'Save changes':'Publish';
  $('headline').value=s?.title||'';$('summary').value=s?.summary||'';$('article-region').value=articleRegion(s);$('category').value=articleTopic(s);$('error').textContent='';
  (s?.blocks||[{type:'Paragraph'}]).forEach(block);$('headline').focus()
 }
 $('create').onclick=()=>{if(form.hidden)edit(null)};
-$('cancel').onclick=()=>{form.hidden=true;feed.hidden=false;render()};
+$('cancel').onclick=()=>{editing=null;form.hidden=true;feed.hidden=false;render()};
+$('delete-article').onclick=()=>{if(editing&&!form.hidden)void deleteArticle(editing)};
 form.onsubmit=async e=>{
- e.preventDefault();if(!admin||$('save').disabled)return;
+ e.preventDefault();if(!admin||$('save').disabled||deleting.has(editing?.id))return;
  const title=$('headline').value.trim(),parts=Array.from(blocks.children,n=>n.data);
  if(!regions.includes($('article-region').value)||!topics.includes($('category').value)){$('error').textContent='Select a region and a topic.';return}
  if(!title||!parts.length){$('error').textContent='Enter a headline and add article content.';return}
  const target=editing?ref(db,'siteContent/globalReport/'+editing.id):push(base);
- $('save').disabled=true;$('cancel').disabled=true;$('error').textContent='Saving…';
+ $('save').disabled=true;$('cancel').disabled=true;$('delete-article').disabled=true;$('error').textContent='Saving…';
  try{
  await set(target,{title,region:$('article-region').value,topic:$('category').value,category:$('category').value,summary:$('summary').value.trim(),blocks:parts,publishedAt:editing?.publishedAt||serverTimestamp(),...(editing?{updatedAt:serverTimestamp()}:{})});
  location.assign('?article='+target.key)
  }catch(err){$('error').textContent='Could not save. '+err.message}
- finally{$('save').disabled=false;$('cancel').disabled=false}
+ finally{$('save').disabled=false;$('cancel').disabled=false;$('delete-article').disabled=false}
 };
 </script></html>
