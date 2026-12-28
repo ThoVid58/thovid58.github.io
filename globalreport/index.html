@@ -22,8 +22,17 @@ const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomai
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),base=ref(db,'siteContent/globalReport'),$=id=>document.getElementById(id);
 const feed=$('feed'),form=$('editor'),blocks=$('blocks'),types=['Paragraph','Heading','Quote','Image','Video','Link'];
 let admin=false,stories=[],editing=null,stop=()=>{},loaded=false;
-for(const name of ['World','Canada','Local','Politics','Business','Technology','Science','Health','Sports','Entertainment']){
- for(const id of ['topic','category'])$(id).add(new Option(name,name))
+const categoryGroups={
+ 'Regions':['World','Africa','Asia','Europe','North America','Central America & Caribbean','South America','Middle East','Oceania','Antarctica'],
+ 'Topics':['Local','Politics','Business','Economy','Technology','Science','Health','Environment','Weather','Education','Crime & Justice','Sports','Entertainment','Culture','Travel','Human Interest']
+};
+function newsCategory(name){return name==='Canada'?'North America':name||'World'}
+for(const id of ['topic','category']){
+ for(const [label,names] of Object.entries(categoryGroups)){
+  const group=document.createElement('optgroup');group.label=label;
+  for(const name of names)group.append(new Option(name,name));
+  $(id).append(group)
+ }
 }
 function el(parent,tag,value='',cls=''){const n=document.createElement(tag);n.textContent=value;n.className=cls;parent.append(n);return n}
 function button(parent,label,fn){const b=el(parent,'button',label);b.type='button';b.onclick=fn;return b}
@@ -54,11 +63,11 @@ function render(){
  const id=new URLSearchParams(location.search).get('article'),q=$('search').value.trim().toLowerCase();
  document.title='Global Report | ThoVid';
  for(const s of stories){
- if(id?s.id!==id:($('topic').value&&$('topic').value!==s.category)||![s.title,s.summary,...s.blocks.map(b=>b.text)].join(' ').toLowerCase().includes(q))continue;
+ if(id?s.id!==id:($('topic').value&&$('topic').value!==newsCategory(s.category))||![s.title,s.summary,...s.blocks.map(b=>b.text)].join(' ').toLowerCase().includes(q))continue;
  const box=el(feed,id?'article':'section'),href='?article='+encodeURIComponent(s.id);
  const cover=s.blocks.find(b=>b.type==='Image');
  if(!id&&cover)image(box,cover);
- el(box,'div',s.category,'tag');
+ el(box,'div',newsCategory(s.category),'tag');
  const h=el(box,'h2');
  if(id){h.textContent=s.title;document.title=s.title+' | Global Report'}else el(h,'a',s.title).href=href;
  el(box,'small','By ThoVid · '+date(s.publishedAt)+(s.updatedAt?' · Updated '+date(s.updatedAt):''));
@@ -149,7 +158,7 @@ for(const type of types)button($('add'),'+ '+type,()=>block({type}));
 function edit(s){
  if(!admin)return;editing=s;form.hidden=false;feed.hidden=true;blocks.replaceChildren();
  $('mode').textContent=s?'Edit article':'New article';$('save').textContent=s?'Save changes':'Publish';
- $('headline').value=s?.title||'';$('summary').value=s?.summary||'';$('category').value=s?.category||'World';$('error').textContent='';
+ $('headline').value=s?.title||'';$('summary').value=s?.summary||'';$('category').value=newsCategory(s?.category);$('error').textContent='';
  (s?.blocks||[{type:'Paragraph'}]).forEach(block);$('headline').focus()
 }
 $('create').onclick=()=>{if(form.hidden)edit(null)};
