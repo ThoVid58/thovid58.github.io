@@ -2,7 +2,21 @@
 <title>Global Report | ThoVid</title>
 <style>[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;color:#191919;font:15px Arial,sans-serif}header{border-bottom:1px solid #bbb;background:linear-gradient(white,#eee)}main,header div{max-width:1160px;margin:auto;padding:12px 18px}header div,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}a{color:#164e91;text-decoration:none}a:hover{text-decoration:underline}header a:first-child{font:bold 25px Arial;color:#222;display:flex;align-items:center;gap:6px;margin-right:auto}h1{font:bold clamp(32px,6vw,52px) Georgia;margin:12px 0}h1 a,h2 a{color:inherit}h1 span{color:#ad131b}nav{border-top:4px solid #ac151b;border-bottom:1px solid #bbb;padding:9px 0;font-weight:bold}input,select,textarea,button{font:inherit;border:1px solid #aaa;background:white;padding:8px;max-width:100%;border-radius:0}button{cursor:pointer;background:linear-gradient(white,#eee);font-weight:bold}button:disabled{opacity:.55}button.primary{background:#a6101a;color:white;border-color:#871219}#search{margin-left:auto;flex:1;max-width:340px;min-width:130px}.tag{font:bold 12px Arial;color:#a6101a;text-transform:uppercase;letter-spacing:1px}small{display:block;color:#555;line-height:1.6;font-size:13px;margin:8px 0}h2{font:bold 25px/1.13 Georgia;margin:8px 0}[hidden]{display:none!important}#feed{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}section,article,form{border:1px solid #ccc;padding:16px;min-width:0;overflow-wrap:anywhere}section:first-child,article,form{grid-column:1/-1}section:first-child h2,article h2{font-size:clamp(28px,4vw,43px)}section img{width:100%;aspect-ratio:16/9;object-fit:cover;margin-bottom:12px}section:first-child img{float:left;width:53%;margin:0 22px 0 0}p,blockquote{white-space:pre-wrap;line-height:1.55}article p,article blockquote,article h3,article figure,article .source{max-width:780px;margin:20px auto;font-size:19px;display:block}article h3{font-size:26px}article img{width:100%}figcaption{font-size:14px;color:#555}blockquote{border-left:4px solid #ad131b;padding-left:15px;font:italic 21px Georgia}.source{text-decoration:underline}label{display:block;font-weight:bold;margin:12px 0}label input,textarea{display:block;width:100%;margin-top:5px;font-weight:normal}fieldset{margin:14px 0;border:1px solid #bbb;min-width:0;background:#fafafa}#msg{color:#962028}footer{margin-top:32px;padding:16px 0;border-top:1px solid #bbb;color:#555}@media(max-width:720px){#feed{grid-template-columns:1fr}section:first-child img{float:none;width:100%;margin-bottom:14px}main{padding:10px}header div{font-size:13px}}
-.clip{border:1px solid #aaa;background:white;padding:8px;min-width:0;margin:12px 0}.clip video{display:block;width:100%;max-height:75vh;aspect-ratio:16/9;object-fit:contain;background:#111}.clip figcaption{padding:8px 0 2px}.clip small{overflow-wrap:anywhere}header .account-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0;margin:0}#account-state{font-size:13px;color:#555}#account-login{font:bold 14px Arial;padding:8px 10px;border:1px solid #aaa;background:linear-gradient(white,#eee);color:#222;margin:0;text-decoration:none}#account-login:hover{background:#e8e8e8}</style>
+.clip{border:1px solid #aaa;background:white;padding:8px;min-width:0;margin:12px 0}.clip video{display:block;width:100%;max-height:75vh;aspect-ratio:16/9;object-fit:contain;background:#111}.clip figcaption{padding:8px 0 2px}.clip small{overflow-wrap:anywhere}header .account-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0;margin:0}#account-state{font-size:13px;color:#555}#account-login{font:bold 14px Arial;padding:8px 10px;border:1px solid #aaa;background:linear-gradient(white,#eee);color:#222;margin:0;text-decoration:none}#account-login:hover{background:#e8e8e8}#feed.article-view{grid-template-columns:minmax(0,1fr) minmax(250px,320px);align-items:start;gap:16px}
+#feed.article-view>article{grid-column:1;min-width:0}
+#feed.article-view>.article-back{grid-column:1/-1;justify-self:start;display:inline-block;padding:8px 13px;border:1px solid #aaa;background:linear-gradient(white,#eee);font-weight:bold;color:#222;text-decoration:none}
+#feed.article-view>.article-back:hover{background:#eaeaea}
+#feed.article-view>.latest-articles{grid-column:2;min-width:0;border:1px solid #ccc;padding:14px;background:white}
+.latest-articles h2{font:bold 21px Arial;margin:0 0 6px;padding-bottom:9px;border-bottom:3px solid #ad131b}
+.latest-item{display:flex;gap:10px;align-items:flex-start;padding:13px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere}
+.latest-item:last-child{border-bottom:0;padding-bottom:0}
+.latest-item img{width:94px;height:62px;flex:none;object-fit:cover;border:1px solid #ddd}
+.latest-item .latest-copy{min-width:0;flex:1}
+.latest-item strong{display:block;font-size:15px;line-height:1.35;color:#191919}
+.latest-item small{margin:4px 0 0;line-height:1.35;font-size:12px}
+.latest-item:hover strong{text-decoration:underline}
+@media(max-width:800px){#feed.article-view{grid-template-columns:minmax(0,1fr)}#feed.article-view>.latest-articles{grid-column:1}}
+</style>
 <header><div><a href="/"><img width="34" height="34" alt="" src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png">ThoVid</a><a href="/">Home</a><a href="/whats-new">What’s New</a><div class="account-tools"><span id="account-state" role="status">Guest</span><a id="account-login" href="/?route=%2Flogin&amp;globalReportReturn=1">Log In / Sign Up</a><button id="account-logout" type="button" hidden>Log Out</button></div></div></header>
 <main><h1><a href="/globalreport/">Global <span>Report</span></a></h1>
 <nav><a href="/globalreport/">Latest news</a><select id="region" aria-label="Region"><option value="">All regions</option></select><select id="topic" aria-label="Topic"><option value="">All topics</option></select><input id="search" type="search" placeholder="Search articles" aria-label="Search articles"><button hidden id="create" class="primary">New article</button></nav>
@@ -81,14 +95,46 @@ function body(parent,b){
  if(b.bold)n.style.fontWeight='bold';if(b.italic)n.style.fontStyle='italic';if(/^#[a-f0-9]{6}$/i.test(b.color))n.style.color=b.color}
 }
 const date=t=>new Date(t).toLocaleString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+function newsListUrl(){
+ const p=new URLSearchParams();
+ if(regions.includes($('region').value))p.set('region',$('region').value);
+ if(topics.includes($('topic').value))p.set('topic',$('topic').value);
+ if($('search').value.trim())p.set('q',$('search').value.trim());
+ return '/globalreport/'+(p.size?'?'+p.toString():'');
+}
+function articleUrl(id){
+ const p=new URLSearchParams(newsListUrl().split('?')[1]||'');
+ p.set('article',id);
+ return '/globalreport/?'+p.toString();
+}
+function renderLatest(currentId){
+ const sidebar=el(feed,'aside','','latest-articles');
+ sidebar.setAttribute('aria-label','Latest articles');
+ el(sidebar,'h2','Latest articles');
+ const latest=stories.filter(s=>s.id!==currentId).slice(0,8);
+ if(!latest.length){el(sidebar,'p','No other articles published yet.');return}
+ for(const s of latest){
+  const link=el(sidebar,'a','','latest-item');link.href=articleUrl(s.id);
+  const cover=s.blocks.find(b=>b.type==='Image');
+  if(cover)image(link,cover);
+  const copy=el(link,'div','','latest-copy');
+  el(copy,'strong',s.title);
+  el(copy,'small',articleRegion(s)+' · '+articleTopic(s));
+  el(copy,'small',date(s.publishedAt));
+ }
+}
 function render(){
  if(!loaded)return;
  feed.replaceChildren();
  const id=new URLSearchParams(location.search).get('article'),q=$('search').value.trim().toLowerCase();
+ feed.classList.toggle('article-view',!!id);
  document.title='Global Report | ThoVid';
+ if(id){const back=el(feed,'a','← Back to news','article-back');back.href=newsListUrl()}
+ let found=false;
  for(const s of stories){
  if(id?s.id!==id:!matchesArticle(s,$('region').value,$('topic').value,q))continue;
- const box=el(feed,id?'article':'section'),href='?article='+encodeURIComponent(s.id);
+ found=true;
+ const box=el(feed,id?'article':'section'),href=articleUrl(s.id);
  const cover=s.blocks.find(b=>b.type==='Image');
  if(!id&&cover)image(box,cover);
  el(box,'div',articleRegion(s)+' · '+articleTopic(s),'tag');
@@ -99,7 +145,8 @@ function render(){
  if(id)s.blocks.forEach(b=>body(box,b));else el(box,'a','Read article →').href=href;
  if(admin)button(el(box,'p'),'Edit article',()=>edit(s))
  }
- if(!feed.children.length)el(feed,'p',id?'Article unavailable.':stories.length?'No matching articles.':'No articles published yet.')
+ if(!found)el(feed,id?'article':'p',id?'Article unavailable.':stories.length?'No matching articles.':'No articles published yet.');
+ if(id)renderLatest(id);
 }
 function filter(){
  const p=new URLSearchParams();
