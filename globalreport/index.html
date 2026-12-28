@@ -2,7 +2,7 @@
 <title>Global Report | ThoVid</title>
 <style>[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;color:#191919;font:15px Arial,sans-serif}header{border-bottom:1px solid #bbb;background:linear-gradient(white,#eee)}main,header div{max-width:1160px;margin:auto;padding:12px 18px}header div,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}a{color:#164e91;text-decoration:none}a:hover{text-decoration:underline}header a:first-child{font:bold 25px Arial;color:#222;display:flex;align-items:center;gap:6px;margin-right:auto}h1{font:bold clamp(32px,6vw,52px) Georgia;margin:12px 0}h1 a,h2 a{color:inherit}h1 span{color:#ad131b}nav{border-top:4px solid #ac151b;border-bottom:1px solid #bbb;padding:9px 0;font-weight:bold}input,select,textarea,button{font:inherit;border:1px solid #aaa;background:white;padding:8px;max-width:100%;border-radius:0}button{cursor:pointer;background:linear-gradient(white,#eee);font-weight:bold}button:disabled{opacity:.55}button.primary{background:#a6101a;color:white;border-color:#871219}#search{margin-left:auto;flex:1;max-width:340px;min-width:130px}.tag{font:bold 12px Arial;color:#a6101a;text-transform:uppercase;letter-spacing:1px}small{display:block;color:#555;line-height:1.6;font-size:13px;margin:8px 0}h2{font:bold 25px/1.13 Georgia;margin:8px 0}[hidden]{display:none!important}#feed{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}section,article,form{border:1px solid #ccc;padding:16px;min-width:0;overflow-wrap:anywhere}section:first-child,article,form{grid-column:1/-1}section:first-child h2,article h2{font-size:clamp(28px,4vw,43px)}section img{width:100%;aspect-ratio:16/9;object-fit:cover;margin-bottom:12px}section:first-child img{float:left;width:53%;margin:0 22px 0 0}p,blockquote{white-space:pre-wrap;line-height:1.55}article p,article blockquote,article h3,article figure,article .source{max-width:780px;margin:20px auto;font-size:19px;display:block}article h3{font-size:26px}article img{width:100%}figcaption{font-size:14px;color:#555}blockquote{border-left:4px solid #ad131b;padding-left:15px;font:italic 21px Georgia}.source{text-decoration:underline}label{display:block;font-weight:bold;margin:12px 0}label input,textarea{display:block;width:100%;margin-top:5px;font-weight:normal}fieldset{margin:14px 0;border:1px solid #bbb;min-width:0;background:#fafafa}#msg{color:#962028}footer{margin-top:32px;padding:16px 0;border-top:1px solid #bbb;color:#555}@media(max-width:720px){#feed{grid-template-columns:1fr}section:first-child img{float:none;width:100%;margin-bottom:14px}main{padding:10px}header div{font-size:13px}}
-</style>
+.clip{border:1px solid #aaa;background:white;padding:8px;min-width:0;margin:12px 0}.clip video{display:block;width:100%;max-height:75vh;aspect-ratio:16/9;object-fit:contain;background:#111}.clip figcaption{padding:8px 0 2px}.clip small{overflow-wrap:anywhere}</style>
 <header><div><a href="/"><img width="34" height="34" alt="" src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png">ThoVid</a><a href="/">Home</a><a href="/whats-new">What’s New</a></div></header>
 <main><h1><a href="/globalreport/">Global <span>Report</span></a></h1>
 <nav><a href="/globalreport/">Latest news</a><select id="topic" aria-label="Topic"><option value="">All topics</option></select><input id="search" type="search" placeholder="Search articles" aria-label="Search articles"><button hidden id="create" class="primary">New article</button></nav>
@@ -20,7 +20,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/9.2
 import {getDatabase,ref,onValue,push,set,serverTimestamp} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js';
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
 const app=initializeApp(firebaseConfig),db=getDatabase(app),base=ref(db,'siteContent/globalReport'),$=id=>document.getElementById(id);
-const feed=$('feed'),form=$('editor'),blocks=$('blocks'),types=['Paragraph','Heading','Quote','Image','Link'];
+const feed=$('feed'),form=$('editor'),blocks=$('blocks'),types=['Paragraph','Heading','Quote','Image','Video','Link'];
 let admin=false,stories=[],editing=null,stop=()=>{},loaded=false;
 for(const name of ['World','Canada','Local','Politics','Business','Technology','Science','Health','Sports','Entertainment']){
  for(const id of ['topic','category'])$(id).add(new Option(name,name))
@@ -30,7 +30,18 @@ function button(parent,label,fn){const b=el(parent,'button',label);b.type='butto
 function url(s){try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}}
 function photo(s){return /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(s)?s:url(s)}
 function image(parent,b){if(!photo(b.url))return;const img=el(parent,'img');img.alt=b.text||'';img.referrerPolicy='no-referrer';img.loading='lazy';img.onerror=()=>img.remove();img.src=photo(b.url)}
+function player(parent,src,caption){
+ const address=url(src);if(!address)return;
+ const fig=el(parent,'figure','','clip'),v=el(fig,'video');
+ v.controls=true;v.playsInline=true;v.preload='none';
+ v.setAttribute('aria-label',caption||'Article video');
+ const note=el(fig,'small');note.hidden=true;
+ v.onerror=()=>{note.hidden=false;note.replaceChildren();el(note,'span','Video unavailable in this player. ');const a=el(note,'a','Open video directly');a.href=address;a.target='_blank';a.rel='noopener noreferrer'};
+ v.src=address;
+ if(caption)el(fig,'figcaption',caption)
+}
 function body(parent,b){
+ if(b.type==='Video')return player(parent,b.url,b.text);
  if(b.type==='Image'){const fig=el(parent,'figure');image(fig,b);if(b.text)el(fig,'figcaption',b.text)}
  else if(b.type==='Link'&&url(b.url)){const a=el(parent,'a',b.text,'source');a.href=url(b.url);a.rel='noopener noreferrer';a.target='_blank'}
  else{const n=el(parent,b.type==='Heading'?'h3':b.type==='Quote'?'blockquote':'p',b.text);
@@ -75,9 +86,16 @@ function block(b){
  button(row,'Move up',()=>{if(box.previousElementSibling)blocks.insertBefore(box,box.previousElementSibling)});
  button(row,'Move down',()=>{if(box.nextElementSibling)blocks.insertBefore(box.nextElementSibling,box)});
  button(row,'Remove',()=>box.remove());
- const data={type:b.type},external=['Link','Image'].includes(b.type);
+ const data={type:b.type},external=['Link','Image','Video'].includes(b.type);
  if(external){
  const input=el(el(box,'label',b.type+' URL (https://)'),'input');input.type='url';input.required=true;input.value=url(b.url);
+ if(b.type==='Video'){
+ input.placeholder='https://files.catbox.moe/abcdef.mp4';
+ el(box,'small','Paste a direct HTTPS video file link. MP4 is recommended. Press play to test it.');
+ const preview=el(box,'div');
+ const show=()=>{preview.replaceChildren();player(preview,input.value,'')};
+ input.onchange=show;show()
+ }
  let local=b.type==='Image'&&!url(b.url)?photo(b.url):'';
  if(b.type==='Image'){
  const preview=el(box,'img');preview.style.cssText='display:block;max-width:100%;max-height:180px';
@@ -103,7 +121,7 @@ function block(b){
  if(key==='color')input.value=b.color||'#191919';else input.checked=!!b[key];
  input.oninput=()=>data[key]=key==='color'?input.value:input.checked;input.oninput()
  }}
- const t=el(el(box,'label',b.type==='Image'?'Caption and image description':b.type==='Link'?'Link text':'Text'),'textarea');t.rows=external?1:5;t.value=b.text||'';t.required=b.type!=='Image';
+ const t=el(el(box,'label',b.type==='Video'?'Video caption (optional)':b.type==='Image'?'Caption and image description':b.type==='Link'?'Link text':'Text'),'textarea');t.rows=external?1:5;t.value=b.text||'';t.required=!['Image','Video'].includes(b.type);
  t.oninput=()=>{data.text=t.value.trim();t.setCustomValidity(t.required&&!data.text?'Enter text':'')};t.oninput();box.data=data
 }
 for(const type of types)button($('add'),'+ '+type,()=>block({type}));
