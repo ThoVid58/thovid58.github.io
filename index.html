@@ -3,6 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+(function(){
+  var params=new URLSearchParams(location.search);
+  var route=params.get("route")||location.pathname;
+  if(!/^\/globalreport\/?$/i.test(route))return;
+  params.delete("route");
+  var query=params.toString();
+  location.replace("/globalreport/"+(query?"?"+query:"")+location.hash);
+})();
+</script>
 
 
 <title>ThoVid — Video Platform</title>
