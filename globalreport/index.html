@@ -2,8 +2,8 @@
 <title>Global Report | ThoVid</title>
 <style>[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;color:#191919;font:15px Arial,sans-serif}header{border-bottom:1px solid #bbb;background:linear-gradient(white,#eee)}main,header div{max-width:1160px;margin:auto;padding:12px 18px}header div,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}a{color:#164e91;text-decoration:none}a:hover{text-decoration:underline}header a:first-child{font:bold 25px Arial;color:#222;display:flex;align-items:center;gap:6px;margin-right:auto}h1{font:bold clamp(32px,6vw,52px) Georgia;margin:12px 0}h1 a,h2 a{color:inherit}h1 span{color:#ad131b}nav{border-top:4px solid #ac151b;border-bottom:1px solid #bbb;padding:9px 0;font-weight:bold}input,select,textarea,button{font:inherit;border:1px solid #aaa;background:white;padding:8px;max-width:100%;border-radius:0}button{cursor:pointer;background:linear-gradient(white,#eee);font-weight:bold}button:disabled{opacity:.55}button.primary{background:#a6101a;color:white;border-color:#871219}#search{margin-left:auto;flex:1;max-width:340px;min-width:130px}.tag{font:bold 12px Arial;color:#a6101a;text-transform:uppercase;letter-spacing:1px}small{display:block;color:#555;line-height:1.6;font-size:13px;margin:8px 0}h2{font:bold 25px/1.13 Georgia;margin:8px 0}[hidden]{display:none!important}#feed{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}section,article,form{border:1px solid #ccc;padding:16px;min-width:0;overflow-wrap:anywhere}section:first-child,article,form{grid-column:1/-1}section:first-child h2,article h2{font-size:clamp(28px,4vw,43px)}section img{width:100%;aspect-ratio:16/9;object-fit:cover;margin-bottom:12px}section:first-child img{float:left;width:53%;margin:0 22px 0 0}p,blockquote{white-space:pre-wrap;line-height:1.55}article p,article blockquote,article h3,article figure,article .source{max-width:780px;margin:20px auto;font-size:19px;display:block}article h3{font-size:26px}article img{width:100%}figcaption{font-size:14px;color:#555}blockquote{border-left:4px solid #ad131b;padding-left:15px;font:italic 21px Georgia}.source{text-decoration:underline}label{display:block;font-weight:bold;margin:12px 0}label input,textarea{display:block;width:100%;margin-top:5px;font-weight:normal}fieldset{margin:14px 0;border:1px solid #bbb;min-width:0;background:#fafafa}#msg{color:#962028}footer{margin-top:32px;padding:16px 0;border-top:1px solid #bbb;color:#555}@media(max-width:720px){#feed{grid-template-columns:1fr}section:first-child img{float:none;width:100%;margin-bottom:14px}main{padding:10px}header div{font-size:13px}}
-.clip{border:1px solid #aaa;background:white;padding:8px;min-width:0;margin:12px 0}.clip video{display:block;width:100%;max-height:75vh;aspect-ratio:16/9;object-fit:contain;background:#111}.clip figcaption{padding:8px 0 2px}.clip small{overflow-wrap:anywhere}</style>
-<header><div><a href="/"><img width="34" height="34" alt="" src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png">ThoVid</a><a href="/">Home</a><a href="/whats-new">What’s New</a></div></header>
+.clip{border:1px solid #aaa;background:white;padding:8px;min-width:0;margin:12px 0}.clip video{display:block;width:100%;max-height:75vh;aspect-ratio:16/9;object-fit:contain;background:#111}.clip figcaption{padding:8px 0 2px}.clip small{overflow-wrap:anywhere}header .account-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0;margin:0}#account-state{font-size:13px;color:#555}#account-login{font:bold 14px Arial;padding:8px 10px;border:1px solid #aaa;background:linear-gradient(white,#eee);color:#222;margin:0;text-decoration:none}#account-login:hover{background:#e8e8e8}</style>
+<header><div><a href="/"><img width="34" height="34" alt="" src="https://i.postimg.cc/GtPq81Dk/Untitled40-20261201235359.png">ThoVid</a><a href="/">Home</a><a href="/whats-new">What’s New</a><div class="account-tools"><span id="account-state" role="status">Guest</span><a id="account-login" href="/?route=%2Flogin&amp;globalReportReturn=1">Log In / Sign Up</a><button id="account-logout" type="button" hidden>Log Out</button></div></div></header>
 <main><h1><a href="/globalreport/">Global <span>Report</span></a></h1>
 <nav><a href="/globalreport/">Latest news</a><select id="topic" aria-label="Topic"><option value="">All topics</option></select><input id="search" type="search" placeholder="Search articles" aria-label="Search articles"><button hidden id="create" class="primary">New article</button></nav>
 <p id="msg" role="status">Loading news…</p>
@@ -16,10 +16,10 @@
 <div id="feed"></div><footer>ThoVid Global Report · Times shown in your local time zone</footer></main>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js';
-import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js';
+import {getAuth,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js';
 import {getDatabase,ref,onValue,push,set,serverTimestamp} from 'https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js';
 const firebaseConfig={apiKey:"AIzaSyC6Nkehr8eBc--wRbMbZIkxsn2hXZBsF1c",authDomain:"d-game-143eb.firebaseapp.com",databaseURL:"https://d-game-143eb-default-rtdb.firebaseio.com",projectId:"d-game-143eb",storageBucket:"d-game-143eb.appspot.com",messagingSenderId:"649556685021",appId:"1:649556685021:web:e541bdbbae5e0cce436b34"};
-const app=initializeApp(firebaseConfig),db=getDatabase(app),base=ref(db,'siteContent/globalReport'),$=id=>document.getElementById(id);
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),base=ref(db,'siteContent/globalReport'),$=id=>document.getElementById(id);
 const feed=$('feed'),form=$('editor'),blocks=$('blocks'),types=['Paragraph','Heading','Quote','Image','Video','Link'];
 let admin=false,stories=[],editing=null,stop=()=>{},loaded=false;
 for(const name of ['World','Canada','Local','Politics','Business','Technology','Science','Health','Sports','Entertainment']){
@@ -70,12 +70,33 @@ function render(){
 }
 function filter(){history.replaceState(null,'',location.pathname);render()}
 $('topic').onchange=$('search').oninput=filter;
-function access(ok){admin=ok;$('create').hidden=!ok;if(!ok){form.hidden=true;feed.hidden=false;blocks.replaceChildren()}render()}
-onAuthStateChanged(getAuth(app),u=>{
- stop();access(false);
+function updateLoginLink(){
+ const p=new URLSearchParams({route:'/login',globalReportReturn:'1'}),article=new URLSearchParams(location.search).get('article');
+ if(article&&/^[A-Za-z0-9_-]{1,120}$/.test(article))p.set('globalReportArticle',article);
+ $('account-login').href='/?'+p.toString();
+}
+updateLoginLink();
+$('account-login').addEventListener('click',updateLoginLink);
+$('account-logout').onclick=async()=>{
+ if(!form.hidden&&!confirm('Discard unsaved article changes and log out?'))return;
+ $('account-logout').disabled=true;
+ try{await signOut(auth)}catch(err){$('account-state').textContent='Could not log out. Try again.'}
+ finally{$('account-logout').disabled=false}
+};
+function access(ok){
+ admin=ok;$('create').hidden=!ok;
+ if(!ok){form.hidden=true;feed.hidden=false;blocks.replaceChildren()}
+ $('account-state').textContent=auth.currentUser?(ok?'Signed in · Administrator':'Signed in'):'Guest';
+ render()
+}
+let authGeneration=0;
+onAuthStateChanged(auth,u=>{
+ const generation=++authGeneration;
+ stop();stop=()=>{};access(false);
+ $('account-login').hidden=!!u;$('account-logout').hidden=!u;
  if(u?.email?.toLowerCase()==='thomaxthan4@gmail.com')access(true);
- else if(u)stop=onValue(ref(db,'admins/'+u.uid),snap=>access(snap.val()===true),()=>access(false))
-});
+ else if(u)stop=onValue(ref(db,'admins/'+u.uid),snap=>{if(generation===authGeneration)access(snap.val()===true)},()=>{if(generation===authGeneration)access(false)})
+},()=>{$('account-state').textContent='Guest';$('account-login').hidden=false;$('account-logout').hidden=true;access(false)});
 onValue(base,snap=>{
  stories=Object.entries(snap.val()||{}).filter(([,v])=>v?.title&&Array.isArray(v.blocks)&&v.blocks.every(b=>b&&types.includes(b.type))).map(([id,v])=>({...v,id})).sort((a,b)=>b.publishedAt-a.publishedAt);
  loaded=true;$('msg').textContent='';render()

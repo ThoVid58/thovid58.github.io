@@ -24,7 +24,32 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://d-game-143eb-default-rtdb.firebaseio.com" crossorigin>
 <link rel="modulepreload" href="/thovid.js?v=185">
-<link rel="stylesheet" href="/thovid.css?v=179"></head>
+<link rel="stylesheet" href="/thovid.css?v=179"><script>
+(function(){
+  var params=new URLSearchParams(location.search);
+  if(params.get("globalReportReturn")!=="1" || !/^\/login\/?$/i.test(params.get("route")||location.pathname))return;
+  var article=params.get("globalReportArticle");
+  var target="/globalreport/"+(article&&/^[A-Za-z0-9_-]{1,120}$/.test(article)?"?article="+encodeURIComponent(article):"");
+  // Reuse ThoVid's actual sign-in and sign-up form, then return to the news.
+  // The route is captured before login clears the query string.
+  var observedUid=null,unsubscribe=null;
+  var timer=setInterval(function(){
+    var user=window.thovidPageData?.currentUser();
+    var uid=user?.uid||null;
+    if(uid===observedUid||!window.onValue||!window.ref||!window.db)return;
+    if(unsubscribe)unsubscribe();
+    observedUid=uid;
+    if(!uid)return;
+    // New accounts stay in ThoVid's existing account-setup flow until complete.
+    unsubscribe=window.onValue(window.ref(window.db,"users/"+uid),function(snap){
+      if(window.thovidPageData?.currentUser()?.uid!==uid||!snap.val()?.birthDate)return;
+      clearInterval(timer);
+      location.replace(target);
+    });
+  },250);
+  window.addEventListener("pagehide",function(){clearInterval(timer);if(unsubscribe)unsubscribe()},{once:true});
+})();
+</script></head>
 <body data-page="index"><template><section id="app" style="display:none">
 <div class="home-page-layout">
 <aside class="thovid-category-sidebar" id="thovid-left-sidebar" aria-label="ThoVid navigation">
