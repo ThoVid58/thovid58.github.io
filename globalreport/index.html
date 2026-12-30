@@ -167,6 +167,7 @@ function filter(){
 $('region').onchange=$('topic').onchange=$('search').oninput=filter;
 function updateLoginLink(){
  const p=new URLSearchParams({route:'/login',globalReportReturn:'1'}),article=new URLSearchParams(location.search).get('article');
+ for(const [k,v] of new URL(newsListUrl(),location.origin).searchParams)p.set('news_'+k,v);
  if(article&&/^[A-Za-z0-9_-]{1,120}$/.test(article))p.set('globalReportArticle',article);
  $('account-login').href='/?'+p.toString();
 }
@@ -189,7 +190,7 @@ onAuthStateChanged(auth,u=>{
  const generation=++authGeneration;
  stop();stop=()=>{};access(false);
  $('account-login').hidden=!!u;$('account-logout').hidden=!u;
- if(u?.email?.toLowerCase()==='thomaxthan4@gmail.com')access(true);
+ if(u?.emailVerified&&u.email?.toLowerCase()==='thomaxthan4@gmail.com')access(true);
  else if(u)stop=onValue(ref(db,'admins/'+u.uid),snap=>{if(generation===authGeneration)access(snap.val()===true)},()=>{if(generation===authGeneration)access(false)})
 },()=>{$('account-state').textContent='Guest';$('account-login').hidden=false;$('account-logout').hidden=true;access(false)});
 onValue(base,snap=>{

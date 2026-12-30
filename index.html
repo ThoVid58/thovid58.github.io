@@ -23,7 +23,7 @@
 
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://d-game-143eb-default-rtdb.firebaseio.com" crossorigin>
-<link rel="modulepreload" href="/thovid.js?v=185">
+<link rel="modulepreload" href="/thovid.js?v=186">
 <link rel="stylesheet" href="/thovid.css?v=179"><script>
 (function(){
   var params=new URLSearchParams(location.search);
@@ -32,6 +32,9 @@
   var target="/globalreport/"+(article&&/^[A-Za-z0-9_-]{1,120}$/.test(article)?"?article="+encodeURIComponent(article):"");
   // Reuse ThoVid's actual sign-in and sign-up form, then return to the news.
   // The route is captured before login clears the query string.
+  var newsURL=new URL(target,location.origin);
+  for(const key of ["q","topic","region"])if(params.has("news_"+key))newsURL.searchParams.set(key,params.get("news_"+key));
+  target=newsURL.pathname+newsURL.search;
   var observedUid=null,unsubscribe=null;
   var timer=setInterval(function(){
     var user=window.thovidPageData?.currentUser();
@@ -177,7 +180,7 @@
 </section>
 
 </template><script src="/layout.js?v=175"></script>
-<script type="module" src="/thovid.js?v=185"></script>
+<script type="module" src="/thovid.js?v=186"></script>
 
 <footer id="site-footer"><hr style="margin:8px 0 5px 0">
 <p><a href="https://sites.google.com/view/thovid/volunteers" style="text-decoration:none;color:blue">ThoVid Volunteer application program</a></p>

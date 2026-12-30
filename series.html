@@ -203,7 +203,7 @@ const age=getAgeFromBirthDate(user.birthDate);
 return age!==null&&age<18 ? true : user.safeSearch===true;
 }catch(e){
 console.warn("SafeSearch preference could not load:",e);
-return false;
+return true;
 }
 }
 
@@ -264,7 +264,7 @@ location.assign("/watch.html?"+new URLSearchParams({route:"/video="+key,from:"Se
 };
 const first=episodes.find(key=>!(Number(videos[key].scheduledAt)>Date.now()));
 if(first){
-const start=tvButton("▶  Play episode "+(episodes.indexOf(first)+1),()=>play(first));
+const start=tvButton("▶  Play episode "+(videos[first].episodeNumber||episodes.indexOf(first)+1),()=>play(first));
 start.className="tv-show-play";info.append(start);
 }
 hero.append(cover,info);
@@ -279,7 +279,7 @@ const seconds=Math.floor(Number(video.durationSeconds||video.duration));
 if(Number.isFinite(seconds)&&seconds>0)picture.append(tvNode("small",Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")));
 const scheduled=Number(video.scheduledAt)>Date.now();
 watch.disabled=scheduled;
-text.append(tvNode("small","Episode "+(i+1)+(scheduled?" · Scheduled":video.premiumOnly?" · Premium":"")),tvNode("strong",video.title||"Untitled"));
+text.append(tvNode("small","Episode "+(video.episodeNumber||i+1)+(scheduled?" · Scheduled":video.premiumOnly?" · Premium":"")),tvNode("strong",video.title||"Untitled"));
 if(video.description)text.append(tvNode("span",String(video.description).slice(0,260)));
 watch.append(picture,text);row.append(watch);
 if(owner)row.append(tvButton("Remove from series",async()=>{
@@ -321,7 +321,8 @@ const v=videos[key];
 return v&&v.channelId===channelId&&v.ownerId===channel.ownerId&&v.seriesId===seriesId&&
 !v.terminated&&!(v.banned&&banIsActive(v.ban))&&!(safe&&videoHasModerationWarning(v))&&
 (owner||(!v.private&&!["private","unlisted"].includes(v.visibility)&&!(Number(v.scheduledAt)>Date.now())));
-}).sort((a,b)=>(Date.parse(videos[b].uploaded||"")||0)-(Date.parse(videos[a].uploaded||"")||0)).reverse();
+}).sort((a,b)=>(Number(videos[a].episodeNumber)||Infinity)-(Number(videos[b].episodeNumber)||Infinity)||
+ (Date.parse(videos[a].uploaded)||0)-(Date.parse(videos[b].uploaded)||0)||a.localeCompare(b));
 history.replaceState(null,"",seriesURL(channelId,seriesId,item));
 document.title=item.name+" · ThoVid";
 message.textContent="";copy.hidden=false;
