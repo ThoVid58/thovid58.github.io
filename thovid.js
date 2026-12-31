@@ -13421,56 +13421,124 @@ if(!/^a=candidate:/m.test(answer))return obsLost(state,"No network path to OBS. 
 if(!/^m=video [1-9]/m.test(answer))throw Error();
 state.ws.send(JSON.stringify({type:"answer",sdp:answer}));
 }
+// Check every configured media server, and only send credentials to one that
+// explicitly advertises OBS support. Keep trying if its WebSocket fails.
+async function obsOpenSocket(server,token,state){
+return new Promise((resolve,reject)=>{
+const ws=new WebSocket(server.replace(/^http/,"ws")+"/live/obs");
+state.ws=ws;
+let done=false;
+const signal=state.abort.signal;
+const timer=setTimeout(()=>fail("OBS handshake timed out"),20000);
+const cancel=()=>fail("Cancelled");
+function cleanup(){clearTimeout(timer);signal.removeEventListener("abort",cancel);}
+function fail(message){
+if(done)return;
+done=true;cleanup();
+ws.onclose=ws.onerror=ws.onmessage=ws.onopen=null;
+try{ws.close();}catch{}
+reject(new Error(message));
+}
+signal.addEventListener("abort",cancel,{once:true});
+if(signal.aborted)return cancel();
+ws.onopen=()=>ws.send(JSON.stringify({token,channelId:state.channel}));
+ws.onerror=()=>fail("WebSocket connection failed");
+ws.onclose=e=>fail(e.reason||"WebSocket closed before OBS authorization");
+ws.onmessage=e=>{
+let msg;
+try{msg=JSON.parse(e.data);}catch{return fail("Invalid OBS response");}
+if(msg.type!=="ready"||typeof msg.key!=="string"||!/^[a-f0-9]{64}$/i.test(msg.key))return fail("OBS authorization failed");
+if(done)return;
+done=true;cleanup();
+resolve({ws,key:msg.key});
+};
+});
+}
+async function obsFindConnection(state,token){
+const signal=state.abort.signal;
+const probeAbort=new AbortController();
+const cancel=()=>probeAbort.abort();
+signal.addEventListener("abort",cancel,{once:true});
+if(signal.aborted)cancel();
+const timeout=setTimeout(cancel,65000);
+const rows=THOVID_LIVE_SERVERS.map((server,i)=>({server,number:i+1,status:"Checking"}));
+const pending=new Map(rows.map(row=>[row.number,(async()=>{
+try{
+const response=await fetch(row.server+"/live/config",{signal:probeAbort.signal,cache:"no-store"});
+if(!response.ok){row.status="HTTP "+response.status;return {row};}
+const config=await response.json();
+if(config.whip!==true){row.status="WHIP not deployed or disabled";return {row};}
+row.status="WHIP available";
+return {row,config};
+}catch(error){
+row.status=error.name==="AbortError"?"Timed out or cancelled":"Network/CORS or invalid response";
+return {row};
+}
+})()]));
+let compatible=0;
+try{
+while(pending.size&&!signal.aborted){
+const {row,config}=await Promise.race(pending.values());
+pending.delete(row.number);
+if(!config)continue;
+compatible++;
+obsStatus.textContent="Connecting to OBS on Server "+row.number+"…";
+try{
+const connection=await obsOpenSocket(row.server,token,state);
+if(signal.aborted||obsInput!==state){connection.ws.close();throw new Error("Cancelled");}
+row.status="Connected";
+return {...connection,host:row.server,config};
+}catch(error){row.status=error.message;}
+}
+if(signal.aborted)throw new Error("Cancelled");
+if(compatible)throw new Error("WHIP servers responded, but OBS authorization or the connection failed. Try again.");
+const reachable=rows.filter(r=>r.status==="WHIP not deployed or disabled").length;
+throw new Error("No OBS-enabled ThoVid server is available ("+reachable+" of "+rows.length+" responded without WHIP). The server update must be deployed on an active server.");
+}finally{
+clearTimeout(timeout);cancel();
+signal.removeEventListener("abort",cancel);
+console.table(rows.map(r=>({server:"Server "+r.number,url:r.server,status:r.status})));
+}
+}
 obsButton.onclick=async()=>{
 if(thovidRecorder||thovidLiveBusy)return;
 if(obsInput){thovidStopMedia();return;}
 if(!currentUser||!currentChannelId)return showMessage("Sign in and select your channel first.");
 if(thovidScreenSource||thovidCameraSource||thovidMicSource)thovidStopMedia();
 thovidPrepareAudioContext();
-const state=obsInput={channel:currentChannelId,uid:currentUser.uid};
+const state=obsInput={channel:currentChannelId,uid:currentUser.uid,abort:new AbortController()};
 obsButton.textContent="Disconnect OBS";
-obsStatus.textContent="Connecting to the OBS server…";
+obsStatus.textContent="Finding an OBS-enabled server (checking all "+THOVID_LIVE_SERVERS.length+" servers)…";
 thovidUpdateControls();
 try{
 const token=await currentUser.getIdToken();
 if(obsInput!==state)return;
-let host;
-const abort=new AbortController();
-state.abort=abort;
-const probes=THOVID_LIVE_SERVERS.filter(server=>/thovidserver[45]\./.test(server)).map(async server=>{
-const response=await fetch(server+"/live/config",{signal:abort.signal,cache:"no-store"});
-if(!response.ok)throw Error();
-const config=await response.json();
-if(!config.whip)throw Error();
-return {server,config};
-});
-state.timeout=setTimeout(()=>abort.abort(),60000);
-try{const match=await Promise.any(probes);host=match.server;
-if(match.config.iceServers?.length)thovidIceServers=match.config.iceServers;}finally{abort.abort();clearTimeout(state.timeout);}
-if(obsInput!==state)return;
-const ws=state.ws=new WebSocket(host.replace(/^http/,"ws")+"/live/obs");
-state.timeout=setTimeout(()=>obsLost(state,"Server unavailable. Try connecting again."),75000);
-ws.onopen=()=>ws.send(JSON.stringify({token,channelId:state.channel}));
+const {ws,key,host,config}=await obsFindConnection(state,token);
+if(obsInput!==state){ws.close();return;}
+if(config.iceServers?.length)thovidIceServers=config.iceServers;
+state.ws=ws;
 ws.onclose=e=>{
 clearInterval(state.ping);
 if(state.ready&&state.pc.connectionState==="connected")return;
 obsLost(state,e.reason||"OBS server disconnected. Try again.");
 };
+ws.onerror=()=>{if(!state.ready)obsLost(state,"OBS server connection failed. Try again.");};
 ws.onmessage=e=>{
 if(state!==obsInput)return;
-const msg=JSON.parse(e.data);
-if(msg.type==="ready"){
-clearTimeout(state.timeout);
-state.ping=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"ping"}');},25000);
-thovid$("obs-server").value=host+"/live/whip";
-thovid$("obs-token").value=msg.key;
-thovid$("obs-settings").hidden=false;
-obsStatus.textContent="Waiting for OBS. Start within 15 minutes.";
-}else if(msg.type==="offer"){
+let msg;
+try{msg=JSON.parse(e.data);}catch{return obsLost(state,"Invalid OBS server response.");}
+if(msg.type==="offer"){
 obsOffer(state,msg.sdp).catch(()=>obsLost(state,"Could not receive OBS. Try H.264 video and Opus audio."));
 }else if(msg.type==="ended")obsLost(state,"OBS stopped.");
 };
-}catch{obsLost(state,"WHIP unavailable. Try OBS Virtual Camera below.");}
+state.ping=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"ping"}');},25000);
+thovid$("obs-server").value=host+"/live/whip";
+thovid$("obs-token").value=key;
+thovid$("obs-settings").hidden=false;
+obsStatus.textContent="Waiting for OBS. Start within 15 minutes.";
+}catch(error){
+obsLost(state,error.message+" You can use OBS Virtual Camera below while WHIP is unavailable.");
+}
 };
 window.addEventListener("pagehide",()=>{if(obsInput&&!thovidRecorder)thovidStopMedia();});
 
