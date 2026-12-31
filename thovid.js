@@ -11109,6 +11109,7 @@ m=path.match(/^\/(?:video|shorts?)[=/]([^/]+)\/?$/);if(m){let id=m[1];try{id=dec
 m=path.match(/^\/forums(?:\/group=([^/]+))?(?:\/post=([^/]+))?\/?$/);
 if(m){let group=m[1]||null,post=m[2]||null;try{group=group&&decodeURIComponent(group);post=post&&decodeURIComponent(post)}catch{}return {type:"forums",group,post};}
 m=rawPath.match(/^\/search=(.*)$/);if(m){let term=m[1];try{term=decodeURIComponent(term)}catch{}return {type:"search",term,mode:params.get("mode")||"videos"};}
+if(path==="/live/create"||path==="/live/create/")return {type:"live",id:null};
 m=path.match(/^\/live(?:=([^/]+))?\/?$/);if(m){let id=m[1]||null;try{id=id&&decodeURIComponent(id)}catch{}return {type:"live",id};}
 const normalized=path.replace(/\/$/,"");
 const simple={"/community":"community","/shorts":"shorts","/games":"games","/thovidgame":"games","/thovid-game":"games","/premium":"premium","/channels":"channels","/categories":"categories","/login":"login","/signup":"signup","/settings":"settings","/studios":"studios","/trendly":"trendly","/whats-new":"whats-new"};
@@ -12893,6 +12894,7 @@ function thovidCloseSocket(){thovidStopKeepAlive();clearTimeout(thovidViewerRetr
 function thovidStopChat(){thovidChatUnsub?.();thovidChatUnsub=null;thovid$("live-chat-panel").style.display="none";thovid$("live-chat-toolbar").style.display="none";thovid$("live-theatre-layout").classList.remove("chat-overlay-mode");thovid$("live-chat-preview-placeholder").style.display=thovidIsViewer?"none":"block";}
 function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
 obsButton.disabled=busy||obsVirtualBusy;
+thovid$("obs-nine").disabled=busy||obsVirtualBusy||!!obsInput;
 thovid$("obs-virtual").disabled=busy||obsVirtualBusy||!!obsInput;
 thovid$("live-start-recording").disabled=!thovidLiveStream||busy||obsVirtualBusy||!!obsInput&&!obsInput.ready;
 const desktopTrack=thovidScreenSource?.getAudioTracks()[0],micTrack=thovidMicSource?.getAudioTracks()[0];
@@ -13339,13 +13341,14 @@ const obsPanel=document.createElement("fieldset");
 obsPanel.style.cssText="margin:12px 0;padding:10px;border:1px solid #999;min-width:0";
 obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
 <button type="button" id="obs-connect">Connect OBS</button>
-<span id="obs-status" role="status">Use your OBS scenes and audio mix.</span>
+<button type="button" id="obs-nine">Get OBS key from Server 9</button>
+<span id="obs-status" role="status">Select a connection to generate a private OBS key.</span>
 <div id="obs-settings" hidden>
 <p>In OBS, open Settings → Stream and select <b>WHIP</b>. Paste both values below. Keep the token private.</p>
 <label class="live-field">Server <input readonly id="obs-server"></label>
 <button type="button" data-copy="obs-server">Copy server</button>
-<label class="live-field">Bearer Token <input type="password" readonly autocomplete="off" id="obs-token"></label>
-<button type="button" data-copy="obs-token">Copy token</button>
+<label class="live-field">Private stream key (Bearer Token) <input type="password" readonly autocomplete="off" id="obs-token"></label>
+<button type="button" data-copy="obs-token">Copy private key</button>
 <p>Click Apply, then Start Streaming in OBS. Check your preview here before clicking Go Live. Keep this tab open. Use End stream here before stopping OBS.</p>
 </div>
 <details><summary>Use OBS Virtual Camera instead</summary><p>Click Start Virtual Camera in OBS, then connect below. Allow camera access so ThoVid can find OBS. Video only. Use Enable microphone for audio.</p><button type="button" id="obs-virtual">Use OBS Virtual Camera</button></details>`;
@@ -13429,7 +13432,7 @@ const ws=new WebSocket(server.replace(/^http/,"ws")+"/live/obs");
 state.ws=ws;
 let done=false;
 const signal=state.abort.signal;
-const timer=setTimeout(()=>fail("OBS handshake timed out"),20000);
+const timer=setTimeout(()=>fail("OBS handshake timed out"),state.direct?75000:20000);
 const cancel=()=>fail("Cancelled");
 function cleanup(){clearTimeout(timer);signal.removeEventListener("abort",cancel);}
 function fail(message){
@@ -13500,20 +13503,25 @@ signal.removeEventListener("abort",cancel);
 console.table(rows.map(r=>({server:"Server "+r.number,url:r.server,status:r.status})));
 }
 }
-obsButton.onclick=async()=>{
+obsButton.onclick=()=>obsConnect(false);
+thovid$("obs-nine").onclick=()=>obsConnect(true);
+async function obsConnect(direct){
 if(thovidRecorder||thovidLiveBusy)return;
 if(obsInput){thovidStopMedia();return;}
 if(!currentUser||!currentChannelId)return showMessage("Sign in and select your channel first.");
 if(thovidScreenSource||thovidCameraSource||thovidMicSource)thovidStopMedia();
 thovidPrepareAudioContext();
-const state=obsInput={channel:currentChannelId,uid:currentUser.uid,abort:new AbortController()};
+const state=obsInput={channel:currentChannelId,uid:currentUser.uid,abort:new AbortController(),direct};
 obsButton.textContent="Disconnect OBS";
-obsStatus.textContent="Finding an OBS-enabled server (checking all "+THOVID_LIVE_SERVERS.length+" servers)…";
+obsStatus.textContent=direct?"Requesting a private OBS key from Server 9…":"Finding an OBS-enabled server (checking all "+THOVID_LIVE_SERVERS.length+" servers)…";
 thovidUpdateControls();
 try{
 const token=await currentUser.getIdToken();
 if(obsInput!==state)return;
-const {ws,key,host,config}=await obsFindConnection(state,token);
+const server9="https://thovidserver9.onrender.com";
+const {ws,key,host,config}=direct?
+{...await obsOpenSocket(server9,token,state),host:server9,config:{iceServers:THOVID_ICE_SERVERS}}:
+await obsFindConnection(state,token);
 if(obsInput!==state){ws.close();return;}
 if(config.iceServers?.length)thovidIceServers=config.iceServers;
 state.ws=ws;
@@ -13535,9 +13543,9 @@ state.ping=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"ping"}');},25
 thovid$("obs-server").value=host+"/live/whip";
 thovid$("obs-token").value=key;
 thovid$("obs-settings").hidden=false;
-obsStatus.textContent="Waiting for OBS. Start within 15 minutes.";
+obsStatus.textContent="Connected to "+new URL(host).hostname+". Paste the private key in OBS under Bearer Token within 15 minutes.";
 }catch(error){
-obsLost(state,error.message+" You can use OBS Virtual Camera below while WHIP is unavailable.");
+obsLost(state,(direct?"Server 9 — ":"")+error.message+(direct?" Try Connect OBS to search all servers.":" Try Get OBS key from Server 9."));
 }
 };
 window.addEventListener("pagehide",()=>{if(obsInput&&!thovidRecorder)thovidStopMedia();});
