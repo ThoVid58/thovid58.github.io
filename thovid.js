@@ -12896,6 +12896,7 @@ function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
 obsButton.disabled=busy||obsVirtualBusy;
 thovid$("obs-reset-key").disabled=busy||obsVirtualBusy;
 thovid$("obs-low-cpu").disabled=busy||!!obsInput;
+thovid$("obs-four").disabled=busy||obsVirtualBusy||!!obsInput;
 thovid$("obs-nine").disabled=busy||obsVirtualBusy||!!obsInput;
 thovid$("obs-virtual").disabled=busy||obsVirtualBusy||!!obsInput;
 thovid$("live-start-recording").disabled=!thovidLiveStream||busy||obsVirtualBusy||!!obsInput&&!obsInput.ready;
@@ -13356,6 +13357,7 @@ const obsPanel=document.createElement("fieldset");
 obsPanel.style.cssText="margin:12px 0;padding:10px;border:1px solid #999;min-width:0";
 obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
 <button type="button" id="obs-connect">Connect OBS</button>
+<button type="button" id="obs-four">Get OBS key from Server 4</button>
 <button type="button" id="obs-nine">Get OBS key from Server 9</button>
 <button type="button" id="obs-reset-key">Reconnect Server 9</button>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="obs-low-cpu" checked> Low CPU mode (recommended)</label>
@@ -13404,6 +13406,38 @@ thovid$("obs-settings").hidden=true;
 obsButton.textContent="Connect OBS";
 obsStatus.textContent=message;
 }
+function obsWaitAgain(state,message){
+if(state!==obsInput)return;
+if(thovidRecorder||thovidLiveBusy){obsLost(state,message);return;}
+clearTimeout(state.grace);clearTimeout(state.timeout);
+const pc=state.pc;
+state.pc=null;state.ready=false;state.retrying=false;
+if(pc){pc.onconnectionstatechange=null;pc.ontrack=null;pc.close();}
+state.stream?.getTracks().forEach(t=>{t.onended=null;t.onunmute=null;t.stop();});
+state.stream=null;
+thovidScreenSource=null;thovidLiveStream=null;
+const preview=thovid$("live-preview");
+preview.pause();preview.srcObject=null;preview.style.display="none";
+thovid$("live-offline-placeholder").style.display="grid";
+thovidReleaseBridge();
+thovid$("obs-token").value=state.key;
+thovid$("obs-settings").hidden=false;
+obsStatus.textContent=message+" Your key is still valid. Click Start Streaming again in OBS.";
+thovidUpdateControls();
+}
+async function obsRetry(state,message){
+if(state!==obsInput||state.retrying)return;
+if(state.version<3||thovidRecorder||thovidLiveBusy){obsLost(state,message);return;}
+state.retrying=true;
+obsStatus.textContent=message+" Waiting for OBS to reconnect…";
+try{
+if(state.http){
+const res=await fetch(state.http.url+"/retry",{method:"POST",headers:{Authorization:"Bearer "+state.http.controlKey},signal:obsTimeout(state.abort.signal,10000)});
+if(!res.ok)throw Error("HTTP "+res.status);
+}else if(state.ws?.readyState===1)state.ws.send('{"type":"retry"}');
+else throw Error("Control connection disconnected");
+}catch(error){obsLost(state,message+" "+error.message);}
+}
 function obsLost(state,message){
 if(state!==obsInput)return;
 if(thovidRecorder){thovidEndStream();obsStatus.textContent=message;return;}
@@ -13412,13 +13446,13 @@ obsStatus.textContent=message;
 }
 async function obsOffer(state,sdp){
 const pc=state.pc=new RTCPeerConnection({iceServers:thovidIceServers,bundlePolicy:"max-bundle"});
-const stream=new MediaStream();
+const stream=state.stream=new MediaStream();
 obsStatus.textContent="Connecting OBS video…";
 clearTimeout(state.timeout);
-state.timeout=setTimeout(()=>obsLost(state,"No OBS video arrived. Check OBS output and the network, then generate a new key."),45000);
+state.timeout=setTimeout(()=>obsRetry(state,"No OBS video arrived. Check OBS output and network."),45000);
 function ready(){
 const video=stream.getVideoTracks()[0];
-if(state!==obsInput||state.ready||pc.connectionState!=="connected"||!video||video.muted)return;
+if(state!==obsInput||state.pc!==pc||state.ready||pc.connectionState!=="connected"||!video||video.muted)return;
 state.ready=true;
 clearTimeout(state.timeout);
 thovid$("obs-settings").hidden=true;
@@ -13432,12 +13466,13 @@ thovidStatus(obsPreviewPaused()?"OBS connected with preview paused. Click Go Liv
 pc.ontrack=({track})=>{
 stream.addTrack(track);
 track.onunmute=ready;
-if(track.kind==="video")track.onended=()=>obsLost(state,"OBS video ended.");
+if(track.kind==="video")track.onended=()=>{if(state.pc===pc)void obsRetry(state,"OBS video ended.");};
 };
 pc.onconnectionstatechange=()=>{
+if(state!==obsInput||state.pc!==pc)return;
 clearTimeout(state.grace);
-if(pc.connectionState==="failed")obsLost(state,"OBS connection failed. Reconnect to try again.");
-if(pc.connectionState==="disconnected")state.grace=setTimeout(()=>obsLost(state,"OBS disconnected."),10000);
+if(pc.connectionState==="failed")void obsRetry(state,"OBS media connection failed. Check network or TURN.");
+if(pc.connectionState==="disconnected")state.grace=setTimeout(()=>obsRetry(state,"OBS disconnected."),10000);
 ready();
 };
 await pc.setRemoteDescription({type:"offer",sdp});
@@ -13445,11 +13480,11 @@ for(const transceiver of pc.getTransceivers())transceiver.direction="recvonly";
 await pc.setLocalDescription(await pc.createAnswer());
 if(pc.iceGatheringState!=="complete")await new Promise(resolve=>{
 const finish=()=>{clearTimeout(timer);pc.onicegatheringstatechange=null;resolve();};
-const timer=setTimeout(finish,10000);
+const timer=setTimeout(finish,state.version>=3?9000:5000);
 pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==="complete")finish();};
 if(pc.iceGatheringState==="complete")finish();
 });
-if(state!==obsInput)return;
+if(state!==obsInput||state.pc!==pc)return;
 const answer=pc.localDescription.sdp;
 if(!/^a=candidate:/m.test(answer))throw new Error("No usable WebRTC candidates were gathered. Check your network and TURN configuration.");
 if(!/^m=video [1-9]/m.test(answer)&&!/^m=video 0[^\r\n]*\r?\n(?:(?!m=)[^\r\n]*\r?\n)*a=bundle-only/m.test(answer))throw new Error("Browser did not accept OBS video. Use H.264 in OBS.");
@@ -13486,7 +13521,7 @@ if(msg.type==="error")return fail(msg.message||"OBS authorization failed");
 if(msg.type!=="ready"||typeof msg.key!=="string"||!/^[a-f0-9]{64}$/i.test(msg.key))return fail("Invalid OBS authorization response");
 if(done)return;
 done=true;cleanup();
-resolve({ws,key:msg.key,iceServers:msg.iceServers});
+resolve({ws,key:msg.key,iceServers:msg.iceServers,version:msg.obsVersion||1,expiresAt:msg.expiresAt});
 };
 });
 }
@@ -13517,7 +13552,7 @@ if(!/^[a-f0-9]{64}$/.test(msg.key||"")||!/^[a-f0-9]{32}$/.test(msg.controlId||""
 const http={url:server+"/live/obs/session/"+msg.controlId,controlKey:msg.controlKey};
 if(state.abort.signal.aborted){void obsCloseHttp(http);throw new Error("Cancelled");}
 state.http=http;
-return {http,key:msg.key,iceServers:msg.iceServers};
+return {http,key:msg.key,iceServers:msg.iceServers,version:msg.obsVersion||1,expiresAt:msg.expiresAt};
 }
 }
 return obsOpenSocket(server,token,state);
@@ -13548,9 +13583,9 @@ async function obsHandleEvent(state,msg){
 if(state!==obsInput)return;
 if(msg.type==="offer"){
 try{await obsOffer(state,msg.sdp);}catch(error){
-if(state===obsInput){try{await obsSendAnswer(state,{type:"reject"});}catch{}obsLost(state,"OBS video connection failed: "+error.message);}
+if(state===obsInput){if(state.version>=3){await obsRetry(state,"OBS video negotiation failed: "+error.message);}else obsLost(state,"OBS video negotiation failed: "+error.message+" Generate a new key.");}
 }
-}else if(msg.type==="ice")await obsRemoteIce(state,msg.fragment);
+}else if(msg.type==="attempt-ended"){obsWaitAgain(state,msg.message||"OBS stopped.");}else if(msg.type==="ice")await obsRemoteIce(state,msg.fragment);
 else if(msg.type==="ended"||msg.type==="error"){if(msg.type==="ended")state.http=null;obsLost(state,msg.message||"OBS stopped.");}
 }
 async function obsPoll(state){
@@ -13623,6 +13658,7 @@ console.table(rows.map(r=>({server:"Server "+r.number,url:r.server,status:r.stat
 }
 obsButton.onclick=()=>obsConnect(false);
 thovid$("obs-nine").onclick=()=>obsConnect(true);
+thovid$("obs-four").onclick=()=>obsConnect(true,false,"https://thovidserver4.onrender.com",4);
 const obsTabs=typeof BroadcastChannel==="function"?new BroadcastChannel("thovid-obs-session"):null;
 if(obsTabs)obsTabs.onmessage=({data})=>{
 if(data?.type==="release"&&obsInput?.uid===data.uid&&obsInput.host===data.host&&!obsInput.pc&&!thovidRecorder&&!thovidLiveBusy)
@@ -13633,7 +13669,7 @@ if(!confirm("Reconnect to Server 9? This replaces your current preview and reque
 if(obsInput)thovidStopMedia();
 void obsConnect(true,true);
 };
-async function obsConnect(direct,replaceActive=false){
+async function obsConnect(direct,replaceActive=false,directHost="https://thovidserver9.onrender.com",directNumber=9){
 if(thovidRecorder||thovidLiveBusy)return;
 if(obsInput){thovidStopMedia();return;}
 if(!currentUser||!currentChannelId)return showMessage("Sign in and select your channel first.");
@@ -13641,26 +13677,27 @@ if(thovidScreenSource||thovidCameraSource||thovidMicSource)thovidStopMedia();
 thovidPrepareAudioContext();
 const state=obsInput={channel:currentChannelId,uid:currentUser.uid,abort:new AbortController(),direct,replaceActive,lowCpu:thovid$("obs-low-cpu").checked};
 obsButton.textContent="Disconnect OBS";
-obsStatus.textContent=direct?"Requesting a private OBS key from Server 9…":"Finding an OBS-enabled server (checking all "+THOVID_LIVE_SERVERS.length+" servers)…";
+obsStatus.textContent=direct?"Requesting a private OBS key from Server "+directNumber+"…":"Finding an OBS-enabled server (checking all "+THOVID_LIVE_SERVERS.length+" servers)…";
 thovidUpdateControls();
 try{
 const token=await currentUser.getIdToken(true);
 if(obsInput!==state)return;
 if(currentUser?.uid!==state.uid||currentChannelId!==state.channel)throw new Error("Channel changed. Reconnect OBS.");
-const server9="https://thovidserver9.onrender.com";
+const server9=directHost;
 let directConfig={};
 if(direct){
 try{
 const res=await fetch(server9+"/live/config",{signal:obsTimeout(state.abort.signal,25000),cache:"no-store"});
 if(res.ok)directConfig=await res.json();
-}catch{}
+else throw new Error("Server "+directNumber+" returned HTTP "+res.status);
+}catch(error){if(directNumber===4)throw new Error("Server 4 is unavailable: "+error.message);}
 if(obsInput!==state)return;
 }
-const {ws,http,key,host,config,iceServers}=direct?
+const {ws,http,key,host,config,iceServers,version,expiresAt}=direct?
 {...await obsOpenConnection(server9,token,state,directConfig),host:server9,config:directConfig}:
 await obsFindConnection(state,token);
 if(obsInput!==state){ws?.close();if(http)void obsCloseHttp(http);return;}
-state.host=host;
+state.host=host;state.key=key;state.version=version||1;state.expiresAt=expiresAt;
 thovidIceServers=iceServers?.length?iceServers:config.iceServers?.length?config.iceServers:THOVID_ICE_SERVERS;
 if(ws){
 state.ws=ws;
@@ -13672,14 +13709,14 @@ obsLost(state,e.reason||"OBS server disconnected. Generate a new key.");
 };
 ws.onerror=()=>{if(!state.ready)obsLost(state,"OBS server connection failed. Try again.");};
 ws.onmessage=e=>{let msg;try{msg=JSON.parse(e.data);}catch{return obsLost(state,"Invalid OBS server response.");}void obsHandleEvent(state,msg);};
-state.ping=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"ping"}');},25000);
+state.ping=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"ping"}');},10000);
 }else if(http){state.http=http;void obsPoll(state);}
 thovid$("obs-server").value=host+"/live/whip";
 thovid$("obs-token").value=key;
 thovid$("obs-settings").hidden=false;
-obsStatus.textContent="Connected to "+new URL(host).hostname+". Paste the private key in OBS under Bearer Token within 15 minutes.";
+obsStatus.textContent="Connected to "+new URL(host).hostname+". Paste the private key in OBS under Bearer Token. "+(state.version>=3?"Key valid for up to 24 hours while this tab stays connected.":"Legacy server key valid for up to 15 minutes if the connection stays open.");
 }catch(error){
-obsLost(state,(direct?"Server 9 — ":"")+error.message+(direct?" Try Connect OBS to search all servers.":" Try Get OBS key from Server 9."));
+obsLost(state,(direct?"Server "+directNumber+" — ":"")+error.message+(direct?" Try Connect OBS to search all servers.":" Try Get OBS key from Server 9."));
 }
 };
 window.addEventListener("pagehide",()=>{if(obsInput&&!thovidRecorder)thovidStopMedia();});
