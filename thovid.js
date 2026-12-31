@@ -12892,27 +12892,32 @@ function thovidStopKeepAlive(){clearInterval(thovidKeepAliveTimer);thovidKeepAli
 // Detach first so the socket's own close handler knows this close was intentional and does not reconnect.
 function thovidCloseSocket(){thovidStopKeepAlive();clearTimeout(thovidViewerRetryTimer);if(thovidLiveSocket){const socket=thovidLiveSocket;thovidLiveSocket=null;try{socket.close()}catch{}}}
 function thovidStopChat(){thovidChatUnsub?.();thovidChatUnsub=null;thovid$("live-chat-panel").style.display="none";thovid$("live-chat-toolbar").style.display="none";thovid$("live-theatre-layout").classList.remove("chat-overlay-mode");thovid$("live-chat-preview-placeholder").style.display=thovidIsViewer?"none":"block";}
-function thovidUpdateControls(){const busy=!!thovidRecorder||thovidLiveBusy;
-obsButton.disabled=busy||obsVirtualBusy;
-thovid$("obs-reset-key").disabled=busy||obsVirtualBusy;
+function thovidLiveMobile(){return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+function thovidLiveCapabilities(){
+const media=navigator.mediaDevices;
+return {camera:!!media?.getUserMedia,screen:!!media?.getDisplayMedia,rtc:typeof RTCPeerConnection==="function",record:typeof MediaRecorder==="function"};
+}
+function thovidUpdateControls(){const caps=thovidLiveCapabilities(),busy=!!thovidRecorder||thovidLiveBusy;
+obsButton.disabled=busy||obsVirtualBusy||!caps.rtc||!caps.record;
+thovid$("obs-reset-key").disabled=busy||obsVirtualBusy||!caps.rtc||!caps.record;
 thovid$("obs-low-cpu").disabled=busy||!!obsInput;
-thovid$("obs-four").disabled=busy||obsVirtualBusy||!!obsInput;
-thovid$("obs-nine").disabled=busy||obsVirtualBusy||!!obsInput;
-thovid$("obs-virtual").disabled=busy||obsVirtualBusy||!!obsInput;
-thovid$("live-start-recording").disabled=!thovidLiveStream||busy||obsVirtualBusy||!!obsInput&&!obsInput.ready;
+thovid$("obs-four").disabled=busy||obsVirtualBusy||!!obsInput||!caps.rtc||!caps.record;
+thovid$("obs-nine").disabled=busy||obsVirtualBusy||!!obsInput||!caps.rtc||!caps.record;
+thovid$("obs-virtual").disabled=busy||obsVirtualBusy||!!obsInput||!caps.camera||thovidLiveMobile();
+thovid$("live-start-recording").disabled=!caps.record||!caps.rtc||!thovidLiveStream||busy||obsVirtualBusy||!!obsInput&&!obsInput.ready;
 const desktopTrack=thovidScreenSource?.getAudioTracks()[0],micTrack=thovidMicSource?.getAudioTracks()[0];
 thovid$("live-desktop-audio-toggle").disabled=!desktopTrack;
 thovid$("live-desktop-audio-toggle").textContent=desktopTrack?.enabled===false?"Unmute desktop audio":"Mute desktop audio";
 thovid$("live-desktop-volume").disabled=!desktopTrack;thovid$("live-mic-volume").disabled=!micTrack;
 thovid$("live-desktop-volume-label").textContent=thovid$("live-desktop-volume").value+"%";thovid$("live-mic-volume-label").textContent=thovid$("live-mic-volume").value+"%";
-thovid$("live-camera-start").disabled=!!thovidCameraSource||!!obsInput||obsVirtualBusy;
+thovid$("live-camera-start").disabled=!caps.camera||!!thovidCameraSource||!!obsInput||obsVirtualBusy;
 thovid$("live-camera-off").disabled=!thovidCameraSource;
 const sourceLocked=!!obsInput||obsVirtualBusy||thovidLiveBusy||!!thovidRecorder&&!thovidRecordBridge;
 thovid$("live-camera-flip").disabled=!thovidCameraSource||sourceLocked;
-thovid$("live-screen-start").disabled=sourceLocked;
-thovid$("live-screen-start").title=sourceLocked?"Keep the current source during direct recording.":"Choose Entire Screen to follow window switches. Everything on that display will be visible.";
-thovid$("live-screen-start").textContent=thovidScreenSource?"Switch screen / audio":"Share screen + desktop audio";
-thovid$("live-microphone-start").disabled=!!thovidMicSource||!!obsInput;
+thovid$("live-screen-start").disabled=sourceLocked||!caps.screen;
+thovid$("live-screen-start").title=!caps.screen?"Screen sharing is not supported by this browser. Use your camera or OBS from a desktop.":sourceLocked?"Keep the current source during direct recording.":"Choose Entire Screen to follow window switches. Everything on that display will be visible.";
+thovid$("live-screen-start").textContent=!caps.screen?"Screen sharing unavailable on this browser":thovidScreenSource?"Switch screen / audio":"Share screen + desktop audio";
+thovid$("live-microphone-start").disabled=!caps.camera||!!thovidMicSource||!!obsInput;
 thovid$("live-microphone-off").disabled=!thovidMicSource;
 thovid$("live-camera-off").textContent=thovidCameraSource?.getVideoTracks().every(t=>!t.enabled)?"Turn camera on":"Turn camera off";
 thovid$("live-microphone-off").textContent=thovidMicSource?.getAudioTracks().every(t=>!t.enabled)?"Unmute microphone":"Mute microphone";}
@@ -13191,7 +13196,7 @@ else if(m.type==="signal"){const pc=thovidPublisherPeers.get(m.from);if(!pc)retu
 else if(m.type==="stream-ended")thovidStatus("Live server ended stream.");
 }
 // Per-viewer bitrate cap (see THOVID_LIVE_PEER_BUDGET).
-function thovidObsLowCpu(){return (thovidLiveMode==="obs"||thovidLiveMode==="obs-camera")&&(obsInput?.lowCpu??thovid$("obs-low-cpu")?.checked??true);}
+function thovidObsLowCpu(){return thovidLiveMobile()||(thovidLiveMode==="obs"||thovidLiveMode==="obs-camera")&&(obsInput?.lowCpu??thovid$("obs-low-cpu")?.checked??true);}
 function thovidPerPeerBitrate(){const n=Math.max(1,thovidPublisherPeers.size);return Math.max(500000,Math.min(2500000,Math.floor(THOVID_LIVE_PEER_BUDGET/n)));}
 async function thovidApplyPeerBitrate(pc){
 try{
@@ -13311,11 +13316,12 @@ ready=true;clearTimeout(timeout);thovidLiveServer=server;thovidLiveSocket=socket
 thovidStartChat(streamId);thovid$("live-viewer-status").textContent="Connected. Waiting for the live picture...";
 thovidSend({type:"request-offer"});resolve();
 }else if(m.type==="signal"&&m.data?.type==="offer"){
-try{thovidViewerPeer?.close();thovidViewerPeer=new RTCPeerConnection({iceServers:thovidIceServers});thovidCurrentViewerId=m.from;const pc=thovidViewerPeer;pc.ontrack=e=>{const player=thovid$("live-viewer-video");player.autoplay=true;player.playsInline=true;player.muted=false;if(pc!==thovidViewerPeer)return;
+try{thovidViewerPeer?.close();thovidViewerPeer=new RTCPeerConnection({iceServers:thovidIceServers});thovidCurrentViewerId=m.from;const pc=thovidViewerPeer;pc.ontrack=e=>{const player=thovid$("live-viewer-video");if(pc!==thovidViewerPeer)return;player.autoplay=true;player.playsInline=true;if(!player.srcObject)player.muted=false;
+player.controls=true;player.setAttribute("webkit-playsinline","");
 const incoming=e.streams?.[0]||player.srcObject||new MediaStream();
 if(!incoming.getTracks().includes(e.track))incoming.addTrack(e.track);
 if(player.srcObject!==incoming)player.srcObject=incoming;
-thovidViewerRetries=0;player.play().then(()=>{thovid$("live-viewer-status").textContent="Watching live";}).catch(()=>{thovid$("live-viewer-status").textContent="Connected. Press play to start the video.";});};
+thovidViewerRetries=0;player.play().then(()=>{if(pc===thovidViewerPeer)thovid$("live-viewer-status").textContent="Watching live";}).catch(async()=>{if(pc!==thovidViewerPeer)return;player.muted=true;try{await player.play();if(pc===thovidViewerPeer)thovid$("live-viewer-status").textContent="Watching live — tap the speaker to enable sound.";}catch{if(pc===thovidViewerPeer)thovid$("live-viewer-status").textContent="Connected. Press play to start the video.";}});};
 pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed")thovid$("live-viewer-status").textContent="Peer connection failed. A TURN server may be needed on this network.";};
 thovidAttachIce(pc,m.from);await pc.setRemoteDescription({type:"offer",sdp:m.data.sdp});for(const ice of thovidPendingIce.splice(0))await pc.addIceCandidate(ice).catch(()=>{});const answer=await pc.createAnswer();await pc.setLocalDescription(answer);thovidSend({type:"signal",to:m.from,data:{type:"answer",sdp:answer.sdp}});
 }catch(e){thovid$("live-viewer-status").textContent="Playback connection error: "+e.message;}
@@ -13353,6 +13359,12 @@ const img=new Image();const url=URL.createObjectURL(file);try{await new Promise(
 thovid$("live-thumbnail-file").addEventListener("change",e=>thovidLoadThumbnail(e.target.files?.[0]));
 // OBS supplies the screen and desktop audio tracks to the existing live mixer.
 let obsInput=null;
+const liveDeviceHelp=document.createElement("p");
+liveDeviceHelp.id="live-device-support";
+liveDeviceHelp.style.cssText="margin:8px 0;font-size:13px";
+const liveCaps=thovidLiveCapabilities();
+liveDeviceHelp.textContent=(thovidLiveMobile()?"Phone/tablet: ":"Device support: ")+(liveCaps.rtc?"Live viewing supported. ":"WebRTC unavailable. ")+(liveCaps.rtc&&liveCaps.camera&&liveCaps.record?"Camera and microphone streaming supported with permission. ":"Camera streaming unavailable in this browser. ")+(liveCaps.screen?"Screen sharing supported. ":"Screen sharing unavailable. ")+(thovidLiveMobile()?"OBS Studio runs on a computer. Keep this page open and the screen awake while broadcasting.":"");
+thovid$("live-screen-start").parentElement.before(liveDeviceHelp);
 const obsPanel=document.createElement("fieldset");
 obsPanel.style.cssText="margin:12px 0;padding:10px;border:1px solid #999;min-width:0";
 obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
@@ -13372,7 +13384,7 @@ obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
 <button type="button" data-copy="obs-token">Copy private key</button>
 <p>Click Apply, then Start Streaming in OBS. Check your preview here before clicking Go Live. Keep this tab open. Use End stream here before stopping OBS.</p>
 </div>
-<details><summary>Use OBS Virtual Camera instead</summary><p>Click Start Virtual Camera in OBS, then connect below. Allow camera access so ThoVid can find OBS. Video only. Use Enable microphone for audio.</p><button type="button" id="obs-virtual">Use OBS Virtual Camera</button></details>`;
+<details${thovidLiveMobile()?' hidden':''}><summary>Use OBS Virtual Camera instead</summary><p>Click Start Virtual Camera in OBS, then connect below. Allow camera access so ThoVid can find OBS. Video only. Use Enable microphone for audio.</p><button type="button" id="obs-virtual">Use OBS Virtual Camera</button></details>`;
 thovid$("live-screen-start").parentElement.before(obsPanel);
 const obsButton=thovid$("obs-connect"),obsStatus=thovid$("obs-status");
 for(const btn of obsPanel.querySelectorAll("[data-copy]")){
@@ -13386,6 +13398,7 @@ setTimeout(()=>btn.textContent=label,1800);
 function obsPreviewPaused(){return thovidLiveMode==="obs"&&!!obsInput?.ready&&thovid$("obs-hide").checked;}
 function obsUpdatePreview(){
 const preview=thovid$("live-preview");
+preview.muted=true;preview.playsInline=true;preview.setAttribute("webkit-playsinline","");
 if(obsPreviewPaused()){preview.pause();preview.srcObject=null;preview.style.display="none";return;}
 if(preview.srcObject!==thovidLiveStream)preview.srcObject=thovidLiveStream;
 preview.style.display="block";preview.play().catch(()=>{});
@@ -13412,7 +13425,7 @@ if(thovidRecorder||thovidLiveBusy){obsLost(state,message);return;}
 clearTimeout(state.grace);clearTimeout(state.timeout);
 const pc=state.pc;
 state.pc=null;state.ready=false;state.retrying=false;
-if(pc){pc.onconnectionstatechange=null;pc.ontrack=null;pc.close();}
+if(pc){pc.onconnectionstatechange=null;pc.oniceconnectionstatechange=null;pc.ontrack=null;pc.close();}
 state.stream?.getTracks().forEach(t=>{t.onended=null;t.onunmute=null;t.stop();});
 state.stream=null;
 thovidScreenSource=null;thovidLiveStream=null;
@@ -13422,13 +13435,14 @@ thovid$("live-offline-placeholder").style.display="grid";
 thovidReleaseBridge();
 thovid$("obs-token").value=state.key;
 thovid$("obs-settings").hidden=false;
-obsStatus.textContent=message+" Your key is still valid. Click Start Streaming again in OBS.";
+const reason=state.retryReason;state.retryReason=null;
+obsStatus.textContent=(reason&&reason!==message?reason+" "+message:message)+" Your key is still valid. Click Start Streaming again in OBS.";
 thovidUpdateControls();
 }
 async function obsRetry(state,message){
 if(state!==obsInput||state.retrying)return;
 if(state.version<3||thovidRecorder||thovidLiveBusy){obsLost(state,message);return;}
-state.retrying=true;
+state.retrying=true;state.retryReason=message;
 obsStatus.textContent=message+" Waiting for OBS to reconnect…";
 try{
 if(state.http){
@@ -13444,6 +13458,7 @@ if(thovidRecorder){thovidEndStream();obsStatus.textContent=message;return;}
 thovidStopMedia();
 obsStatus.textContent=message;
 }
+function obsPeerConnected(pc){return pc?.connectionState?pc.connectionState==="connected":["connected","completed"].includes(pc?.iceConnectionState);}
 async function obsOffer(state,sdp){
 const pc=state.pc=new RTCPeerConnection({iceServers:thovidIceServers,bundlePolicy:"max-bundle"});
 const stream=state.stream=new MediaStream();
@@ -13452,7 +13467,7 @@ clearTimeout(state.timeout);
 state.timeout=setTimeout(()=>obsRetry(state,"No OBS video arrived. Check OBS output and network."),45000);
 function ready(){
 const video=stream.getVideoTracks()[0];
-if(state!==obsInput||state.pc!==pc||state.ready||pc.connectionState!=="connected"||!video||video.muted)return;
+if(state!==obsInput||state.pc!==pc||state.ready||!obsPeerConnected(pc)||!video||video.muted)return;
 state.ready=true;
 clearTimeout(state.timeout);
 thovid$("obs-settings").hidden=true;
@@ -13471,10 +13486,11 @@ if(track.kind==="video")track.onended=()=>{if(state.pc===pc)void obsRetry(state,
 pc.onconnectionstatechange=()=>{
 if(state!==obsInput||state.pc!==pc)return;
 clearTimeout(state.grace);
-if(pc.connectionState==="failed")void obsRetry(state,"OBS media connection failed. Check network or TURN.");
-if(pc.connectionState==="disconnected")state.grace=setTimeout(()=>obsRetry(state,"OBS disconnected."),10000);
+if(pc.connectionState==="failed"||pc.iceConnectionState==="failed")void obsRetry(state,"OBS media connection failed. Check network or TURN.");
+if(pc.connectionState==="disconnected"||pc.iceConnectionState==="disconnected")state.grace=setTimeout(()=>obsRetry(state,"OBS disconnected."),10000);
 ready();
 };
+pc.oniceconnectionstatechange=pc.onconnectionstatechange;
 await pc.setRemoteDescription({type:"offer",sdp});
 for(const transceiver of pc.getTransceivers())transceiver.direction="recvonly";
 await pc.setLocalDescription(await pc.createAnswer());
@@ -13781,7 +13797,7 @@ if(!recordingAudioTracks.length)console.warn("ThoVid recording: no mixed audio t
 const thovidRecordingStream=new MediaStream([thovidRecordingVideo(recordingVideoTracks[0]),...recordingAudioTracks]);
 // Prefer WebM with Opus so microphone and desktop audio are encoded with the video.
 const lowCpu=thovidObsLowCpu();
-const mime=(lowCpu?["video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]:["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]).find(t=>MediaRecorder.isTypeSupported(t));
+const mime=(thovidLiveMobile()?["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm"]:lowCpu?["video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]:["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]).find(t=>MediaRecorder.isTypeSupported?.(t));
 thovidRecordedChunks=[];thovidChunkUploadQueue=Promise.resolve();thovidChunkIndex=0;thovidChunkUploaded=0;thovidChunkUploadError=null;thovidPendingLiveChunks.clear();thovidRecordingServer=thovidLiveServer;
 const recorderOptions={videoBitsPerSecond:lowCpu?1300000:2000000,audioBitsPerSecond:lowCpu?96000:160000};if(mime)recorderOptions.mimeType=mime;
 thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
