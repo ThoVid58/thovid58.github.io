@@ -12788,6 +12788,7 @@ console.warn("ThoVid: no live server returned ICE configuration; using public ST
 return false;
 }
 
+let thovidBroadcastActive=false,thovidEnding=false,thovidReplayEnabled=true;
 let thovidLiveStream=null,thovidRecorder=null,thovidRecordedChunks=[],thovidLiveStartedAt=0;
 let thovidChunkUploadQueue=Promise.resolve(),thovidChunkIndex=0,thovidChunkUploaded=0,thovidChunkUploadError=null,thovidRecordingServer="",thovidPendingLiveChunks=new Map();
 let thovidLiveId=null,thovidLiveSocket=null,thovidLiveBusy=false,thovidLiveMode="";
@@ -12897,14 +12898,17 @@ function thovidLiveCapabilities(){
 const media=navigator.mediaDevices;
 return {camera:!!media?.getUserMedia,screen:!!media?.getDisplayMedia,rtc:typeof RTCPeerConnection==="function",record:typeof MediaRecorder==="function"};
 }
-function thovidUpdateControls(){const caps=thovidLiveCapabilities(),busy=!!thovidRecorder||thovidLiveBusy;
-obsButton.disabled=busy||obsVirtualBusy||!caps.rtc||!caps.record;
-thovid$("obs-reset-key").disabled=busy||obsVirtualBusy||!caps.rtc||!caps.record;
+function thovidShouldRecord(){return !["obs","obs-camera"].includes(thovidLiveMode)||!!thovid$("obs-save-replay")?.checked;}
+function thovidUpdateControls(){const caps=thovidLiveCapabilities(),busy=thovidBroadcastActive||thovidLiveBusy||thovidEnding;
+const replay=thovid$("obs-save-replay");if(replay)replay.disabled=busy;
+obsButton.disabled=busy||obsVirtualBusy||!caps.rtc;
+thovid$("obs-reset-key").disabled=busy||obsVirtualBusy||!caps.rtc;
 thovid$("obs-low-cpu").disabled=busy||!!obsInput;
 thovid$("obs-four").disabled=busy||obsVirtualBusy||!!obsInput||!caps.rtc||!caps.record;
 thovid$("obs-nine").disabled=busy||obsVirtualBusy||!!obsInput||!caps.rtc||!caps.record;
 thovid$("obs-virtual").disabled=busy||obsVirtualBusy||!!obsInput||!caps.camera||thovidLiveMobile();
-thovid$("live-start-recording").disabled=!caps.record||!caps.rtc||!thovidLiveStream||busy||obsVirtualBusy||!!obsInput&&!obsInput.ready;
+thovid$("live-start-recording").textContent=thovidShouldRecord()?"Go Live":"Go Live (no replay)";
+thovid$("live-start-recording").disabled=(!caps.record&&thovidShouldRecord())||!caps.rtc||!thovidLiveStream||busy||obsVirtualBusy||!!obsInput&&!obsInput.ready;
 const desktopTrack=thovidScreenSource?.getAudioTracks()[0],micTrack=thovidMicSource?.getAudioTracks()[0];
 thovid$("live-desktop-audio-toggle").disabled=!desktopTrack;
 thovid$("live-desktop-audio-toggle").textContent=desktopTrack?.enabled===false?"Unmute desktop audio":"Mute desktop audio";
@@ -12912,7 +12916,7 @@ thovid$("live-desktop-volume").disabled=!desktopTrack;thovid$("live-mic-volume")
 thovid$("live-desktop-volume-label").textContent=thovid$("live-desktop-volume").value+"%";thovid$("live-mic-volume-label").textContent=thovid$("live-mic-volume").value+"%";
 thovid$("live-camera-start").disabled=!caps.camera||!!thovidCameraSource||!!obsInput||obsVirtualBusy;
 thovid$("live-camera-off").disabled=!thovidCameraSource;
-const sourceLocked=!!obsInput||obsVirtualBusy||thovidLiveBusy||!!thovidRecorder&&!thovidRecordBridge;
+const sourceLocked=!!obsInput||obsVirtualBusy||thovidLiveBusy||thovidBroadcastActive&&!thovidRecordBridge;
 thovid$("live-camera-flip").disabled=!thovidCameraSource||sourceLocked;
 thovid$("live-screen-start").disabled=sourceLocked||!caps.screen;
 thovid$("live-screen-start").title=!caps.screen?"Screen sharing is not supported by this browser. Use your camera or OBS from a desktop.":sourceLocked?"Keep the current source during direct recording.":"Choose Entire Screen to follow window switches. Everything on that display will be visible.";
@@ -13020,11 +13024,11 @@ thovidCaptureWatch?.abort();
 thovidCaptureWatch=new AbortController();
 const options={signal:thovidCaptureWatch.signal};
 track.addEventListener("mute",()=>{
-thovidStatus("Video capture paused by the browser. Restore the shared window or share the entire screen.",!!thovidRecorder);
+thovidStatus("Video capture paused by the browser. Restore the shared window or share the entire screen.",thovidBroadcastActive);
 },options);
 track.addEventListener("unmute",()=>{
 thovidResumeCapture();
-thovidStatus("Video capture resumed.",!!thovidRecorder);
+thovidStatus("Video capture resumed.",thovidBroadcastActive);
 },options);
 }
 function thovidRenderPreview(){
@@ -13033,7 +13037,7 @@ const primaryTrack=[screenTrack,camTrack].find(track=>track?.readyState==="live"
 const preview=thovid$("live-preview");
 if(!primaryTrack){
 thovidCaptureWatch?.abort();
-if(thovidRecorder){thovidEndStream();return;}
+if(thovidBroadcastActive){thovidEndStream();return;}
 thovidLiveStream=null;preview.srcObject=null;preview.style.display="none";
 thovid$("live-offline-placeholder").style.display="grid";thovidUpdateControls();return;
 }
@@ -13041,7 +13045,7 @@ const old=thovidLiveStream?.getVideoTracks()[0];
 const audio=thovidRebuildAudioMix();
 if(primaryTrack!==old){
 thovidWatchCapture(primaryTrack);
-if(thovidRecorder){
+if(thovidBroadcastActive){
 if(!thovidRecordBridge){thovidEndStream();return;}
 try{thovidFeedRecording(primaryTrack);}
 catch(error){console.error("Cannot switch recording source",error);thovidEndStream();return;}
@@ -13074,38 +13078,38 @@ try{
 thovidPrepareAudioContext();
 const stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:"monitor",frameRate:{ideal:25,max:30},width:{ideal:1920},height:{ideal:1080}},surfaceSwitching:"include",audio:true,systemAudio:"include",windowAudio:"system"});
 // A background AudioContext may stay suspended until the next interaction.
-if(obsInput||obsVirtualBusy||thovidLiveBusy||(thovidRecorder&&!thovidRecordBridge)){stream.getTracks().forEach(t=>t.stop());return;}
+if(obsInput||obsVirtualBusy||thovidLiveBusy||(thovidBroadcastActive&&!thovidRecordBridge)){stream.getTracks().forEach(t=>t.stop());return;}
 const screenTrack=stream.getVideoTracks()[0];
 if(!screenTrack){stream.getTracks().forEach(track=>track.stop());throw new Error("The browser did not provide a screen video track.");}
 const previousScreen=thovidScreenSource;thovidScreenSource=stream;
 const desktopAudio=stream.getAudioTracks().length>0;
 console.info("ThoVid screen capture:",{audioTracks:stream.getAudioTracks().length,videoTracks:stream.getVideoTracks().length,displaySurface:screenTrack.getSettings?.().displaySurface,audioContextState:thovidAudioContext?.state});
 screenTrack.addEventListener("ended",()=>{if(thovidScreenSource!==stream)return;thovidScreenSource=null;stream.getAudioTracks().forEach(t=>t.stop());thovidRenderPreview();},{once:true});
-stream.getAudioTracks().forEach(track=>track.addEventListener("ended",()=>{if(thovidScreenSource!==stream)return;thovidRenderPreview();thovidStatus("Desktop audio sharing ended. Screen video is still active.",!!thovidRecorder);}));
+stream.getAudioTracks().forEach(track=>track.addEventListener("ended",()=>{if(thovidScreenSource!==stream)return;thovidRenderPreview();thovidStatus("Desktop audio sharing ended. Screen video is still active.",thovidBroadcastActive);}));
 
 thovidLiveMode=thovidCameraSource?"screen-camera":"screen";thovidRenderPreview();
 previousScreen?.getTracks().forEach(t=>t.stop());
-if(screenTrack.getSettings?.().displaySurface==="window")thovidStatus("Sharing one window. Keep it open and unminimized. Choose Entire Screen to show other windows."+(desktopAudio?"":" Desktop audio unavailable."),!!thovidRecorder);
-else thovidStatus(desktopAudio?"Screen and desktop audio ready. Adjust desktop and microphone volumes separately.":"Screen ready, but the browser supplied no audio track. Choose Entire Screen and enable Share system audio, or choose a Chrome Tab and enable Share tab audio.",!!thovidRecorder);
+if(screenTrack.getSettings?.().displaySurface==="window")thovidStatus("Sharing one window. Keep it open and unminimized. Choose Entire Screen to show other windows."+(desktopAudio?"":" Desktop audio unavailable."),thovidBroadcastActive);
+else thovidStatus(desktopAudio?"Screen and desktop audio ready. Adjust desktop and microphone volumes separately.":"Screen ready, but the browser supplied no audio track. Choose Entire Screen and enable Share system audio, or choose a Chrome Tab and enable Share tab audio.",thovidBroadcastActive);
 }catch(e){if(e.name!=="NotAllowedError")showMessage("Screen capture unavailable: "+e.message);}
 }
 async function thovidEnableCamera(){if(!navigator.mediaDevices?.getUserMedia)return showMessage("Camera needs HTTPS and a supported browser.");
 try{thovidCameraSource=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:thovidCameraFacing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});thovidWatchCamera(thovidCameraSource);thovidLiveMode=thovidScreenSource?"screen-camera":"camera";thovidRenderPreview();thovidStatus("Camera ready. You can flip it or turn it off anytime.");}
 catch(e){if(e.name!=="NotAllowedError")showMessage("Camera unavailable: "+e.message);}}
 async function thovidFlipCamera(){if(!thovidCameraSource||!navigator.mediaDevices?.getUserMedia)return;const next=thovidCameraFacing==="user"?"environment":"user";
-try{const replacement=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:next},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});if(!thovidCameraSource||thovidLiveBusy||(thovidRecorder&&!thovidRecordBridge)){replacement.getTracks().forEach(t=>t.stop());return;}
+try{const replacement=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:next},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});if(!thovidCameraSource||thovidLiveBusy||(thovidBroadcastActive&&!thovidRecordBridge)){replacement.getTracks().forEach(t=>t.stop());return;}
 const previous=thovidCameraSource;
 replacement.getVideoTracks()[0].enabled=previous?.getVideoTracks()[0]?.enabled??true;
 thovidCameraSource=replacement;thovidCameraFacing=next;thovidWatchCamera(replacement);
-thovidRenderPreview();previous?.getTracks().forEach(t=>t.stop());thovidStatus(next==="environment"?"Rear camera selected.":"Front camera selected.",!!thovidRecorder);}
+thovidRenderPreview();previous?.getTracks().forEach(t=>t.stop());thovidStatus(next==="environment"?"Rear camera selected.":"Front camera selected.",thovidBroadcastActive);}
 catch(error){showMessage("Could not switch camera: "+(error.message||"Camera unavailable."));}}
 async function thovidEnableMic(){if(!navigator.mediaDevices?.getUserMedia)return showMessage("Microphone requires HTTPS.");
-try{thovidMicSource=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});thovidRenderPreview();thovidUpdateControls();thovidStatus(thovidRecorder?"Microphone enabled while live.":"Microphone enabled. You can mute it anytime.",!!thovidRecorder);}
+try{thovidMicSource=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});thovidRenderPreview();thovidUpdateControls();thovidStatus(thovidBroadcastActive?"Microphone enabled while live.":"Microphone enabled. You can mute it anytime.",thovidBroadcastActive);}
 catch(e){if(e.name!=="NotAllowedError")showMessage("Microphone unavailable: "+e.message);}}
 function thovidToggleCamera(){const t=thovidCameraSource?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
 function thovidToggleMic(){const t=thovidMicSource?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
 function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");thovidSetSimpleUrl(streamId?"/live="+encodeURIComponent(streamId):"/live/create",false,{thovidRoute:true,type:"live",id:streamId||null});if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
-if(thovidRecorder&&streamId)return showMessage("End your own stream before watching another.");
+if(thovidBroadcastActive&&streamId)return showMessage("End your own stream before watching another.");
 if(streamId&&obsInput)thovidStopMedia();
 thovidLiveMadeForKids=false;thovidIsViewer=!!streamId;showMainView("live-stream-view");
 thovid$("live-creator-settings").style.display=streamId?"none":"block";thovid$("live-creator-buttons").style.display=streamId?"none":"flex";thovid$("live-share-area").style.display="none";
@@ -13227,10 +13231,10 @@ function thovidRebalancePeers(){for(const pc of thovidPublisherPeers.values())vo
 async function thovidReconnectPublisher(server,streamId){
 if(thovidReconnecting)return;thovidReconnecting=true;
 try{
-for(let attempt=0;attempt<14&&thovidRecorder?.state==="recording"&&thovidLiveId===streamId;attempt++){
-thovidStatus("Live connection dropped. Reconnecting (try "+(attempt+1)+")... your recording keeps going.",true);
+for(let attempt=0;attempt<14&&thovidBroadcastActive&&!thovidEnding&&thovidLiveId===streamId;attempt++){
+thovidStatus("Live connection dropped. Reconnecting (try "+(attempt+1)+")…"+(thovidReplayEnabled?" Your recording keeps going.":""),true);
 await new Promise(resolve=>setTimeout(resolve,Math.min(10000,Math.round(1000*Math.pow(1.6,attempt)))));
-if(thovidRecorder?.state!=="recording"||thovidLiveId!==streamId)return;
+if(!thovidBroadcastActive||thovidEnding||thovidLiveId!==streamId)return;
 let socket=null;
 try{
 const token=await currentUser.getIdToken();
@@ -13245,23 +13249,23 @@ else await thovidHandlePublisherMessage(m);};
 socket.onerror=()=>{clearTimeout(timer);reject(new Error("Socket error"));};
 socket.onclose=()=>{clearTimeout(timer);reject(new Error("Socket closed"));};
 });
-socket.onclose=()=>{if(thovidLiveSocket===socket&&thovidRecorder?.state==="recording"){thovidLiveSocket=null;thovidReconnectPublisher(server,streamId);}};
+socket.onclose=()=>{if(thovidLiveSocket===socket&&thovidBroadcastActive&&!thovidEnding){thovidLiveSocket=null;thovidReconnectPublisher(server,streamId);}};
 thovidRebalancePeers();
-thovidStatus("Broadcasting live! Recording segments are being saved to Google Drive as you stream.",true);
+thovidStatus(thovidReplayEnabled?"Broadcasting live! Recording segments are being saved to Google Drive as you stream.":"Broadcasting live without replay recording (low CPU mode).",true);
 return;
 }catch(error){
 try{socket?.close()}catch{}
 console.warn("ThoVid live reconnect failed:",error.message);
-if(error.final){thovidStatus("The live server ended this stream. Press End stream to save your recording.");return;}
+if(error.final){thovidStatus("The live server ended this stream. Press End stream to finish.");return;}
 }
 }
-if(thovidRecorder?.state==="recording")thovidStatus("Could not reconnect to the live server. Press End stream to save your recording.");
+if(thovidBroadcastActive&&!thovidEnding)thovidStatus("Could not reconnect to the live server. Press End stream to finish.");
 }finally{thovidReconnecting=false;}
 }
 async function thovidConnectPublisher(){
 if(location.origin==="null")throw new Error("Open ThoVid from its HTTPS website, not by double-clicking the HTML file.");
 const token=await currentUser.getIdToken();let lastError=null;
-for(const server of THOVID_LIVE_SERVERS){let createdStreamId=null,socket=null;try{
+for(const server of [...new Set([obsInput?.host,...THOVID_LIVE_SERVERS].filter(Boolean))]){let createdStreamId=null,socket=null;try{
 await thovidLoadIceServers(server);thovidStatus("Connecting to "+new URL(server).hostname+"...");
 const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);let response;
 try{response=await fetch(server+"/live/create",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({channelId:currentChannelId,title:thovidLiveTitle,description:thovidLiveDescription,category:thovidLiveCategory,madeForKids:thovidLiveMadeForKids}),signal:controller.signal});}finally{clearTimeout(timer);}
@@ -13275,7 +13279,7 @@ else if(m.type==="error"){if(!ready){clearTimeout(timeout);reject(new Error(m.me
 else await thovidHandlePublisherMessage(m);
 };
 socket.onerror=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket connection failed on "+new URL(server).hostname));}else thovidStatus("Connection to live server interrupted.");};
-socket.onclose=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket closed before authentication on "+new URL(server).hostname));}else if(thovidRecorder?.state==="recording"&&thovidLiveSocket===socket){thovidLiveSocket=null;thovidReconnectPublisher(server,createdStreamId);}};
+socket.onclose=()=>{if(!ready){clearTimeout(timeout);reject(new Error("WebSocket closed before authentication on "+new URL(server).hostname));}else if(thovidBroadcastActive&&!thovidEnding&&thovidLiveSocket===socket){thovidLiveSocket=null;thovidReconnectPublisher(server,createdStreamId);}};
 });
 thovidRecordingServer=server;console.info("ThoVid livestream connected to",server);return;
 }catch(error){lastError=error;try{socket?.close()}catch{}if(createdStreamId)fetch(server+"/live/end/"+encodeURIComponent(createdStreamId),{method:"POST",headers:{"Authorization":"Bearer "+token}}).catch(()=>{});console.warn("Live server unavailable; trying next backup:",server,error.message);}}
@@ -13374,6 +13378,7 @@ obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
 <button type="button" id="obs-reset-key">Reconnect Server 9</button>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="obs-low-cpu" checked> Low CPU mode (recommended)</label>
 <small>In OBS Settings → Video, set Output (Scaled) Resolution to 1280×720 and FPS to 30. Use a hardware H.264 encoder if available, with 1500–2500 kbps.</small>
+<label style="display:block;margin:6px 0"><input type="checkbox" id="obs-save-replay"> Save a replay on ThoVid (extra CPU)</label><small>Leave unchecked to broadcast without recording a replay. You can record locally in OBS and upload it later.</small>
 <label style="display:block"><input type="checkbox" id="obs-hide"> Pause ThoVid preview to save CPU (OBS only)</label>
 <div style="margin:8px 0"><button type="button" id="obs-local">Enable same-PC OBS connection</button><small style="display:block">If OBS runs on this computer, this option requests temporary microphone permission so the browser can offer local network addresses to your OBS app. The microphone is stopped immediately; its audio is not streamed.</small><span id="obs-local-status" role="status"></span></div>
 <span id="obs-status" role="status">Select a connection to generate a private OBS key.</span>
@@ -13391,7 +13396,7 @@ thovid$("live-screen-start").parentElement.before(obsPanel);
 const obsButton=thovid$("obs-connect"),obsStatus=thovid$("obs-status");
 thovid$("obs-local").onclick=async()=>{
 const status=thovid$("obs-local-status"),button=thovid$("obs-local");
-if(obsInput?.pc||thovidRecorder||thovidLiveBusy){status.textContent="Stop OBS before preparing a new connection.";return;}
+if(obsInput?.pc||thovidBroadcastActive||thovidLiveBusy||thovidEnding){status.textContent="Stop OBS before preparing a new connection.";return;}
 if(!navigator.mediaDevices?.getUserMedia){status.textContent="Microphone permissions are unavailable in this browser.";return;}
 button.disabled=true;
 try{
@@ -13424,6 +13429,7 @@ if(preview.srcObject!==thovidLiveStream)preview.srcObject=thovidLiveStream;
 preview.style.display="block";preview.play().catch(()=>{});
 }
 thovid$("obs-hide").onchange=()=>{if(obsInput?.ready)obsUpdatePreview();};
+thovid$("obs-save-replay").onchange=()=>thovidUpdateControls();
 function obsReset(message="Use your OBS scenes and audio mix."){
 const state=obsInput;
 obsInput=null;
@@ -13441,7 +13447,7 @@ obsStatus.textContent=message;
 }
 function obsWaitAgain(state,message){
 if(state!==obsInput)return;
-if(thovidRecorder||thovidLiveBusy){obsLost(state,message);return;}
+if(thovidBroadcastActive||thovidLiveBusy||thovidEnding){obsLost(state,message);return;}
 clearTimeout(state.grace);clearTimeout(state.timeout);
 const pc=state.pc;
 state.pc=null;state.ready=false;state.retrying=false;
@@ -13462,7 +13468,7 @@ thovidUpdateControls();
 }
 async function obsRetry(state,message){
 if(state!==obsInput||state.retrying)return;
-if(state.version<3||thovidRecorder||thovidLiveBusy){obsLost(state,message);return;}
+if(state.version<3||thovidBroadcastActive||thovidLiveBusy||thovidEnding){obsLost(state,message);return;}
 state.retrying=true;state.retryReason=message;
 if(state.diagnostic){state.diagnostic.stage="Connection failed";state.diagnostic.error=message;obsShowDiagnostic(state.diagnostic);}
 obsStatus.textContent=message+" Waiting for OBS to reconnect…";
@@ -13477,7 +13483,7 @@ else throw Error("Control connection disconnected");
 function obsLost(state,message){
 if(state!==obsInput)return;
 if(state.diagnostic){state.diagnostic.stage="Disconnected";state.diagnostic.error=message;obsShowDiagnostic(state.diagnostic);}
-if(thovidRecorder){thovidEndStream();obsStatus.textContent=message;return;}
+if(thovidBroadcastActive){thovidEndStream();obsStatus.textContent=message;return;}
 thovidStopMedia();
 obsStatus.textContent=message;
 }
@@ -13737,7 +13743,7 @@ thovid$("obs-nine").onclick=()=>obsConnect(true);
 thovid$("obs-four").onclick=()=>obsConnect(true,false,"https://thovidserver4.onrender.com",4);
 const obsTabs=typeof BroadcastChannel==="function"?new BroadcastChannel("thovid-obs-session"):null;
 if(obsTabs)obsTabs.onmessage=({data})=>{
-if(data?.type==="release"&&obsInput?.uid===data.uid&&obsInput.host===data.host&&!obsInput.pc&&!thovidRecorder&&!thovidLiveBusy)
+if(data?.type==="release"&&obsInput?.uid===data.uid&&obsInput.host===data.host&&!obsInput.pc&&!thovidBroadcastActive&&!thovidLiveBusy&&!thovidEnding)
 obsLost(obsInput,"Another ThoVid tab requested a new OBS key.");
 };
 thovid$("obs-reset-key").onclick=()=>{
@@ -13746,7 +13752,7 @@ if(obsInput)thovidStopMedia();
 void obsConnect(true,true);
 };
 async function obsConnect(direct,replaceActive=false,directHost="https://thovidserver9.onrender.com",directNumber=9){
-if(thovidRecorder||thovidLiveBusy)return;
+if(thovidBroadcastActive||thovidLiveBusy||thovidEnding)return;
 if(obsInput){thovidStopMedia();return;}
 if(!currentUser||!currentChannelId)return showMessage("Sign in and select your channel first.");
 if(thovidScreenSource||thovidCameraSource||thovidMicSource)thovidStopMedia();
@@ -13796,11 +13802,11 @@ obsStatus.textContent="Connected to "+new URL(host).hostname+". Paste the privat
 obsLost(state,(direct?"Server "+directNumber+" — ":"")+error.message+(direct?" Try Connect OBS to search all servers.":" Try Get OBS key from Server 9."));
 }
 };
-window.addEventListener("pagehide",()=>{if(obsInput&&!thovidRecorder)thovidStopMedia();});
+window.addEventListener("pagehide",()=>{if(obsInput&&!thovidBroadcastActive)thovidStopMedia();});
 
 let obsVirtualBusy=false;
 thovid$("obs-virtual").onclick=async()=>{
-if(obsInput||obsVirtualBusy||thovidRecorder||thovidLiveBusy)return;
+if(obsInput||obsVirtualBusy||thovidBroadcastActive||thovidLiveBusy||thovidEnding)return;
 obsVirtualBusy=true;
 thovidUpdateControls();
 try{
@@ -13812,7 +13818,7 @@ try{device=await find();}finally{permission.getTracks().forEach(t=>t.stop());}
 }
 if(!device){obsStatus.textContent="OBS Virtual Camera not found. Start it in OBS and retry.";return;}
 const stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:device.deviceId},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false});
-if(thovidIsViewer||thovidRecorder||thovidLiveBusy||!thovid$("live-creator-settings").getClientRects().length){stream.getTracks().forEach(t=>t.stop());return;}
+if(thovidIsViewer||thovidBroadcastActive||thovidLiveBusy||thovidEnding||!thovid$("live-creator-settings").getClientRects().length){stream.getTracks().forEach(t=>t.stop());return;}
 thovidCameraSource?.getTracks().forEach(t=>t.stop());
 thovidScreenSource?.getTracks().forEach(t=>t.stop());
 thovidScreenSource=null;
@@ -13837,11 +13843,12 @@ thovid$("live-mic-volume").addEventListener("input",e=>thovidSetAudioGain("mic",
 thovid$("live-camera-off").addEventListener("click",thovidToggleCamera);thovid$("live-camera-flip").addEventListener("click",thovidFlipCamera);thovid$("live-microphone-off").addEventListener("click",thovidToggleMic);
 thovid$("live-stream-btn").addEventListener("click",()=>thovidOpenLive());
 thovid$("live-copy-link").addEventListener("click",()=>{const value=thovid$("live-share-link").value;if(!value)return;navigator.clipboard?.writeText(value).then(()=>showMessage("Link copied"),()=>showMessage("Select and copy the link manually."));});
-thovid$("live-back").addEventListener("click",()=>{if(thovidRecorder)return showMessage("End the stream before leaving.");thovidClosePeers();thovidCloseSocket();thovidStopChat();if(thovidIsViewer){thovid$("live-viewer-video").srcObject=null;thovidLiveId=null;}else thovidStopMedia();thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});showMainView("app");});
-thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUser||!currentChannelId||!thovidLiveStream||thovidLiveBusy||thovidRecorder)return;
+thovid$("live-back").addEventListener("click",()=>{if(thovidBroadcastActive||thovidLiveBusy||thovidEnding)return showMessage("End the stream before leaving.");thovidClosePeers();thovidCloseSocket();thovidStopChat();if(thovidIsViewer){thovid$("live-viewer-video").srcObject=null;thovidLiveId=null;}else thovidStopMedia();thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});showMainView("app");});
+thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUser||!currentChannelId||!thovidLiveStream||thovidLiveBusy||thovidBroadcastActive||thovidEnding)return;
 if(obsInput&&(!obsInput.ready||obsInput.uid!==currentUser.uid||obsInput.channel!==currentChannelId))return showMessage("Reconnect OBS for this channel.");
 thovidLiveTitle=thovid$("live-title-input").value.trim().slice(0,100);if(!thovidLiveTitle)return showMessage("Enter a title for your live stream.");thovidLiveDescription=thovid$("live-description-input").value.trim().slice(0,2000);thovidLiveCategory=thovid$("live-category").value||"Entertainment";thovidLiveMadeForKids=thovid$("live-audience").value==="made-for-kids";
-if(typeof MediaRecorder==="undefined")return showMessage("This browser does not support recording. Try Chrome or Edge.");thovidLiveBusy=true;thovidStatus("Connecting to live server...");thovidUpdateControls();
+thovidReplayEnabled=thovidShouldRecord();
+if(thovidReplayEnabled&&typeof MediaRecorder==="undefined")return showMessage("This browser does not support replay recording. Disable replay recording for OBS or try Chrome or Edge.");thovidLiveBusy=true;thovidStatus("Connecting to live server...");thovidUpdateControls();
 try{
 if(!thovidThumbnail){
 // Use the available preview or placeholder even if background painting has stopped.
@@ -13849,6 +13856,9 @@ thovidThumbnail=thovidMakeFallbackLiveThumbnail();
 if(thovidThumbnail){const preview=thovid$("live-thumbnail-preview");preview.src=thovidThumbnail;preview.style.display="block";}
 }
 await thovidConnectPublisher();
+if(!thovidLiveStream?.getVideoTracks().some(t=>t.readyState==="live"))throw Error("The OBS or camera source disconnected before going live.");
+thovidRecordedChunks=[];thovidChunkUploadQueue=Promise.resolve();thovidChunkIndex=0;thovidChunkUploaded=0;thovidChunkUploadError=null;thovidPendingLiveChunks.clear();thovidRecordingServer=thovidLiveServer;
+if(thovidReplayEnabled){
 // Record the same mixed audio track used by the live broadcast.
 // This contains microphone + desktop audio after their separate volume controls.
 const recordingVideoTracks=thovidLiveStream?.getVideoTracks().filter(track=>track.readyState==="live")||[];
@@ -13859,26 +13869,45 @@ const thovidRecordingStream=new MediaStream([thovidRecordingVideo(recordingVideo
 // Prefer WebM with Opus so microphone and desktop audio are encoded with the video.
 const lowCpu=thovidObsLowCpu();
 const mime=(thovidLiveMobile()?["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm"]:lowCpu?["video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]:["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]).find(t=>MediaRecorder.isTypeSupported?.(t));
-thovidRecordedChunks=[];thovidChunkUploadQueue=Promise.resolve();thovidChunkIndex=0;thovidChunkUploaded=0;thovidChunkUploadError=null;thovidPendingLiveChunks.clear();thovidRecordingServer=thovidLiveServer;
 const recorderOptions={videoBitsPerSecond:lowCpu?1300000:2000000,audioBitsPerSecond:lowCpu?96000:160000};if(mime)recorderOptions.mimeType=mime;
 thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
 thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidQueueRecordingChunk(e.data);};
 thovidRecorder.onstop=()=>{void thovidSaveRecording();};thovidRecorder.onerror=e=>{thovidChunkUploadError=new Error("The browser recording process failed.");console.error("Live recorder",e);};
-thovidRecorder.start(5000);thovidLiveStartedAt=Date.now();
+thovidRecorder.start(5000);
+}
+thovidBroadcastActive=true;thovidLiveStartedAt=Date.now();
+if(obsInput&&thovidObsLowCpu()){thovid$("obs-hide").checked=true;obsUpdatePreview();}
 await set(ref(db,"activeLiveStreams/"+thovidLiveId),{active:true,title:thovidLiveTitle,description:thovidLiveDescription,category:thovidLiveCategory,madeForKids:thovidLiveMadeForKids,thumbnail:thovidThumbnail||"",ownerId:currentUser.uid,channelId:currentChannelId,startedAt:Date.now(),liveServer:thovidLiveServer});
-thovid$("live-share-area").style.display="block";thovid$("live-share-link").value=location.origin+"/live="+encodeURIComponent(thovidLiveId);thovid$("live-stop-recording").disabled=false;thovidStartChat(thovidLiveId);thovidStatus("Broadcasting live! Recording segments are being saved to Google Drive as you stream.",true);
-}catch(e){console.error(e);if(thovidRecorder?.state==="recording")thovidRecorder.stop();thovidRecorder=null;thovidReleaseBridge();thovidCloseSocket();thovidClosePeers();thovidStatus("Could not go live: "+e.message);showMessage(e.message);if(thovidLiveId){remove(ref(db,"activeLiveStreams/"+thovidLiveId)).catch(()=>{});thovidLiveId=null;}}
+thovid$("live-share-area").style.display="block";thovid$("live-share-link").value=location.origin+"/live="+encodeURIComponent(thovidLiveId);thovid$("live-stop-recording").disabled=false;thovidStartChat(thovidLiveId);thovidStatus(thovidReplayEnabled?"Broadcasting live! Recording segments are being saved to Google Drive as you stream.":"Broadcasting live — replay disabled to reduce CPU. Keep this tab open.",true);
+}catch(e){console.error(e);thovidBroadcastActive=false;
+if(thovidRecorder){thovidRecorder.onstop=null;if(thovidRecorder.state==="recording")thovidRecorder.stop();}
+thovidRecorder=null;thovidReleaseBridge();thovidSend({type:"publisher-ended"});thovidCloseSocket();thovidClosePeers();
+thovidStatus("Could not go live: "+e.message);showMessage(e.message);
+if(thovidLiveId){const failedId=thovidLiveId;remove(ref(db,"activeLiveStreams/"+failedId)).catch(()=>{});void thovidEndServerStream(thovidLiveServer,failedId);thovidLiveId=null;}
+}
 finally{thovidLiveBusy=false;thovidUpdateControls();}});
-function thovidEndStream(){if(thovidRecorder?.state==="recording"){thovid$("live-stop-recording").disabled=true;thovidStatus("Ending live stream, preparing recording...");thovidRecorder.stop();}}
+async function thovidEndServerStream(server,streamId){
+if(!server||!streamId||!currentUser)return;
+try{const token=await currentUser.getIdToken();await fetch(server+"/live/end/"+encodeURIComponent(streamId),{method:"POST",headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)});}catch(error){console.warn("Live end request:",error.message);}
+}
+function thovidEndStream(){
+if(!thovidBroadcastActive||thovidEnding)return;
+thovidEnding=true;thovid$("live-stop-recording").disabled=true;
+thovidStatus(thovidReplayEnabled?"Ending live stream, preparing recording…":"Ending livestream…");
+if(thovidRecorder?.state==="recording")thovidRecorder.stop();
+else void thovidSaveRecording();
+}
 thovid$("live-stop-recording").addEventListener("click",thovidEndStream);
 async function thovidSaveRecording(){
 const streamId=thovidLiveId,server=thovidRecordingServer||thovidLiveServer;
+const replay=thovidReplayEnabled;
+thovidBroadcastActive=false;thovidEnding=true;thovidLiveBusy=true;
 thovidRecorder=null;
 thovidReleaseBridge();
 thovidSend({type:"publisher-ended"});thovidClosePeers();thovidCloseSocket();thovidStopChat();
 if(streamId)await update(ref(db,"activeLiveStreams/"+streamId),{active:false,endedAt:Date.now()}).catch(e=>console.warn("Live metadata",e));
 thovid$("live-stop-recording").disabled=true;thovidStopMedia();
-if(!streamId||!server||!thovidChunkIndex){thovidStatus("Stream ended, but no recording segments were captured.");thovidLiveId=null;return;}
+if(!replay||!streamId||!server||!thovidChunkIndex){void thovidEndServerStream(server,streamId);thovidStatus(replay?"Stream ended, but no recording segments were captured.":"Stream ended. Replay recording was disabled.");thovidLiveId=null;thovidRecordingServer="";thovidLiveBusy=false;thovidEnding=false;thovidUpdateControls();return;}
 thovidLiveBusy=true;thovid$("live-upload-progress").style.display="block";thovid$("live-upload-progress-bar").style.width="15%";
 thovid$("live-upload-text").textContent="Waiting for the last recording segments to save to Google Drive...";
 try{
@@ -13901,7 +13930,7 @@ thovid$("live-upload-text").textContent="Recording save needs attention: "+error
 thovidStatus("Some recording segments may still be waiting to upload. Keep this page open and retry the save.");
 showMessage("Live recording could not be finalized: "+error.message);
 }finally{
-thovidLiveBusy=false;thovidUpdateControls();thovidLiveId=null;thovidRecordingServer="";
+thovidLiveBusy=false;thovidEnding=false;thovidUpdateControls();thovidLiveId=null;thovidRecordingServer="";
 }
 }
 
