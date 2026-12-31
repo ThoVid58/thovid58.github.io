@@ -13375,7 +13375,9 @@ obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="obs-low-cpu" checked> Low CPU mode (recommended)</label>
 <small>In OBS Settings → Video, set Output (Scaled) Resolution to 1280×720 and FPS to 30. Use a hardware H.264 encoder if available, with 1500–2500 kbps.</small>
 <label style="display:block"><input type="checkbox" id="obs-hide"> Pause ThoVid preview to save CPU (OBS only)</label>
+<div style="margin:8px 0"><button type="button" id="obs-local">Enable same-PC OBS connection</button><small style="display:block">If OBS runs on this computer, this option requests temporary microphone permission so the browser can offer local network addresses to your OBS app. The microphone is stopped immediately; its audio is not streamed.</small><span id="obs-local-status" role="status"></span></div>
 <span id="obs-status" role="status">Select a connection to generate a private OBS key.</span>
+<details><summary>OBS connection details</summary><pre id="obs-diagnostic" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">No connection attempt yet.</pre><button type="button" id="obs-copy-diagnostic">Copy connection details</button></details>
 <div id="obs-settings" hidden>
 <p>In OBS, open Settings → Stream and select <b>WHIP</b>. Paste both values below. Keep the token private.</p>
 <label class="live-field">Server <input readonly id="obs-server"></label>
@@ -13387,6 +13389,24 @@ obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
 <details${thovidLiveMobile()?' hidden':''}><summary>Use OBS Virtual Camera instead</summary><p>Click Start Virtual Camera in OBS, then connect below. Allow camera access so ThoVid can find OBS. Video only. Use Enable microphone for audio.</p><button type="button" id="obs-virtual">Use OBS Virtual Camera</button></details>`;
 thovid$("live-screen-start").parentElement.before(obsPanel);
 const obsButton=thovid$("obs-connect"),obsStatus=thovid$("obs-status");
+thovid$("obs-local").onclick=async()=>{
+const status=thovid$("obs-local-status"),button=thovid$("obs-local");
+if(obsInput?.pc||thovidRecorder||thovidLiveBusy){status.textContent="Stop OBS before preparing a new connection.";return;}
+if(!navigator.mediaDevices?.getUserMedia){status.textContent="Microphone permissions are unavailable in this browser.";return;}
+button.disabled=true;
+try{
+const granted=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+granted.getTracks().forEach(t=>t.stop());
+status.textContent="Permission granted. Start Streaming in OBS. The browser can now offer local candidates if supported.";
+}catch(error){status.textContent="Permission unavailable: "+error.name+". You can still try the normal OBS connection.";}
+finally{button.disabled=false;}
+};
+thovid$("obs-copy-diagnostic").onclick=async()=>{
+const button=thovid$("obs-copy-diagnostic");
+try{await navigator.clipboard.writeText(thovid$("obs-diagnostic").textContent);button.textContent="Copied";}
+catch{button.textContent="Select and copy the details above.";}
+setTimeout(()=>button.textContent="Copy connection details",1800);
+};
 for(const btn of obsPanel.querySelectorAll("[data-copy]")){
 btn.onclick=async()=>{
 const field=thovid$(btn.dataset.copy),label=btn.textContent;
@@ -13436,6 +13456,7 @@ thovidReleaseBridge();
 thovid$("obs-token").value=state.key;
 thovid$("obs-settings").hidden=false;
 const reason=state.retryReason;state.retryReason=null;
+if(state.diagnostic){state.diagnostic.stage="Ready to retry";state.diagnostic.error=reason||message;obsShowDiagnostic(state.diagnostic);}
 obsStatus.textContent=(reason&&reason!==message?reason+" "+message:message)+" Your key is still valid. Click Start Streaming again in OBS.";
 thovidUpdateControls();
 }
@@ -13443,6 +13464,7 @@ async function obsRetry(state,message){
 if(state!==obsInput||state.retrying)return;
 if(state.version<3||thovidRecorder||thovidLiveBusy){obsLost(state,message);return;}
 state.retrying=true;state.retryReason=message;
+if(state.diagnostic){state.diagnostic.stage="Connection failed";state.diagnostic.error=message;obsShowDiagnostic(state.diagnostic);}
 obsStatus.textContent=message+" Waiting for OBS to reconnect…";
 try{
 if(state.http){
@@ -13454,12 +13476,30 @@ else throw Error("Control connection disconnected");
 }
 function obsLost(state,message){
 if(state!==obsInput)return;
+if(state.diagnostic){state.diagnostic.stage="Disconnected";state.diagnostic.error=message;obsShowDiagnostic(state.diagnostic);}
 if(thovidRecorder){thovidEndStream();obsStatus.textContent=message;return;}
 thovidStopMedia();
 obsStatus.textContent=message;
 }
+function obsCandidateInfo(sdp=""){
+const rows=String(sdp||"").split(/\r?\n/).filter(l=>l.startsWith("a=candidate:"));
+let direct=0,mdns=0,srflx=0,relay=0;
+for(const row of rows){
+const parts=row.split(/\s+/),type=parts[parts.indexOf("typ")+1];
+if(type==="host"){if(/\.local\.?$/i.test(parts[4]||""))mdns++;else direct++;}
+else if(type==="srflx")srflx++;else if(type==="relay")relay++;
+}
+return {total:rows.length,direct,mdns,srflx,relay};
+}
+function obsShowDiagnostic(data){
+const el=thovid$("obs-diagnostic");
+if(!el)return;
+el.textContent=JSON.stringify(data,null,2);
+}
 function obsPeerConnected(pc){return pc?.connectionState?pc.connectionState==="connected":["connected","completed"].includes(pc?.iceConnectionState);}
 async function obsOffer(state,sdp){
+const started=performance.now();
+state.diagnostic={server:new URL(state.host).hostname,stage:"Offer received",turnConfigured:!!state.diagnostic?.turnConfigured,offer:obsCandidateInfo(sdp)};obsShowDiagnostic(state.diagnostic);
 const pc=state.pc=new RTCPeerConnection({iceServers:thovidIceServers,bundlePolicy:"max-bundle"});
 const stream=state.stream=new MediaStream();
 obsStatus.textContent="Connecting OBS video…";
@@ -13469,6 +13509,7 @@ function ready(){
 const video=stream.getVideoTracks()[0];
 if(state!==obsInput||state.pc!==pc||state.ready||!obsPeerConnected(pc)||!video||video.muted)return;
 state.ready=true;
+if(state.diagnostic){state.diagnostic.stage="Video connected";obsShowDiagnostic(state.diagnostic);}
 clearTimeout(state.timeout);
 thovid$("obs-settings").hidden=true;
 thovid$("obs-token").value="";
@@ -13485,6 +13526,7 @@ if(track.kind==="video")track.onended=()=>{if(state.pc===pc)void obsRetry(state,
 };
 pc.onconnectionstatechange=()=>{
 if(state!==obsInput||state.pc!==pc)return;
+if(state.diagnostic){state.diagnostic.ice=pc.iceConnectionState||"unknown";state.diagnostic.peer=pc.connectionState||"unknown";obsShowDiagnostic(state.diagnostic);}
 clearTimeout(state.grace);
 if(pc.connectionState==="failed"||pc.iceConnectionState==="failed")void obsRetry(state,"OBS media connection failed. Check network or TURN.");
 if(pc.connectionState==="disconnected"||pc.iceConnectionState==="disconnected")state.grace=setTimeout(()=>obsRetry(state,"OBS disconnected."),10000);
@@ -13494,17 +13536,35 @@ pc.oniceconnectionstatechange=pc.onconnectionstatechange;
 await pc.setRemoteDescription({type:"offer",sdp});
 for(const transceiver of pc.getTransceivers())transceiver.direction="recvonly";
 await pc.setLocalDescription(await pc.createAnswer());
+// OBS's WHIP HTTP request can time out after 8 seconds. Reserve time for
+// both signaling HTTP hops; do not wait for every slow STUN probe.
 if(pc.iceGatheringState!=="complete")await new Promise(resolve=>{
-const finish=()=>{clearTimeout(timer);pc.onicegatheringstatechange=null;resolve();};
-const timer=setTimeout(finish,state.version>=3?9000:5000);
-pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==="complete")finish();};
-if(pc.iceGatheringState==="complete")finish();
+let settled=false,earlyTimer=0;
+const finish=()=>{
+if(settled)return;settled=true;
+clearTimeout(timer);clearTimeout(earlyTimer);
+pc.removeEventListener?.("icecandidate",check);
+pc.removeEventListener?.("icegatheringstatechange",check);
+pc.onicegatheringstatechange=null;resolve();
+};
+const timer=setTimeout(finish,Math.max(200,Math.min(3200,4500-(performance.now()-started))));
+function check(){
+if(pc.iceGatheringState==="complete")return finish();
+const info=obsCandidateInfo(pc.localDescription?.sdp);
+if((info.direct||info.relay||info.srflx)&&!earlyTimer)earlyTimer=setTimeout(finish,250);
+}
+pc.addEventListener?.("icecandidate",check);
+pc.onicegatheringstatechange=check;
+check();
 });
 if(state!==obsInput||state.pc!==pc)return;
 const answer=pc.localDescription.sdp;
+state.diagnostic.answer=obsCandidateInfo(answer);state.diagnostic.answerMs=Math.round(performance.now()-started);state.diagnostic.stage="Sending WHIP answer";obsShowDiagnostic(state.diagnostic);
 if(!/^a=candidate:/m.test(answer))throw new Error("No usable WebRTC candidates were gathered. Check your network and TURN configuration.");
 if(!/^m=video [1-9]/m.test(answer)&&!/^m=video 0[^\r\n]*\r?\n(?:(?!m=)[^\r\n]*\r?\n)*a=bundle-only/m.test(answer))throw new Error("Browser did not accept OBS video. Use H.264 in OBS.");
 await obsSendAnswer(state,{type:"answer",sdp:answer});
+if(state!==obsInput||state.pc!==pc)return;
+state.diagnostic.stage=state.ready?"Video connected":"Answer sent; waiting for media";state.diagnostic.answerSentMs=Math.round(performance.now()-started);obsShowDiagnostic(state.diagnostic);
 obsStatus.textContent=state.ready?obsStatus.textContent:"OBS offer accepted. Waiting for video…";
 }
 // Check every configured media server, and only send credentials to one that
@@ -13714,6 +13774,7 @@ const {ws,http,key,host,config,iceServers,version,expiresAt}=direct?
 await obsFindConnection(state,token);
 if(obsInput!==state){ws?.close();if(http)void obsCloseHttp(http);return;}
 state.host=host;state.key=key;state.version=version||1;state.expiresAt=expiresAt;
+state.diagnostic={server:new URL(host).hostname,stage:"Key ready; waiting for OBS",turnConfigured:(iceServers||config.iceServers||[]).some(i=>[i.urls].flat().some(url=>/^turns?:/i.test(url)))};obsShowDiagnostic(state.diagnostic);
 thovidIceServers=iceServers?.length?iceServers:config.iceServers?.length?config.iceServers:THOVID_ICE_SERVERS;
 if(ws){
 state.ws=ws;
