@@ -13026,10 +13026,7 @@ function thovidShouldRecord(){return !["obs","obs-camera"].includes(thovidLiveMo
 function thovidUpdateControls(){const caps=thovidLiveCapabilities(),busy=thovidBroadcastActive||thovidLiveBusy||thovidEnding||!!thovidReplayJob;
 const replay=thovid$("obs-save-replay");if(replay)replay.disabled=busy;
 obsButton.disabled=busy||obsVirtualBusy||!caps.rtc;
-thovid$("obs-reset-key").disabled=busy||obsVirtualBusy||!caps.rtc;
 thovid$("obs-low-cpu").disabled=busy||!!obsInput;
-thovid$("obs-four").disabled=busy||obsVirtualBusy||!!obsInput||!caps.rtc||!caps.record;
-thovid$("obs-nine").disabled=busy||obsVirtualBusy||!!obsInput||!caps.rtc||!caps.record;
 thovid$("obs-virtual").disabled=busy||obsVirtualBusy||!!obsInput||!caps.camera||thovidLiveMobile();
 thovid$("live-start-recording").textContent=thovidShouldRecord()?"Go Live":"Go Live (no replay)";
 thovid$("live-start-recording").disabled=(!caps.record&&thovidShouldRecord())||!caps.rtc||!thovidLiveStream||busy||obsVirtualBusy||!!obsInput&&!obsInput.ready;
@@ -13496,16 +13493,13 @@ thovid$("live-screen-start").parentElement.before(liveDeviceHelp);
 const obsPanel=document.createElement("fieldset");
 obsPanel.style.cssText="margin:12px 0;padding:10px;border:1px solid #999;min-width:0";
 obsPanel.innerHTML=`<legend><b>OBS Studio</b></legend>
-<button type="button" id="obs-connect">Connect OBS</button>
-<button type="button" id="obs-four">Get OBS key from Server 4</button>
-<button type="button" id="obs-nine">Get OBS key from Server 9</button>
-<button type="button" id="obs-reset-key">Reconnect Server 9</button>
+<button type="button" id="obs-connect">Connect to OBS</button>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="obs-low-cpu" checked> Low CPU mode (recommended)</label>
 <small>In OBS Settings → Video, set Output (Scaled) Resolution to 1280×720 and FPS to 30. Use a hardware H.264 encoder if available, with 1500–2500 kbps.</small>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="obs-save-replay"> Save a replay on ThoVid (extra CPU)</label><small>Leave unchecked to broadcast without recording a replay. You can record locally in OBS and upload it later.</small>
 <label style="display:block"><input type="checkbox" id="obs-hide"> Pause ThoVid preview to save CPU (OBS only)</label>
-<div style="margin:8px 0"><button type="button" id="obs-local">Enable same-PC OBS connection</button><small style="display:block">If OBS runs on this computer, this option requests temporary microphone permission so the browser can offer local network addresses to your OBS app. The microphone is stopped immediately; its audio is not streamed.</small><span id="obs-local-status" role="status"></span></div>
-<span id="obs-status" role="status">Select a connection to generate a private OBS key.</span>
+<details style="margin:8px 0"><summary>Same-PC connection troubleshooting</summary><button type="button" id="obs-local">Enable local connection</button><small style="display:block">If OBS runs on this computer, this option requests temporary microphone permission so the browser can offer local network addresses to your OBS app. The microphone is stopped immediately; its audio is not streamed.</small><span id="obs-local-status" role="status"></span></details>
+<span id="obs-status" role="status">Connect to generate a private OBS key automatically.</span>
 <details><summary>OBS connection details</summary><pre id="obs-diagnostic" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">No connection attempt yet.</pre><button type="button" id="obs-copy-diagnostic">Copy connection details</button></details>
 <div id="obs-settings" hidden>
 <p>In OBS, open Settings → Stream and select <b>WHIP</b>. Paste both values below. Keep the token private.</p>
@@ -13566,7 +13560,7 @@ state?.ws?.close();
 state?.pc?.close();
 thovid$("obs-token").value="";
 thovid$("obs-settings").hidden=true;
-obsButton.textContent="Connect OBS";
+obsButton.textContent="Connect to OBS";
 obsStatus.textContent=message;
 }
 function obsWaitAgain(state,message){
@@ -13705,7 +13699,7 @@ const ws=new WebSocket(server.replace(/^http/,"ws")+"/live/obs");
 state.ws=ws;
 let done=false;
 const signal=state.abort.signal;
-const timer=setTimeout(()=>fail("OBS handshake timed out"),state.direct?75000:20000);
+const timer=setTimeout(()=>fail("OBS handshake timed out"),30000);
 const cancel=()=>fail("Cancelled");
 function cleanup(){clearTimeout(timer);signal.removeEventListener("abort",cancel);}
 function fail(message){
@@ -13844,7 +13838,7 @@ const {row,config}=await Promise.race(pending.values());
 pending.delete(row.number);
 if(!config)continue;
 compatible++;row.whip=true;
-obsStatus.textContent="Connecting to OBS on Server "+row.number+"…";
+obsStatus.textContent="Requesting a private OBS key from an available server…";
 try{
 const connection=await obsOpenConnection(row.server,token,state,config);
 if(signal.aborted||obsInput!==state){connection.ws?.close();if(connection.http)void obsCloseHttp(connection.http);throw new Error("Cancelled");}
@@ -13862,46 +13856,27 @@ signal.removeEventListener("abort",cancel);
 console.table(rows.map(r=>({server:"Server "+r.number,url:r.server,status:r.status})));
 }
 }
-obsButton.onclick=()=>obsConnect(false);
-thovid$("obs-nine").onclick=()=>obsConnect(true);
-thovid$("obs-four").onclick=()=>obsConnect(true,false,"https://thovidserver4.onrender.com",4);
+obsButton.onclick=()=>obsConnect();
 const obsTabs=typeof BroadcastChannel==="function"?new BroadcastChannel("thovid-obs-session"):null;
 if(obsTabs)obsTabs.onmessage=({data})=>{
 if(data?.type==="release"&&obsInput?.uid===data.uid&&obsInput.host===data.host&&!obsInput.pc&&!thovidBroadcastActive&&!thovidLiveBusy&&!thovidEnding)
 obsLost(obsInput,"Another ThoVid tab requested a new OBS key.");
 };
-thovid$("obs-reset-key").onclick=()=>{
-if(!confirm("Reconnect to Server 9? This replaces your current preview and requests a fresh key."))return;
-if(obsInput)thovidStopMedia();
-void obsConnect(true,true);
-};
-async function obsConnect(direct,replaceActive=false,directHost="https://thovidserver9.onrender.com",directNumber=9){
+async function obsConnect(){
 if(thovidBroadcastActive||thovidLiveBusy||thovidEnding)return;
 if(obsInput){thovidStopMedia();return;}
 if(!currentUser||!currentChannelId)return showMessage("Sign in and select your channel first.");
 if(thovidScreenSource||thovidCameraSource||thovidMicSource)thovidStopMedia();
 thovidPrepareAudioContext();
-const state=obsInput={channel:currentChannelId,uid:currentUser.uid,abort:new AbortController(),direct,replaceActive,lowCpu:thovid$("obs-low-cpu").checked};
+const state=obsInput={channel:currentChannelId,uid:currentUser.uid,abort:new AbortController(),replaceActive:false,lowCpu:thovid$("obs-low-cpu").checked};
 obsButton.textContent="Disconnect OBS";
-obsStatus.textContent=direct?"Requesting a private OBS key from Server "+directNumber+"…":"Finding an OBS-enabled server (checking all "+THOVID_LIVE_SERVERS.length+" servers)…";
+obsStatus.textContent="Finding an available OBS server (checking all "+THOVID_LIVE_SERVERS.length+" servers)…";
 thovidUpdateControls();
 try{
 const token=await currentUser.getIdToken(true);
 if(obsInput!==state)return;
 if(currentUser?.uid!==state.uid||currentChannelId!==state.channel)throw new Error("Channel changed. Reconnect OBS.");
-const server9=directHost;
-let directConfig={};
-if(direct){
-try{
-const res=await fetch(server9+"/live/config",{signal:obsTimeout(state.abort.signal,25000),cache:"no-store"});
-if(res.ok)directConfig=await res.json();
-else throw new Error("Server "+directNumber+" returned HTTP "+res.status);
-}catch(error){if(directNumber===4)throw new Error("Server 4 is unavailable: "+error.message);}
-if(obsInput!==state)return;
-}
-const {ws,http,key,host,config,iceServers,version,expiresAt}=direct?
-{...await obsOpenConnection(server9,token,state,directConfig),host:server9,config:directConfig}:
-await obsFindConnection(state,token);
+const {ws,http,key,host,config,iceServers,version,expiresAt}=await obsFindConnection(state,token);
 if(obsInput!==state){ws?.close();if(http)void obsCloseHttp(http);return;}
 state.host=host;state.key=key;state.version=version||1;state.expiresAt=expiresAt;
 state.diagnostic={server:new URL(host).hostname,stage:"Key ready; waiting for OBS",turnConfigured:(iceServers||config.iceServers||[]).some(i=>[i.urls].flat().some(url=>/^turns?:/i.test(url)))};obsShowDiagnostic(state.diagnostic);
@@ -13921,9 +13896,9 @@ state.ping=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"ping"}');},10
 thovid$("obs-server").value=host+"/live/whip";
 thovid$("obs-token").value=key;
 thovid$("obs-settings").hidden=false;
-obsStatus.textContent="Connected to "+new URL(host).hostname+". Paste the private key in OBS under Bearer Token. "+(state.version>=3?"Key valid for up to 24 hours while this tab stays connected.":"Legacy server key valid for up to 15 minutes if the connection stays open.");
+obsStatus.textContent="OBS key ready. Paste the private key in OBS under Bearer Token. "+(state.version>=3?"Key valid for up to 24 hours while this tab stays connected.":"Legacy server key valid for up to 15 minutes if the connection stays open.");
 }catch(error){
-obsLost(state,(direct?"Server "+directNumber+" — ":"")+error.message+(direct?" Try Connect OBS to search all servers.":" Try Get OBS key from Server 9."));
+obsLost(state,error.message+" Click Connect to OBS to try the available servers again.");
 }
 };
 window.addEventListener("pagehide",()=>{if(obsInput&&!thovidBroadcastActive)thovidStopMedia();});
