@@ -12860,6 +12860,7 @@ function thovidReplayStatusLabel(data){
 const labels={queued:"Waiting in the server conversion queue",finalizing:"Waiting in the server conversion queue",rendering:"Converting MP4 in the background",processing:"Converting MP4 in the background","waiting-for-chunks":"Waiting for recording segments","retry-wait":"Conversion will retry automatically",failed:"Conversion failed; retry pending","needs-attention":"Conversion needs attention","awaiting-final-count":"Saved segments found; final recording count needs confirmation",complete:"Published"};
 if(data.status==="rendering"&&data.stage==="assembling")return "Assembling recording segments"+(Number(data.segmentsAssembled)>0?" ("+data.segmentsAssembled+"/"+data.chunkExpected+")":"")+" in the background";
 if(data.status==="rendering"&&data.stage==="saving-mp4")return "Saving the completed MP4";
+if(data.status==="rendering"&&data.stage==="preparing")return "Preparing saved segments for MP4";
 return labels[data.status]||"Preparing the recording";
 }
 async function thovidReplayToken(job){
@@ -14024,6 +14025,30 @@ let thovidReplayRecoverable=null;
 const thovidReplayQueuePanel=document.createElement("div");
 thovidReplayQueuePanel.hidden=true;thovidReplayQueuePanel.style.marginTop="10px";
 thovid$("live-upload-progress").after(thovidReplayQueuePanel);
+async function thovidRetryBackgroundRecording(item,uid,preferred,button,line){
+if(currentUser?.uid!==uid||thovidBroadcastActive||thovidReplayJob)return;
+button.disabled=true;button.textContent="Requesting…";
+let lastError="No updated recording server responded.";
+try{
+const token=await currentUser.getIdToken();
+for(const host of await thovidReplayQueueHosts(preferred)){
+if(currentUser?.uid!==uid)throw Error("Sign in to the recording account.");
+try{
+const response=await fetch(host+"/live/recording/retry/"+encodeURIComponent(item.streamId),{method:"POST",headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(15000)});
+const data=await response.json().catch(()=>({}));
+if(response.ok&&data.success){
+line.textContent=(item.title||"Live stream")+" — "+thovidReplayStatusLabel(data);
+await thovidReplayRefreshRecovery();
+return;
+}
+lastError=data.error||"Server returned HTTP "+response.status;
+if([403,409].includes(response.status)&&data.error)break;
+}catch(error){lastError=error.message;}
+}
+showMessage(lastError);
+}catch(error){showMessage(error.message);}
+finally{button.disabled=false;button.textContent="Retry MP4";}
+}
 async function thovidReplayRefreshBackground(uid,rows){
 if(thovidReplayJob||thovidBroadcastActive||currentUser?.uid!==uid)return;
 let watches=[...rows.entries()].filter(([key,v])=>key.endsWith(":watch")&&v?.uid===uid).map(([,v])=>v).sort((a,b)=>b.acceptedAt-a.acceptedAt);
@@ -14041,6 +14066,9 @@ thovidReplayQueuePanel.replaceChildren();
 const title=document.createElement("strong");title.textContent="Background recordings";thovidReplayQueuePanel.append(title);
 for(const item of data.jobs.slice(0,10)){
 const line=document.createElement("div");line.textContent=(item.title||"Live stream")+" — "+thovidReplayStatusLabel(item);
+if(Number(item.chunkExpected)>0&&["queued","failed","needs-attention","retry-wait","waiting-for-chunks","finalizing","processing","awaiting-final-count"].includes(item.status)){
+const retry=document.createElement("button");retry.type="button";retry.textContent="Retry MP4";retry.style.marginLeft="8px";retry.onclick=()=>void thovidRetryBackgroundRecording(item,uid,host,retry,line);line.append(retry);
+}
 if(item.status==="complete"&&item.videoId){const link=document.createElement("a");link.href="/video="+encodeURIComponent(item.videoId);link.textContent=" Watch";line.append(link);}
 thovidReplayQueuePanel.append(line);
 }
