@@ -12764,9 +12764,8 @@ document.querySelectorAll("[data-trendly-sort]").forEach(button=>button.addEvent
 
 
 // ThoVid livestream failover: try every configured Render server in order.
-// Server 1 is primary; Servers 2 through 8 are backups.
-// Each server is attempted independently for HTTPS signaling and WebSocket auth.
-// Recording uploads remain pinned to the server that successfully creates the stream.
+// Server 1 is primary; Servers 2 through 9 are backups.
+// Signaling stays on the creator host; the replay can use any shared-storage backup.
 const THOVID_LIVE_SERVERS=[...new Set(UPLOAD_SERVERS.map(url=>String(url).replace(/\/+$/,"")))];
 let thovidLiveServer=THOVID_LIVE_SERVERS[0];
 const THOVID_ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:global.stun.twilio.com:3478"}];
@@ -12792,6 +12791,9 @@ let thovidBroadcastActive=false,thovidEnding=false,thovidReplayEnabled=true;
 let thovidLiveStream=null,thovidRecorder=null,thovidRecordedChunks=[],thovidLiveStartedAt=0;
 let thovidChunkUploadQueue=Promise.resolve(),thovidChunkIndex=0,thovidChunkUploaded=0,thovidChunkUploadError=null,thovidRecordingServer="",thovidPendingLiveChunks=new Map();
 let thovidLiveId=null,thovidLiveSocket=null,thovidLiveBusy=false,thovidLiveMode="";
+let thovidReplayJob=null,thovidReplayDisk=Promise.resolve(),thovidReplayDbPromise=null,thovidReplayDiskFailed=false,thovidReplayRetryTimer=0;
+const thovidReplayTried=new Set(),thovidReplayCooldown=new Map();
+let thovidReplayWatchId="";
 let thovidCameraSource=null,thovidScreenSource=null,thovidMicSource=null,thovidCanvas=null,thovidCanvasContext=null;
 let thovidAudioContext=null,thovidAudioDestination=null,thovidDesktopGainNode=null,thovidMicGainNode=null,thovidDesktopSourceNode=null,thovidMicSourceNode=null;
 let thovidCameraFacing="user",thovidLiveMadeForKids=false,thovidLiveCategory="Entertainment";
@@ -12809,66 +12811,156 @@ const thovidWsUrl=(server=thovidLiveServer)=>server.replace(/^http/,"ws")+"/live
 function thovidStatus(text,live=false){thovid$("live-recording-status").textContent=text;thovid$("live-status").style.display=live?"inline-block":"none";}
 function thovidSend(x){if(thovidLiveSocket?.readyState===WebSocket.OPEN)thovidLiveSocket.send(JSON.stringify(x));}
 
-async function thovidUploadOneLiveChunk(streamId,index,blob,server){
+// Store only unconfirmed replay chunks in IndexedDB. The server is authoritative
+// for confirmed chunks; a local write failure never discards the in-memory blob.
+function thovidReplayDb(){
+if(!thovidReplayDbPromise)thovidReplayDbPromise=new Promise((resolve,reject)=>{
+if(!window.indexedDB)return reject(new Error("Browser recording storage unavailable."));
+const req=indexedDB.open("thovid-live-replay-v1",1);
+req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("replay"))req.result.createObjectStore("replay");};
+req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error("Could not open replay storage."));req.onblocked=()=>reject(Error("Replay storage is blocked."));
+}).catch(error=>{thovidReplayDbPromise=null;throw error;});
+return thovidReplayDbPromise;
+}
+const thovidReplayKey=job=>job.uid+":"+job.streamId+":";
+function thovidReplayWrite(work){
+const task=thovidReplayDisk.then(async()=>{
+const db=await thovidReplayDb();
+await new Promise((resolve,reject)=>{const tx=db.transaction("replay","readwrite");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Replay storage transaction aborted."));try{work(tx.objectStore("replay"));}catch(e){tx.abort();reject(e);}});
+});
+thovidReplayDisk=task.catch(error=>{thovidReplayDiskFailed=true;console.warn("ThoVid replay local recovery unavailable; keep this tab open:",error);});
+return thovidReplayDisk;
+}
+function thovidReplayPersist(job,index,blob){
+const key=thovidReplayKey(job),snapshot={...job};
+return thovidReplayWrite(store=>{store.put(snapshot,key+"meta");if(blob)store.put(blob,key+"chunk:"+index);});
+}
+function thovidReplayForgetChunk(job,index){return thovidReplayWrite(store=>store.delete(thovidReplayKey(job)+"chunk:"+index));}
+function thovidReplayForget(job){const key=thovidReplayKey(job);return thovidReplayWrite(store=>store.delete(IDBKeyRange.bound(key,key+"\uffff")));}
+async function thovidReplayRead(uid){
+await thovidReplayDisk;
+const db=await thovidReplayDb();
+return new Promise((resolve,reject)=>{const tx=db.transaction("replay","readonly"),req=tx.objectStore("replay").openCursor(IDBKeyRange.bound(uid+":",uid+":\uffff"));const rows=new Map();req.onsuccess=()=>{const cursor=req.result;if(!cursor)return resolve(rows);rows.set(cursor.key,cursor.value);cursor.continue();};req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});
+}
+const thovidReplayHosts=(preferred)=>[...new Set([preferred,...THOVID_LIVE_SERVERS].filter(host=>THOVID_LIVE_SERVERS.includes(host)))];
+const thovidReplayServerName=host=>"Server "+(THOVID_LIVE_SERVERS.indexOf(host)+1);
+const thovidReplayFinalStates=new Set(["finalizing","processing","waiting-for-chunks","complete","failed"]);
+async function thovidReplayToken(job){
+if(!currentUser||currentUser.uid!==job.uid)throw Error("Sign in to the original livestream account to save this replay.");
+return currentUser.getIdToken();
+}
+async function thovidUploadOneLiveChunk(streamId,index,blob,server,force=false){
+const job=thovidReplayJob;
+if(!job||job.streamId!==streamId)throw Error("Recording session no longer available.");
 let lastError=null;
-for(let attempt=0;attempt<8;attempt++){
-const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
+const hosts=thovidReplayHosts(thovidRecordingServer||server);
+const ready=hosts.filter(host=>force||(thovidReplayCooldown.get(host)||0)<=Date.now());
+if(!ready.length)throw Error("All recording servers are temporarily unavailable; segment "+index+" remains queued.");
+for(const host of ready){
+const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),force?65000:30000);
 try{
-const token=await currentUser.getIdToken();
-const form=new FormData();form.append("streamId",streamId);form.append("index",String(index));form.append("retry",attempt>0?"1":"0");
+const token=await thovidReplayToken(job);
+const retry=thovidReplayTried.has(index);
+const form=new FormData();form.append("streamId",streamId);form.append("index",String(index));form.append("retry",retry?"1":"0");
 form.append("chunk",blob,"segment-"+String(index).padStart(8,"0")+".bin");
-const response=await fetch(server+"/live/recording/chunk",{method:"POST",headers:{Authorization:"Bearer "+token},body:form,signal:controller.signal,cache:"no-store"});
+thovidReplayTried.add(index);
+const response=await fetch(host+"/live/recording/chunk",{method:"POST",headers:{Authorization:"Bearer "+token},body:form,signal:controller.signal,cache:"no-store"});
 const data=await response.json().catch(()=>({}));
-if(!response.ok||!data.success)throw new Error(data.error||"Segment "+index+" save failed (HTTP "+response.status+").");
+if(!response.ok||!data.success){const error=Error(data.error||"Segment "+index+" save failed (HTTP "+response.status+").");error.httpStatus=response.status;throw error;}
+thovidReplayCooldown.delete(host);thovidRecordingServer=host;job.server=host;
 thovidChunkUploaded++;
-thovid$("live-upload-text").textContent="Saved "+thovidChunkUploaded+" recording segments to Google Drive...";
+thovid$("live-upload-text").textContent="Saved "+thovidChunkUploaded+" recording segments using "+thovidReplayServerName(host)+".";
 return data;
 }catch(error){
 lastError=error;
-if(attempt<7)await new Promise(resolve=>setTimeout(resolve,Math.min(15000,1000*Math.pow(2,attempt))));
+thovidReplayCooldown.set(host,Date.now()+(error.httpStatus===404||error.httpStatus===405?300000:30000));
+console.warn("ThoVid replay segment "+index+" unavailable on "+thovidReplayServerName(host)+"; trying another backup:",error.message);
 }finally{clearTimeout(timer);}
 }
-throw lastError||new Error("Could not save recording segment "+index+".");
+throw lastError||Error("Could not save recording segment "+index+".");
 }
 function thovidQueueRecordingChunk(blob){
-if(!blob?.size||!thovidLiveId||!thovidRecordingServer)return;
-const index=thovidChunkIndex++,streamId=thovidLiveId,server=thovidRecordingServer;
+const job=thovidReplayJob;
+if(!blob?.size||!job)return;
+const index=thovidChunkIndex++,streamId=job.streamId;
+job.chunkCount=thovidChunkIndex;
 thovidPendingLiveChunks.set(index,blob);
+const persisted=thovidReplayPersist(job,index,blob);
 thovidChunkUploadQueue=thovidChunkUploadQueue.then(async()=>{
-try{await thovidUploadOneLiveChunk(streamId,index,blob,server);thovidPendingLiveChunks.delete(index);}
-catch(error){thovidChunkUploadError=error;console.error("ThoVid live segment remains queued:",index,error);}
+try{await persisted;await thovidUploadOneLiveChunk(streamId,index,blob,job.server);thovidPendingLiveChunks.delete(index);thovidReplayTried.delete(index);await thovidReplayForgetChunk(job,index);}
+catch(error){thovidChunkUploadError=error;console.warn("ThoVid live segment remains queued:",index,error);}
 });
 }
 async function thovidFlushLiveChunks(streamId,server){
 await thovidChunkUploadQueue;
-for(let pass=0;pass<8&&thovidPendingLiveChunks.size;pass++){
-const pending=[...thovidPendingLiveChunks.entries()].sort((a,b)=>a[0]-b[0]);
-for(const [index,blob] of pending){
-await thovidUploadOneLiveChunk(streamId,index,blob,server);
-thovidPendingLiveChunks.delete(index);
+for(const [index,blob] of [...thovidPendingLiveChunks.entries()].sort((a,b)=>a[0]-b[0])){
+await thovidUploadOneLiveChunk(streamId,index,blob,server,true);
+thovidPendingLiveChunks.delete(index);thovidReplayTried.delete(index);await thovidReplayForgetChunk(thovidReplayJob,index);
 }
+if(thovidPendingLiveChunks.size)throw thovidChunkUploadError||Error("Some recording segments could not be saved.");
 }
-if(thovidPendingLiveChunks.size)throw thovidChunkUploadError||new Error("Some recording segments could not be saved to Google Drive.");
-}
-async function thovidWatchLiveFinalization(streamId,server,token){
-for(let attempt=0;attempt<360;attempt++){
-await new Promise(resolve=>setTimeout(resolve,5000));
-try{
-const response=await fetch(server+"/live/recording/status/"+encodeURIComponent(streamId),{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
+async function thovidReplayStatus(job,host){
+const token=await thovidReplayToken(job);
+const response=await fetch(host+"/live/recording/status/"+encodeURIComponent(job.streamId),{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(15000)});
 const data=await response.json().catch(()=>({}));
-if(!response.ok)continue;
+if(!response.ok||!data.success)return null;
+return data;
+}
+async function thovidFinalizeReplay(job){
+let lastError=null;
+for(const host of thovidReplayHosts(thovidRecordingServer||job.server)){
+// Never re-submit an already accepted job after a lost HTTP response.
+try{
+const existing=await thovidReplayStatus(job,host);
+if(existing&&thovidReplayFinalStates.has(existing.status)&&Number(existing.chunkExpected)===job.chunkCount)return host;
+}catch(error){console.warn("Replay status check unavailable:",host,error.message);}
+try{
+const token=await thovidReplayToken(job);
+const response=await fetch(host+"/live/recording/finalize/"+encodeURIComponent(job.streamId),{
+method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+body:JSON.stringify({chunkCount:job.chunkCount,thumbnail:job.thumbnail||"",sourceMode:job.sourceMode}),
+cache:"no-store",signal:AbortSignal.timeout(35000)});
+const data=await response.json().catch(()=>({}));
+if(response.ok&&data.success)return host;
+lastError=Error(data.error||"Finalization failed (HTTP "+response.status+")");
+if(response.status>=500||response.ok)throw lastError;
+console.warn("Replay finalization unavailable on "+thovidReplayServerName(host)+"; trying another backup:",lastError.message);
+}catch(error){
+// A timeout can mean the server accepted the render but the reply was lost.
+// Check the shared manifest before another POST; if unknown, retain for retry.
+lastError=error;
+for(const statusHost of thovidReplayHosts(host)){
+try{const status=await thovidReplayStatus(job,statusHost);if(status&&thovidReplayFinalStates.has(status.status)&&Number(status.chunkExpected)===job.chunkCount)return statusHost;}catch{}
+}
+throw Error("Could not confirm whether finalization was accepted. Retry safely in a moment. "+error.message);
+}
+}
+throw lastError||Error("No server accepted recording finalization.");
+}
+async function thovidWatchLiveFinalization(job,server){
+thovidReplayWatchId=job.streamId;
+for(let attempt=0;attempt<360&&thovidReplayWatchId===job.streamId;attempt++){
+await new Promise(resolve=>setTimeout(resolve,5000));
+if(thovidReplayWatchId!==job.streamId||thovidReplayJob)return;
+for(const host of thovidReplayHosts(server)){
+try{
+const data=await thovidReplayStatus(job,host);
+if(thovidReplayWatchId!==job.streamId||thovidReplayJob)return;
+if(!data)continue;
+server=host;
 if(data.status==="complete"){
 thovid$("live-upload-progress-bar").style.width="100%";
 thovid$("live-upload-text").textContent="MP4 ready. Your livestream recording is published on ThoVid.";
 thovidStatus("Stream ended. Your MP4 recording is ready on ThoVid.");return;
 }
 if(data.status==="failed"){
-thovid$("live-upload-text").textContent="Render could not finish the MP4: "+(data.error||"Unknown processing error");
-thovidStatus("Your recording segments are safe in Google Drive, but MP4 processing needs a retry.");
-console.error("ThoVid live MP4 processing failed:",data.error);return;
+thovid$("live-upload-text").textContent="Render is retrying MP4 processing: "+(data.error||"Unknown processing error");
+}else{
+thovid$("live-upload-text").textContent=data.status==="processing"?"Recording segments saved. Render is converting the MP4 in the background...":"Recording segments saved. Render is preparing the MP4...";
 }
-thovid$("live-upload-text").textContent=data.status==="processing"?"Google Drive segments saved. Render is converting the MP4 in the background...":"Google Drive segments saved. Render is preparing the MP4...";
-}catch(error){console.warn("Live finalization status check:",error.message);}
+break;
+}catch(error){console.warn("Live finalization status unavailable:",host,error.message);}
+}
 }
 }
 
@@ -12899,7 +12991,7 @@ const media=navigator.mediaDevices;
 return {camera:!!media?.getUserMedia,screen:!!media?.getDisplayMedia,rtc:typeof RTCPeerConnection==="function",record:typeof MediaRecorder==="function"};
 }
 function thovidShouldRecord(){return !["obs","obs-camera"].includes(thovidLiveMode)||!!thovid$("obs-save-replay")?.checked;}
-function thovidUpdateControls(){const caps=thovidLiveCapabilities(),busy=thovidBroadcastActive||thovidLiveBusy||thovidEnding;
+function thovidUpdateControls(){const caps=thovidLiveCapabilities(),busy=thovidBroadcastActive||thovidLiveBusy||thovidEnding||!!thovidReplayJob;
 const replay=thovid$("obs-save-replay");if(replay)replay.disabled=busy;
 obsButton.disabled=busy||obsVirtualBusy||!caps.rtc;
 thovid$("obs-reset-key").disabled=busy||obsVirtualBusy||!caps.rtc;
@@ -13108,14 +13200,14 @@ try{thovidMicSource=await navigator.mediaDevices.getUserMedia({audio:{echoCancel
 catch(e){if(e.name!=="NotAllowedError")showMessage("Microphone unavailable: "+e.message);}}
 function thovidToggleCamera(){const t=thovidCameraSource?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
 function thovidToggleMic(){const t=thovidMicSource?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;thovidUpdateControls();}}
-function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");thovidSetSimpleUrl(streamId?"/live="+encodeURIComponent(streamId):"/live/create",false,{thovidRoute:true,type:"live",id:streamId||null});if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
+function thovidOpenLive(streamId=null){if(!currentUser)return showMessage("Sign in to watch or start a stream.");if(streamId&&thovidReplayJob)return showMessage("Finish saving your recording before watching another stream.");thovidSetSimpleUrl(streamId?"/live="+encodeURIComponent(streamId):"/live/create",false,{thovidRoute:true,type:"live",id:streamId||null});if(!streamId&&!currentChannelId)return showMessage("Create a channel first.");
 if(thovidBroadcastActive&&streamId)return showMessage("End your own stream before watching another.");
 if(streamId&&obsInput)thovidStopMedia();
 thovidLiveMadeForKids=false;thovidIsViewer=!!streamId;showMainView("live-stream-view");
 thovid$("live-creator-settings").style.display=streamId?"none":"block";thovid$("live-creator-buttons").style.display=streamId?"none":"flex";thovid$("live-share-area").style.display="none";
 thovid$("live-viewer-area").style.display=streamId?"block":"none";thovid$("live-page-heading").textContent=streamId?"Watch live":"Go live";
 thovid$("live-recording-status").style.display=streamId?"none":"block";thovid$("live-stage").style.display=streamId?"none":"block";
-if(streamId){thovid$("live-status").style.display="inline-block";thovidJoinViewer(streamId);}else{thovidUpdateControls();}}
+if(streamId){thovid$("live-status").style.display="inline-block";thovidJoinViewer(streamId);}else{thovidUpdateControls();void thovidReplayRefreshRecovery();}}
 function thovidStartChat(streamId){
 let tvPrivileges={};
 if(currentUser)tvAction("chatAccess",streamId,"self",true).then(v=>{tvPrivileges=v;if(thovidLiveId===streamId)tvRefreshChat?.()}).catch(()=>{});
@@ -13843,8 +13935,8 @@ thovid$("live-mic-volume").addEventListener("input",e=>thovidSetAudioGain("mic",
 thovid$("live-camera-off").addEventListener("click",thovidToggleCamera);thovid$("live-camera-flip").addEventListener("click",thovidFlipCamera);thovid$("live-microphone-off").addEventListener("click",thovidToggleMic);
 thovid$("live-stream-btn").addEventListener("click",()=>thovidOpenLive());
 thovid$("live-copy-link").addEventListener("click",()=>{const value=thovid$("live-share-link").value;if(!value)return;navigator.clipboard?.writeText(value).then(()=>showMessage("Link copied"),()=>showMessage("Select and copy the link manually."));});
-thovid$("live-back").addEventListener("click",()=>{if(thovidBroadcastActive||thovidLiveBusy||thovidEnding)return showMessage("End the stream before leaving.");thovidClosePeers();thovidCloseSocket();thovidStopChat();if(thovidIsViewer){thovid$("live-viewer-video").srcObject=null;thovidLiveId=null;}else thovidStopMedia();thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});showMainView("app");});
-thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUser||!currentChannelId||!thovidLiveStream||thovidLiveBusy||thovidBroadcastActive||thovidEnding)return;
+thovid$("live-back").addEventListener("click",()=>{if(thovidBroadcastActive||thovidLiveBusy||thovidEnding||thovidReplayJob)return showMessage("Finish saving the livestream recording before leaving.");thovidClosePeers();thovidCloseSocket();thovidStopChat();if(thovidIsViewer){thovid$("live-viewer-video").srcObject=null;thovidLiveId=null;}else thovidStopMedia();thovidSetSimpleUrl("/",true,{thovidRoute:true,type:"home"});showMainView("app");});
+thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUser||!currentChannelId||!thovidLiveStream||thovidLiveBusy||thovidBroadcastActive||thovidEnding||thovidReplayJob)return;
 if(obsInput&&(!obsInput.ready||obsInput.uid!==currentUser.uid||obsInput.channel!==currentChannelId))return showMessage("Reconnect OBS for this channel.");
 thovidLiveTitle=thovid$("live-title-input").value.trim().slice(0,100);if(!thovidLiveTitle)return showMessage("Enter a title for your live stream.");thovidLiveDescription=thovid$("live-description-input").value.trim().slice(0,2000);thovidLiveCategory=thovid$("live-category").value||"Entertainment";thovidLiveMadeForKids=thovid$("live-audience").value==="made-for-kids";
 thovidReplayEnabled=thovidShouldRecord();
@@ -13858,6 +13950,7 @@ if(thovidThumbnail){const preview=thovid$("live-thumbnail-preview");preview.src=
 await thovidConnectPublisher();
 if(!thovidLiveStream?.getVideoTracks().some(t=>t.readyState==="live"))throw Error("The OBS or camera source disconnected before going live.");
 thovidRecordedChunks=[];thovidChunkUploadQueue=Promise.resolve();thovidChunkIndex=0;thovidChunkUploaded=0;thovidChunkUploadError=null;thovidPendingLiveChunks.clear();thovidRecordingServer=thovidLiveServer;
+thovidReplayWatchId="";thovidReplayTried.clear();thovidReplayCooldown.clear();thovidReplayDiskFailed=false;thovidReplayRetryButton.hidden=true;thovidReplayRecoverButton.hidden=true;
 if(thovidReplayEnabled){
 // Record the same mixed audio track used by the live broadcast.
 // This contains microphone + desktop audio after their separate volume controls.
@@ -13871,6 +13964,8 @@ const lowCpu=thovidObsLowCpu();
 const mime=(thovidLiveMobile()?["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm"]:lowCpu?["video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]:["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]).find(t=>MediaRecorder.isTypeSupported?.(t));
 const recorderOptions={videoBitsPerSecond:lowCpu?1300000:2000000,audioBitsPerSecond:lowCpu?96000:160000};if(mime)recorderOptions.mimeType=mime;
 thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
+thovidReplayJob={uid:currentUser.uid,channelId:currentChannelId,streamId:thovidLiveId,server:thovidRecordingServer,chunkCount:0,thumbnail:thovidThumbnail||"",sourceMode:thovidLiveMode,ended:false,startedAt:Date.now()};
+void thovidReplayPersist(thovidReplayJob);
 thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidQueueRecordingChunk(e.data);};
 thovidRecorder.onstop=()=>{void thovidSaveRecording();};thovidRecorder.onerror=e=>{thovidChunkUploadError=new Error("The browser recording process failed.");console.error("Live recorder",e);};
 thovidRecorder.start(5000);
@@ -13880,7 +13975,11 @@ if(obsInput&&thovidObsLowCpu()){thovid$("obs-hide").checked=true;obsUpdatePrevie
 await set(ref(db,"activeLiveStreams/"+thovidLiveId),{active:true,title:thovidLiveTitle,description:thovidLiveDescription,category:thovidLiveCategory,madeForKids:thovidLiveMadeForKids,thumbnail:thovidThumbnail||"",ownerId:currentUser.uid,channelId:currentChannelId,startedAt:Date.now(),liveServer:thovidLiveServer});
 thovid$("live-share-area").style.display="block";thovid$("live-share-link").value=location.origin+"/live="+encodeURIComponent(thovidLiveId);thovid$("live-stop-recording").disabled=false;thovidStartChat(thovidLiveId);thovidStatus(thovidReplayEnabled?"Broadcasting live! Recording segments are being saved to Google Drive as you stream.":"Broadcasting live — replay disabled to reduce CPU. Keep this tab open.",true);
 }catch(e){console.error(e);thovidBroadcastActive=false;
-if(thovidRecorder){thovidRecorder.onstop=null;if(thovidRecorder.state==="recording")thovidRecorder.stop();}
+if(thovidRecorder){
+if(thovidReplayJob&&thovidRecorder.state==="recording"){thovidRecorder.stop();return;}
+thovidRecorder.onstop=null;if(thovidRecorder.state==="recording")thovidRecorder.stop();
+}
+if(thovidReplayJob&&!thovidReplayJob.chunkCount){void thovidReplayForget(thovidReplayJob);thovidReplayJob=null;}
 thovidRecorder=null;thovidReleaseBridge();thovidSend({type:"publisher-ended"});thovidCloseSocket();thovidClosePeers();
 thovidStatus("Could not go live: "+e.message);showMessage(e.message);
 if(thovidLiveId){const failedId=thovidLiveId;remove(ref(db,"activeLiveStreams/"+failedId)).catch(()=>{});void thovidEndServerStream(thovidLiveServer,failedId);thovidLiveId=null;}
@@ -13898,40 +13997,88 @@ if(thovidRecorder?.state==="recording")thovidRecorder.stop();
 else void thovidSaveRecording();
 }
 thovid$("live-stop-recording").addEventListener("click",thovidEndStream);
+// A failed final save retains its immutable recording identity and all pending
+// blobs. The same job is retried without starting a new stream.
+const thovidReplayRetryButton=document.createElement("button");
+thovidReplayRetryButton.type="button";thovidReplayRetryButton.textContent="Retry recording save";thovidReplayRetryButton.hidden=true;
+thovid$("live-upload-progress").append(thovidReplayRetryButton);
+const thovidReplayRecoverButton=document.createElement("button");
+thovidReplayRecoverButton.type="button";thovidReplayRecoverButton.textContent="Recover unfinished recording";thovidReplayRecoverButton.hidden=true;
+thovid$("live-creator-buttons").append(thovidReplayRecoverButton);
+let thovidReplayRecoverable=null;
+async function thovidReplayRefreshRecovery(){
+if(thovidReplayJob){thovidReplayRecoverButton.hidden=true;return;}
+const uid=currentUser?.uid;if(!uid)return;
+try{
+const rows=await thovidReplayRead(uid);
+if(currentUser?.uid!==uid||thovidReplayJob||thovidBroadcastActive)return;
+const jobs=[...rows.entries()].filter(([key,value])=>key.endsWith(":meta")&&value?.uid===uid&&value.chunkCount>0).map(([,v])=>v).sort((a,b)=>b.startedAt-a.startedAt);
+thovidReplayRecoverable=jobs[0]||null;thovidReplayRecoverButton.hidden=!thovidReplayRecoverable;
+}catch(error){console.warn("Could not check local replay recovery:",error.message);}
+}
+thovidReplayRecoverButton.onclick=async()=>{
+const job=thovidReplayRecoverable;
+if(!job||thovidReplayJob||thovidLiveBusy||thovidBroadcastActive||currentUser?.uid!==job.uid)return;
+if(!job.ended&&!confirm("Recover only if this livestream has stopped in every tab. This will save the captured recording. Continue?"))return;
+thovidLiveBusy=true;thovidReplayRecoverButton.disabled=true;
+try{
+const rows=await thovidReplayRead(job.uid);
+if(currentUser?.uid!==job.uid)throw Error("Sign in to the original account.");
+const fresh=rows.get(thovidReplayKey(job)+"meta");
+if(!fresh||fresh.chunkCount<1)throw Error("No unfinished recording is available.");
+thovidReplayJob={...fresh,ended:true};thovidRecordingServer=fresh.server;thovidChunkIndex=fresh.chunkCount;
+thovidPendingLiveChunks.clear();thovidReplayTried.clear();thovidReplayCooldown.clear();thovidChunkUploadQueue=Promise.resolve();thovidReplayWatchId="";
+const prefix=thovidReplayKey(fresh)+"chunk:";
+for(const [key,blob] of rows){if(key.startsWith(prefix)&&blob?.size){const index=Number(key.slice(prefix.length));if(Number.isSafeInteger(index)&&index>=0&&index<fresh.chunkCount){thovidPendingLiveChunks.set(index,blob);thovidReplayTried.add(index);}}}
+thovidChunkUploaded=Math.max(0,fresh.chunkCount-thovidPendingLiveChunks.size);thovidReplayRecoverButton.hidden=true;
+await thovidReplayPersist(thovidReplayJob);
+thovidLiveBusy=false;
+void thovidFinishReplay();
+}catch(error){thovidLiveBusy=false;showMessage(error.message);}
+finally{thovidReplayRecoverButton.disabled=false;thovidUpdateControls();}
+};
+thovidReplayRetryButton.onclick=()=>{if(thovidReplayJob?.ended&&!thovidLiveBusy)void thovidFinishReplay();};
+window.addEventListener("beforeunload",event=>{if(thovidReplayJob){event.preventDefault();event.returnValue="";}});
+async function thovidFinishReplay(){
+const job=thovidReplayJob;if(!job?.ended||thovidLiveBusy)return;
+clearTimeout(thovidReplayRetryTimer);thovidReplayRetryTimer=0;
+thovidLiveBusy=true;thovidEnding=true;thovidReplayRetryButton.hidden=true;thovidUpdateControls();
+thovid$("live-upload-progress").style.display="block";thovid$("live-upload-progress-bar").style.width="15%";
+thovid$("live-upload-text").textContent="Saving remaining recording segments through available servers...";
+try{
+await thovidReplayToken(job);
+await thovidFlushLiveChunks(job.streamId,job.server);
+const server=await thovidFinalizeReplay(job);
+await thovidReplayForget(job);thovidReplayJob=null;thovidLiveId=null;thovidRecordingServer="";
+thovid$("live-upload-progress-bar").style.width="35%";
+thovid$("live-upload-text").textContent="All "+job.chunkCount+" segments saved. "+thovidReplayServerName(server)+" accepted MP4 processing in the background. You can close this page.";
+thovidStatus("Stream ended. Recording saved; Render is finishing the MP4.");
+void thovidWatchLiveFinalization(job,server);
+}catch(error){
+console.error("ThoVid live recording save failed:",error);
+thovid$("live-upload-text").textContent="Recording not finalized. "+thovidPendingLiveChunks.size+" segment(s) remain queued. "+error.message+(thovidReplayDiskFailed?" Keep this tab open: local recovery is unavailable.":"");
+thovidStatus("Recording needs another attempt. Retry now or wait for automatic retry.");
+thovidReplayRetryButton.hidden=false;
+if(currentUser?.uid===job.uid)thovidReplayRetryTimer=setTimeout(()=>{if(thovidReplayJob===job&&!thovidLiveBusy)void thovidFinishReplay();},30000);
+}finally{thovidLiveBusy=false;thovidEnding=false;thovidUpdateControls();}
+}
 async function thovidSaveRecording(){
-const streamId=thovidLiveId,server=thovidRecordingServer||thovidLiveServer;
-const replay=thovidReplayEnabled;
+const streamId=thovidLiveId,server=thovidLiveServer,job=thovidReplayJob;
 thovidBroadcastActive=false;thovidEnding=true;thovidLiveBusy=true;
 thovidRecorder=null;
 thovidReleaseBridge();
 thovidSend({type:"publisher-ended"});thovidClosePeers();thovidCloseSocket();thovidStopChat();
 if(streamId)await update(ref(db,"activeLiveStreams/"+streamId),{active:false,endedAt:Date.now()}).catch(e=>console.warn("Live metadata",e));
 thovid$("live-stop-recording").disabled=true;thovidStopMedia();
-if(!replay||!streamId||!server||!thovidChunkIndex){void thovidEndServerStream(server,streamId);thovidStatus(replay?"Stream ended, but no recording segments were captured.":"Stream ended. Replay recording was disabled.");thovidLiveId=null;thovidRecordingServer="";thovidLiveBusy=false;thovidEnding=false;thovidUpdateControls();return;}
-thovidLiveBusy=true;thovid$("live-upload-progress").style.display="block";thovid$("live-upload-progress-bar").style.width="15%";
-thovid$("live-upload-text").textContent="Waiting for the last recording segments to save to Google Drive...";
-try{
-await thovidFlushLiveChunks(streamId,server);
-const token=await currentUser.getIdToken();
-const response=await fetch(server+"/live/recording/finalize/"+encodeURIComponent(streamId),{
-method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-body:JSON.stringify({chunkCount:thovidChunkIndex,thumbnail:thovidThumbnail||"",sourceMode:thovidLiveMode}),
-cache:"no-store",signal:AbortSignal.timeout(30000)
-});
-const data=await response.json().catch(()=>({}));
-if(!response.ok||!data.success)throw new Error(data.error||"Render did not accept the recording for finalization.");
-thovid$("live-upload-progress-bar").style.width="35%";
-thovid$("live-upload-text").textContent="All "+thovidChunkUploaded+" segments are saved in Google Drive. Render is converting and publishing the MP4 in the background. You can close this page.";
-thovidStatus("Stream ended. Your recording is safely saved; Render is finishing the MP4 in the background.");
-void thovidWatchLiveFinalization(streamId,server,token);
-}catch(error){
-console.error("ThoVid live recording save failed:",error);
-thovid$("live-upload-text").textContent="Recording save needs attention: "+error.message;
-thovidStatus("Some recording segments may still be waiting to upload. Keep this page open and retry the save.");
-showMessage("Live recording could not be finalized: "+error.message);
-}finally{
-thovidLiveBusy=false;thovidEnding=false;thovidUpdateControls();thovidLiveId=null;thovidRecordingServer="";
+void thovidEndServerStream(server,streamId);
+if(!job||!job.chunkCount){
+if(job)await thovidReplayForget(job);
+thovidReplayJob=null;thovidStatus(thovidReplayEnabled?"Stream ended, but no recording segments were captured.":"Stream ended. Replay recording was disabled.");
+thovidLiveId=null;thovidRecordingServer="";thovidLiveBusy=false;thovidEnding=false;thovidUpdateControls();return;
 }
+job.ended=true;job.server=thovidRecordingServer||job.server;
+await thovidReplayPersist(job);thovidLiveBusy=false;
+await thovidFinishReplay();
 }
 
 thovidDirectory();
