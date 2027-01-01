@@ -13026,14 +13026,14 @@ const media=navigator.mediaDevices;
 return {camera:!!media?.getUserMedia,screen:!!media?.getDisplayMedia,rtc:typeof RTCPeerConnection==="function",record:typeof MediaRecorder==="function"};
 }
 function thovidShouldRecord(){return true;}
-function thovidLiveRecorderCandidates(){return ["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm"];}
+function thovidLiveRecorderCandidates(){return ["video/mp4;codecs=avc1,mp4a.40.2","video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1.4D002A,mp4a.40.2","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4"];}
 function thovidCreateLiveRecorder(stream,options){
 let error=null;
 for(const mimeType of thovidLiveRecorderCandidates()){
 if(typeof MediaRecorder.isTypeSupported==="function"&&!MediaRecorder.isTypeSupported(mimeType))continue;
-try{return new MediaRecorder(stream,{...options,mimeType});}catch(e){error=e;}
+try{const recorder=new MediaRecorder(stream,{...options,mimeType});if(recorder.mimeType&&!/^video\/mp4(?:;|$)/i.test(recorder.mimeType))continue;return recorder;}catch(e){error=e;}
 }
-try{return new MediaRecorder(stream,options);}catch(e){throw error||e;}
+throw new Error("Native MP4 recording is not available in this browser. Use an MP4-capable browser to go live. WebM fallback is disabled."+(error?" "+error.message:""));
 }
 function thovidUpdateControls(){const caps=thovidLiveCapabilities(),busy=thovidBroadcastActive||thovidLiveBusy||thovidEnding||!!thovidReplayJob;
 obsButton.disabled=busy||obsVirtualBusy||!caps.rtc;
@@ -13383,7 +13383,7 @@ socket.onclose=()=>{clearTimeout(timer);reject(new Error("Socket closed"));};
 });
 socket.onclose=()=>{if(thovidLiveSocket===socket&&thovidBroadcastActive&&!thovidEnding){thovidLiveSocket=null;thovidReconnectPublisher(server,streamId);}};
 thovidRebalancePeers();
-thovidStatus("Broadcasting live! Recording segments are being saved; your replay will be published as MP4.",true);
+thovidStatus("Broadcasting live! Recording in MP4; your replay will be published automatically.",true);
 return;
 }catch(error){
 try{socket?.close()}catch{}
@@ -13957,7 +13957,7 @@ thovid$("live-start-recording").addEventListener("click",async()=>{if(!currentUs
 if(obsInput&&(!obsInput.ready||obsInput.uid!==currentUser.uid||obsInput.channel!==currentChannelId))return showMessage("Reconnect OBS for this channel.");
 thovidLiveTitle=thovid$("live-title-input").value.trim().slice(0,100);if(!thovidLiveTitle)return showMessage("Enter a title for your live stream.");thovidLiveDescription=thovid$("live-description-input").value.trim().slice(0,2000);thovidLiveCategory=thovid$("live-category").value||"Entertainment";thovidLiveMadeForKids=thovid$("live-audience").value==="made-for-kids";
 thovidReplayEnabled=thovidShouldRecord();
-if(thovidReplayEnabled&&typeof MediaRecorder==="undefined")return showMessage("This browser does not support automatic recording. Try a browser that supports MediaRecorder.");thovidLiveBusy=true;thovidStatus("Connecting to live server...");thovidUpdateControls();
+if(thovidReplayEnabled&&(typeof MediaRecorder==="undefined"||(typeof MediaRecorder.isTypeSupported==="function"&&!thovidLiveRecorderCandidates().some(type=>MediaRecorder.isTypeSupported(type)))))return showMessage("This browser cannot record MP4. Use an MP4-capable browser to go live. WebM fallback is disabled.");thovidLiveBusy=true;thovidStatus("Connecting to live server...");thovidUpdateControls();
 try{
 if(!thovidThumbnail){
 // Use the available preview or placeholder even if background painting has stopped.
@@ -13976,13 +13976,13 @@ const recordingAudioTracks=thovidLiveStream?.getAudioTracks().filter(track=>trac
 if(!recordingVideoTracks.length)throw new Error("The livestream has no active video track to record.");
 if(!recordingAudioTracks.length)console.warn("ThoVid recording: no mixed audio track is available; the recording will be silent.");
 const thovidRecordingStream=new MediaStream([thovidRecordingVideo(recordingVideoTracks[0]),...recordingAudioTracks]);
-// Prefer native MP4/H.264/AAC, falling back only when the browser cannot capture MP4.
+// Require native MP4. Never silently fall back to WebM.
 const lowCpu=thovidObsLowCpu();
 const recorderOptions={videoBitsPerSecond:lowCpu?1300000:2000000,audioBitsPerSecond:lowCpu?96000:160000};
 thovidRecorder=thovidCreateLiveRecorder(thovidRecordingStream,recorderOptions);
 thovidReplayJob={uid:currentUser.uid,channelId:currentChannelId,streamId:thovidLiveId,server:thovidRecordingServer,chunkCount:0,thumbnail:thovidThumbnail||"",sourceMode:thovidLiveMode,mimeType:thovidRecorder.mimeType||"",ended:false,startedAt:Date.now()};
 void thovidReplayPersist(thovidReplayJob);
-thovidRecorder.ondataavailable=e=>{if(e.data?.size){if(thovidReplayJob&&!thovidReplayJob.mimeType&&/^video\/(mp4|webm)(?:;|$)/i.test(e.data.type))thovidReplayJob.mimeType=e.data.type;thovidQueueRecordingChunk(e.data);}};
+thovidRecorder.ondataavailable=e=>{if(e.data?.size){if(thovidReplayJob&&/^video\/(mp4|webm)(?:;|$)/i.test(e.data.type))thovidReplayJob.mimeType=e.data.type;thovidQueueRecordingChunk(e.data);}};
 thovidRecorder.onstop=()=>{void thovidSaveRecording();};thovidRecorder.onerror=e=>{thovidChunkUploadError=new Error("The browser recording process failed.");console.error("Live recorder",e);};
 thovidRecorder.start(5000);
 }
