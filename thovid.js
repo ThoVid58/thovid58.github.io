@@ -12844,7 +12844,24 @@ return new Promise((resolve,reject)=>{const tx=db.transaction("replay","readonly
 }
 const thovidReplayHosts=(preferred)=>[...new Set([preferred,...THOVID_LIVE_SERVERS].filter(host=>THOVID_LIVE_SERVERS.includes(host)))];
 const thovidReplayServerName=host=>"Server "+(THOVID_LIVE_SERVERS.indexOf(host)+1);
-const thovidReplayFinalStates=new Set(["finalizing","processing","waiting-for-chunks","complete","failed"]);
+const thovidReplayFinalStates=new Set(["finalizing","processing","waiting-for-chunks","complete","failed","queued","rendering","retry-wait","needs-attention"]);
+async function thovidReplayQueueHosts(preferred){
+const hosts=thovidReplayHosts(preferred);
+const versions=await Promise.all(hosts.map(async host=>{
+try{const r=await fetch(host+"/live/recording/capabilities",{cache:"no-store",signal:AbortSignal.timeout(12000)});const d=await r.json();return r.ok&&d.queueVersion>=2;}catch{return false;}
+}));
+return [...hosts.filter((_,i)=>versions[i]),...hosts.filter((_,i)=>!versions[i])];
+}
+function thovidReplayAccepted(job,server){
+const key=thovidReplayKey(job);
+return thovidReplayWrite(store=>{store.delete(IDBKeyRange.bound(key,key+"\uffff"));store.put({...job,server,acceptedAt:Date.now()},key+"watch");});
+}
+function thovidReplayStatusLabel(data){
+const labels={queued:"Waiting in the server conversion queue",finalizing:"Waiting in the server conversion queue",rendering:"Converting MP4 in the background",processing:"Converting MP4 in the background","waiting-for-chunks":"Waiting for recording segments","retry-wait":"Conversion will retry automatically",failed:"Conversion failed; retry pending","needs-attention":"Conversion needs attention",complete:"Published"};
+if(data.status==="rendering"&&data.stage==="assembling")return "Assembling recording segments in the background";
+if(data.status==="rendering"&&data.stage==="saving-mp4")return "Saving the completed MP4";
+return labels[data.status]||"Preparing the recording";
+}
 async function thovidReplayToken(job){
 if(!currentUser||currentUser.uid!==job.uid)throw Error("Sign in to the original livestream account to save this replay.");
 return currentUser.getIdToken();
@@ -12908,7 +12925,7 @@ return data;
 }
 async function thovidFinalizeReplay(job){
 let lastError=null;
-for(const host of thovidReplayHosts(thovidRecordingServer||job.server)){
+for(const host of await thovidReplayQueueHosts(thovidRecordingServer||job.server)){
 // Never re-submit an already accepted job after a lost HTTP response.
 try{
 const existing=await thovidReplayStatus(job,host);
@@ -12939,8 +12956,8 @@ throw lastError||Error("No server accepted recording finalization.");
 }
 async function thovidWatchLiveFinalization(job,server){
 thovidReplayWatchId=job.streamId;
-for(let attempt=0;attempt<360&&thovidReplayWatchId===job.streamId;attempt++){
-await new Promise(resolve=>setTimeout(resolve,5000));
+for(let attempt=0;attempt<720&&thovidReplayWatchId===job.streamId;attempt++){
+if(attempt)await new Promise(resolve=>setTimeout(resolve,15000));
 if(thovidReplayWatchId!==job.streamId||thovidReplayJob)return;
 for(const host of thovidReplayHosts(server)){
 try{
@@ -12950,14 +12967,12 @@ if(!data)continue;
 server=host;
 if(data.status==="complete"){
 thovid$("live-upload-progress-bar").style.width="100%";
+await thovidReplayForget(job);
 thovid$("live-upload-text").textContent="MP4 ready. Your livestream recording is published on ThoVid.";
 thovidStatus("Stream ended. Your MP4 recording is ready on ThoVid.");return;
 }
-if(data.status==="failed"){
-thovid$("live-upload-text").textContent="Render is retrying MP4 processing: "+(data.error||"Unknown processing error");
-}else{
-thovid$("live-upload-text").textContent=data.status==="processing"?"Recording segments saved. Render is converting the MP4 in the background...":"Recording segments saved. Render is preparing the MP4...";
-}
+thovid$("live-upload-text").textContent=thovidReplayStatusLabel(data)+". You can refresh or close this page."+(data.error?" "+data.error:"");
+if(data.status==="needs-attention"){thovidStatus("Recording saved in Drive; conversion needs attention.");return;}
 break;
 }catch(error){console.warn("Live finalization status unavailable:",host,error.message);}
 }
@@ -14006,6 +14021,44 @@ const thovidReplayRecoverButton=document.createElement("button");
 thovidReplayRecoverButton.type="button";thovidReplayRecoverButton.textContent="Recover unfinished recording";thovidReplayRecoverButton.hidden=true;
 thovid$("live-creator-buttons").append(thovidReplayRecoverButton);
 let thovidReplayRecoverable=null;
+const thovidReplayQueuePanel=document.createElement("div");
+thovidReplayQueuePanel.hidden=true;thovidReplayQueuePanel.style.marginTop="10px";
+thovid$("live-upload-progress").after(thovidReplayQueuePanel);
+async function thovidReplayRefreshBackground(uid,rows){
+if(thovidReplayJob||thovidBroadcastActive||currentUser?.uid!==uid)return;
+let watches=[...rows.entries()].filter(([key,v])=>key.endsWith(":watch")&&v?.uid===uid).map(([,v])=>v).sort((a,b)=>b.acceptedAt-a.acceptedAt);
+const hosts=await thovidReplayQueueHosts(watches[0]?.server||thovidLiveServer);
+for(const host of hosts){
+try{
+if(currentUser?.uid!==uid||thovidReplayJob||thovidBroadcastActive)return;
+const token=await currentUser.getIdToken();
+const response=await fetch(host+"/live/recording/jobs",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(12000)});
+if(!response.ok)continue;
+const data=await response.json();
+if(!data.success||!Array.isArray(data.jobs))continue;
+if(currentUser?.uid!==uid||thovidReplayJob||thovidBroadcastActive)return;
+thovidReplayQueuePanel.replaceChildren();
+const title=document.createElement("strong");title.textContent="Background recordings";thovidReplayQueuePanel.append(title);
+for(const item of data.jobs.slice(0,10)){
+const line=document.createElement("div");line.textContent=(item.title||"Live stream")+" — "+thovidReplayStatusLabel(item);
+if(item.status==="complete"&&item.videoId){const link=document.createElement("a");link.href="/video="+encodeURIComponent(item.videoId);link.textContent=" Watch";line.append(link);}
+thovidReplayQueuePanel.append(line);
+}
+thovidReplayQueuePanel.hidden=!data.jobs.length;
+const unfinished=data.jobs.find(job=>thovidReplayFinalStates.has(job.status)&&job.status!=="complete");
+if(unfinished&&!watches.some(job=>job.streamId===unfinished.streamId)){
+watches.unshift({uid,streamId:unfinished.streamId,chunkCount:unfinished.chunkExpected,server:host,acceptedAt:unfinished.endedAt});
+}
+break;
+}catch(error){console.warn("Replay queue status unavailable:",host,error.message);}
+}
+if(currentUser?.uid!==uid||thovidReplayJob||thovidBroadcastActive||!watches.length)return;
+const job=watches[0];
+thovid$("live-upload-progress").style.display="block";
+thovid$("live-upload-progress-bar").style.width="35%";
+thovid$("live-upload-text").textContent="Checking background conversion. You can close this page.";
+if(thovidReplayWatchId!==job.streamId)void thovidWatchLiveFinalization(job,job.server);
+}
 async function thovidReplayRefreshRecovery(){
 if(thovidReplayJob){thovidReplayRecoverButton.hidden=true;return;}
 const uid=currentUser?.uid;if(!uid)return;
@@ -14014,7 +14067,8 @@ const rows=await thovidReplayRead(uid);
 if(currentUser?.uid!==uid||thovidReplayJob||thovidBroadcastActive)return;
 const jobs=[...rows.entries()].filter(([key,value])=>key.endsWith(":meta")&&value?.uid===uid&&value.chunkCount>0).map(([,v])=>v).sort((a,b)=>b.startedAt-a.startedAt);
 thovidReplayRecoverable=jobs[0]||null;thovidReplayRecoverButton.hidden=!thovidReplayRecoverable;
-}catch(error){console.warn("Could not check local replay recovery:",error.message);}
+if(!thovidReplayRecoverable)void thovidReplayRefreshBackground(uid,rows);
+}catch(error){console.warn("Could not check local replay recovery:",error.message);void thovidReplayRefreshBackground(uid,new Map());}
 }
 thovidReplayRecoverButton.onclick=async()=>{
 const job=thovidReplayRecoverable;
@@ -14049,7 +14103,7 @@ try{
 await thovidReplayToken(job);
 await thovidFlushLiveChunks(job.streamId,job.server);
 const server=await thovidFinalizeReplay(job);
-await thovidReplayForget(job);thovidReplayJob=null;thovidLiveId=null;thovidRecordingServer="";
+await thovidReplayAccepted(job,server);thovidReplayJob=null;thovidLiveId=null;thovidRecordingServer="";
 thovid$("live-upload-progress-bar").style.width="35%";
 thovid$("live-upload-text").textContent="All "+job.chunkCount+" segments saved. "+thovidReplayServerName(server)+" accepted MP4 processing in the background. You can close this page.";
 thovidStatus("Stream ended. Recording saved; Render is finishing the MP4.");
