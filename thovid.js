@@ -12857,7 +12857,7 @@ const key=thovidReplayKey(job);
 return thovidReplayWrite(store=>{store.delete(IDBKeyRange.bound(key,key+"\uffff"));store.put({...job,server,acceptedAt:Date.now()},key+"watch");});
 }
 function thovidReplayStatusLabel(data){
-const labels={queued:"Waiting in the server conversion queue",finalizing:"Waiting in the server conversion queue",rendering:"Converting MP4 in the background",processing:"Converting MP4 in the background","waiting-for-chunks":"Waiting for recording segments","retry-wait":"Conversion will retry automatically",failed:"Conversion failed; retry pending","needs-attention":"Conversion needs attention",complete:"Published"};
+const labels={queued:"Waiting in the server conversion queue",finalizing:"Waiting in the server conversion queue",rendering:"Converting MP4 in the background",processing:"Converting MP4 in the background","waiting-for-chunks":"Waiting for recording segments","retry-wait":"Conversion will retry automatically",failed:"Conversion failed; retry pending","needs-attention":"Conversion needs attention","awaiting-final-count":"Saved segments found; final recording count needs confirmation",complete:"Published"};
 if(data.status==="rendering"&&data.stage==="assembling")return "Assembling recording segments in the background";
 if(data.status==="rendering"&&data.stage==="saving-mp4")return "Saving the completed MP4";
 return labels[data.status]||"Preparing the recording";
@@ -12922,6 +12922,23 @@ const response=await fetch(host+"/live/recording/status/"+encodeURIComponent(job
 const data=await response.json().catch(()=>({}));
 if(!response.ok||!data.success)return null;
 return data;
+}
+async function thovidDeclareReplay(job){
+if(job.declarationAccepted||job.declaring)return;
+job.declaring=true;
+try{
+const token=await thovidReplayToken(job);
+const hosts=await thovidReplayQueueHosts(job.server);
+for(const host of hosts){
+try{
+const response=await fetch(host+"/live/recording/prepare/"+encodeURIComponent(job.streamId),{
+method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+body:JSON.stringify({chunkCount:job.chunkCount,thumbnail:job.thumbnail||"",sourceMode:job.sourceMode||"",mimeType:job.mimeType||"video/webm"}),cache:"no-store",signal:AbortSignal.timeout(12000)});
+const data=await response.json().catch(()=>({}));
+if(response.ok&&data.success){job.declarationAccepted=true;console.info("ThoVid: exact recording segment count saved for automatic folder recovery.");return;}
+}catch(error){console.warn("Recording declaration unavailable:",host,error.message);}
+}
+}finally{job.declaring=false;}
 }
 async function thovidFinalizeReplay(job){
 let lastError=null;
@@ -13979,7 +13996,7 @@ const lowCpu=thovidObsLowCpu();
 const mime=(thovidLiveMobile()?["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm"]:lowCpu?["video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]:["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/webm","video/mp4"]).find(t=>MediaRecorder.isTypeSupported?.(t));
 const recorderOptions={videoBitsPerSecond:lowCpu?1300000:2000000,audioBitsPerSecond:lowCpu?96000:160000};if(mime)recorderOptions.mimeType=mime;
 thovidRecorder=new MediaRecorder(thovidRecordingStream,recorderOptions);
-thovidReplayJob={uid:currentUser.uid,channelId:currentChannelId,streamId:thovidLiveId,server:thovidRecordingServer,chunkCount:0,thumbnail:thovidThumbnail||"",sourceMode:thovidLiveMode,ended:false,startedAt:Date.now()};
+thovidReplayJob={uid:currentUser.uid,channelId:currentChannelId,streamId:thovidLiveId,server:thovidRecordingServer,chunkCount:0,thumbnail:thovidThumbnail||"",sourceMode:thovidLiveMode,mimeType:thovidRecorder.mimeType||mime||"video/webm",ended:false,startedAt:Date.now()};
 void thovidReplayPersist(thovidReplayJob);
 thovidRecorder.ondataavailable=e=>{if(e.data?.size)thovidQueueRecordingChunk(e.data);};
 thovidRecorder.onstop=()=>{void thovidSaveRecording();};thovidRecorder.onerror=e=>{thovidChunkUploadError=new Error("The browser recording process failed.");console.error("Live recorder",e);};
@@ -14101,6 +14118,7 @@ thovid$("live-upload-progress").style.display="block";thovid$("live-upload-progr
 thovid$("live-upload-text").textContent="Saving remaining recording segments through available servers...";
 try{
 await thovidReplayToken(job);
+void thovidDeclareReplay(job).catch(error=>console.warn("Recording folder declaration:",error.message));
 await thovidFlushLiveChunks(job.streamId,job.server);
 const server=await thovidFinalizeReplay(job);
 await thovidReplayAccepted(job,server);thovidReplayJob=null;thovidLiveId=null;thovidRecordingServer="";
